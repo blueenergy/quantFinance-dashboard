@@ -74,8 +74,6 @@ const FuturesKline = defineAsyncComponent(() => import('../views/FuturesKline.vu
 const EarningsHunter = defineAsyncComponent(() => import('../views/EarningsHunter.vue'))
 const ShenwanIndustryIndex = defineAsyncComponent(() => import('../views/ShenwanIndustryIndex.vue'))
 const StockWorkbench = defineAsyncComponent(() => import('../views/StockWorkbench.vue'))
-const ChatPanel = defineAsyncComponent(() => import('../components/ChatPanel.vue'))
-
 export const tabViewDefinitions = [
   {
     id: 'watchlist',
@@ -384,12 +382,6 @@ export const tabViewDefinitions = [
     component: DailyGoldPicksPanel,
     fallbackClass: 'skeleton-table',
     fallbackText: '每日金股加载中...',
-  },
-  {
-    id: 'chat',
-    component: ChatPanel,
-    fallbackClass: 'skeleton-table',
-    fallbackText: 'AI助手加载中...',
   },
   {
     id: 'sector-concept',
