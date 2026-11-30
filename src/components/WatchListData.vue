@@ -37,6 +37,7 @@
         <button @click="refreshAll" :disabled="loading" class="refresh-btn">
           {{ loading ? '刷新中...' : '🔄 刷新全部' }}
         </button>
+        <span v-if="useRealtimeData" class="auto-refresh-hint">⏱ 每 60 秒自动刷新</span>
         <button @click="toggleDataSource" :disabled="loading" class="toggle-source-btn" v-if="isAuthenticated">
           {{ useRealtimeData ? '📊 切换到历史数据' : '🔴 切换到实时数据' }}
         </button>
@@ -246,7 +247,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch, onUnmounted } from 'vue'
+import { ref, onMounted, computed, watch, onUnmounted, inject } from 'vue'
 import request from '../utils/request'
 import { useAuth } from '../services/auth.js'
 import {
@@ -261,10 +262,17 @@ import HistoryAnalysis from './HistoryAnalysis.vue'
 import StockSearchInput from './StockSearchInput.vue'
 import { searchStocks } from '../api/stock'
 import { formatAssetChange, formatAssetPrice } from '../utils/assetPriceFormat.js'
+import { useVisibilityAwarePolling } from '../composables/useVisibilityAwarePolling.js'
 
 const emit = defineEmits(['select-chart', 'open-etf-analysis'])
 const { isAuthenticated, user } = useAuth()
 const { analysisHistory, loadHistory } = useAnalysisHistory()
+
+// Shell 顶部 Tab（App.vue provide）：只有停留在「自选股」页时才轮询。
+const shellActiveTab = inject('shellActiveTab', null)
+const isWatchlistTabActive = computed(() => (
+  shellActiveTab ? shellActiveTab.value === 'watchlist' : true
+))
 
 const inputSymbol = ref('')
 const watchList = ref([])
@@ -1010,14 +1018,23 @@ function applyServerWatchlistRows(rows, mapper) {
   persistSessionSnapshot()
 }
 
-async function refreshAll({ force = false } = {}) {
+// 最近一次拉取的时刻。初始化成「组件创建的瞬间」，这样自动刷新第一次触发时
+// 会判定为「刚拉过」而跳过，避免挂载时多打一次请求。
+let lastFetchAt = Date.now()
+// 是否有请求在飞，用于挡掉并发的重复拉取。
+let inflight = false
+
+async function refreshAll({ force = false, silent = false } = {}) {
   const authenticated = !!isAuthenticated?.value
   if (!authenticated && watchList.value.length === 0) {
-    loading.value = false
+    if (!silent) loading.value = false
     return
   }
-
-  loading.value = true
+  // 已有请求在飞就不再打一次（自动刷新与手动刷新可能撞在一起）
+  if (inflight) return
+  inflight = true
+  lastFetchAt = Date.now()
+  if (!silent) loading.value = true
 
   try {
     if (authenticated) {
@@ -1054,7 +1071,8 @@ async function refreshAll({ force = false } = {}) {
       console.error('Fallback请求也失败:', fallbackError)
     }
   } finally {
-    loading.value = false
+    inflight = false
+    if (!silent) loading.value = false
   }
 }
 
@@ -1185,6 +1203,25 @@ onMounted(async () => {
     await loadLocalWatchlist()
   }
 })
+
+const AUTO_REFRESH_INTERVAL_MS = 60 * 1000
+
+/**
+ * 盘中自动刷新：实时模式下每 60s 静默拉一次自选股。
+ *
+ * - 静默（silent）：不翻 loading 态，刷新按钮不会每分钟闪一次「刷新中...」。
+ * - 页面隐藏 / 切到别的 Shell Tab 时自动暂停，切回来立刻补一次（useVisibilityAwarePolling）。
+ * - 历史模式不轮询：日线盘中不会变。
+ * - 上游 miniQMT 桥 120s 推一次，所以 60s 已是数据允许的最快节奏。
+ */
+async function autoRefreshWatchlist() {
+  if (!useRealtimeData.value) return
+  if (inflight) return
+  if (Date.now() - lastFetchAt < 10000) return
+  await refreshAll({ silent: true })
+}
+
+useVisibilityAwarePolling(autoRefreshWatchlist, AUTO_REFRESH_INTERVAL_MS, isWatchlistTabActive)
 </script>
 
 <style scoped>
@@ -1333,6 +1370,13 @@ onMounted(async () => {
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
+}
+
+.auto-refresh-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  align-self: center;
 }
 
 .sample-btn {
