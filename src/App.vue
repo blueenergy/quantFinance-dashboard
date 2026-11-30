@@ -12,9 +12,9 @@
       @done="handleResetDone"
     />
     
-    <!-- 未登录时显示登录表单 -->
-    <LoginForm 
-      v-else-if="!isAuthenticated" 
+    <!-- 未登录时显示访客首页（产品叙事 + 内嵌登录入口） -->
+    <LandingPage
+      v-else-if="!isAuthenticated"
       @login-success="handleLoginSuccess"
     />
     
@@ -154,7 +154,7 @@
 </template>
 
 <script setup>
-import LoginForm from './components/LoginForm.vue'
+import LandingPage from './views/LandingPage.vue'
 import UserAvatar from './components/UserAvatar.vue'
 import NotificationCenter from './components/NotificationCenter.vue'
 import AccountActivate from './components/AccountActivate.vue'
