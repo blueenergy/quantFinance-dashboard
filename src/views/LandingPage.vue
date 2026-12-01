@@ -206,21 +206,21 @@
             <p class="landing-live__label">运行状态</p>
             <dl class="landing-live__stats">
               <div class="landing-live__stat">
-                <dt>最新交易日</dt>
-                <dd>{{ live.tradeDate || '读取中' }}</dd>
+                <dt>今天</dt>
+                <dd>{{ live.todayText || '读取中' }}</dd>
+              </div>
+              <div class="landing-live__stat">
+                <dt>评分基准日</dt>
+                <dd>
+                  {{ live.baselineText || '读取中' }}
+                  <small>日终评分按 T-1 计算，非数据延迟</small>
+                </dd>
               </div>
               <div class="landing-live__stat">
                 <dt>数据管道</dt>
                 <dd>
                   {{ live.pipelineText || '读取中' }}
                   <small v-if="live.pipelinePct !== null">健康度 {{ live.pipelinePct }}%</small>
-                </dd>
-              </div>
-              <div class="landing-live__stat">
-                <dt>今日评分榜首</dt>
-                <dd>
-                  {{ live.leaderName || '读取中' }}
-                  <small v-if="live.leaderSymbol">{{ live.leaderSymbol }} · 综合分 {{ live.leaderScore }}</small>
                 </dd>
               </div>
             </dl>
@@ -230,7 +230,12 @@
           </div>
 
           <div class="landing-live__panel" data-reveal style="--lp-reveal-delay: 230ms">
-            <p class="landing-live__label">外部要闻 · 数据管道实时抓取</p>
+            <p class="landing-live__label">
+              外部要闻 · 数据管道实时抓取
+              <span v-if="live.newsMeta" style="font-weight: 400; letter-spacing: 0; text-transform: none">
+                · {{ live.newsMeta }}
+              </span>
+            </p>
             <ul v-if="live.news.length" class="landing-live__news">
               <li v-for="item in live.news" :key="item.category">
                 <span>{{ item.category }}</span>
@@ -394,13 +399,12 @@ const root = ref(null)
 const navSolid = ref(false)
 
 const live = reactive({
-  tradeDate: '',
+  todayText: '',
+  baselineText: '',
   pipelineText: '',
   pipelinePct: null,
-  leaderName: '',
-  leaderSymbol: '',
-  leaderScore: '',
   news: [],
+  newsMeta: '',
   loadFailed: false,
 })
 
@@ -486,34 +490,45 @@ async function fetchPublicJson(url) {
   return res.json()
 }
 
-function formatTradeDate(raw) {
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+/** '20261130' -> '2026-11-30（周一）' */
+function formatDate(raw) {
   const text = String(raw || '').trim()
   if (!/^\d{8}$/.test(text)) return text
-  return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`
+  const iso = `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`
+  const weekday = WEEKDAYS[new Date(`${iso}T00:00:00`).getDay()]
+  return `${iso}（${weekday}）`
+}
+
+/** '20261130' -> '20261201'（跨月/跨年都要走日期算术，不能拼字符串） */
+function addDays(raw, days) {
+  const text = String(raw || '').trim()
+  if (!/^\d{8}$/.test(text)) return ''
+  const d = new Date(
+    Number(text.slice(0, 4)),
+    Number(text.slice(4, 6)) - 1,
+    Number(text.slice(6, 8)),
+  )
+  d.setDate(d.getDate() + days)
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
 }
 
 async function loadLiveSignals() {
-  const [dateRes, rankRes, pulseRes] = await Promise.allSettled([
+  // 只调免鉴权接口；不拉个股排名——首页不出现任何具体标的。
+  const [dateRes, pulseRes] = await Promise.allSettled([
     fetchPublicJson('/api/current-date'),
-    fetchPublicJson('/api/stock-rankings?limit=1&index_code=csi1000&strategy=balanced'),
     fetchPublicJson('/api/data-pulse/overview'),
   ])
 
   if (dateRes.status === 'fulfilled') {
     const data = dateRes.value?.data
     if (data && typeof data === 'object') {
-      live.tradeDate = formatTradeDate(data.default_date) || data.formatted_date || ''
-    }
-  }
-
-  if (rankRes.status === 'fulfilled') {
-    const rows = rankRes.value?.data
-    const top = Array.isArray(rows) ? rows[0] : null
-    if (top) {
-      live.leaderName = top.name || top.symbol || ''
-      live.leaderSymbol = top.symbol || ''
-      const score = top.composite_score?.balanced
-      live.leaderScore = typeof score === 'number' ? score.toFixed(2) : ''
+      // /api/current-date 返回的是「评分基准日」= 服务端今天减一天（T-1），
+      // 不是数据延迟。所以今天 = 基准日 + 1 天，两个日期一起展示才说得通。
+      const baseline = data.default_date
+      live.baselineText = formatDate(baseline) || data.formatted_date || ''
+      live.todayText = formatDate(addDays(baseline, 1))
     }
   }
 
@@ -529,18 +544,26 @@ async function loadLiveSignals() {
           live.pipelinePct = Math.max(0, Math.min(100, Math.round(Number(health.health_pct ?? (healthy / total) * 100))))
         }
       }
-      const headlines = overview.news?.headlines
-      if (headlines && typeof headlines === 'object') {
-        live.news = Object.entries(headlines)
-          .filter(([, title]) => typeof title === 'string' && title.trim())
-          .slice(0, 4)
-          .map(([category, title]) => ({ category, title }))
+      const news = overview.news
+      if (news && typeof news === 'object') {
+        const headlines = news.headlines
+        if (headlines && typeof headlines === 'object') {
+          live.news = Object.entries(headlines)
+            .filter(([, title]) => typeof title === 'string' && title.trim())
+            .slice(0, 4)
+            .map(([category, title]) => ({ category, title }))
+        }
+        const total = Number(news.total)
+        const age = Number(news.age_minutes)
+        if (Number.isFinite(total)) {
+          const ageText = Number.isFinite(age) ? ` · ${age} 分钟前` : ''
+          live.newsMeta = `${total} 条${ageText}`
+        }
       }
     }
   }
 
-  const allFailed = [dateRes, rankRes, pulseRes].every((r) => r.status === 'rejected')
-  live.loadFailed = allFailed
+  live.loadFailed = [dateRes, pulseRes].every((r) => r.status === 'rejected')
 }
 
 onMounted(() => {

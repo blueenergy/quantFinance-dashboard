@@ -7,21 +7,11 @@ const PUBLIC_ROUTES = {
     success: true,
     data: { default_date: '20261130', formatted_date: '2026年11月30日' },
   },
-  '/api/stock-rankings': {
-    success: true,
-    data: [
-      {
-        symbol: '605599.SH',
-        name: '菜百股份',
-        composite_score: { balanced: 73.98 },
-      },
-    ],
-  },
   '/api/data-pulse/overview': {
     success: true,
     overview: {
-      sync_health: { healthy: 41, total_pipelines: 49, health_pct: 84 },
-      news: { headlines: { 地缘政治: '某条国际要闻' } },
+      sync_health: { healthy: 42, total_pipelines: 49, health_pct: 86 },
+      news: { total: 19, age_minutes: 19, is_fresh: true, headlines: { 地缘政治: '某条国际要闻' } },
     },
   },
 }
@@ -93,13 +83,23 @@ describe('LandingPage', () => {
 
     const calledPaths = fetchMock.mock.calls.map(([url]) => String(url).split('?')[0])
     expect(calledPaths).toContain('/api/current-date')
-    expect(calledPaths).toContain('/api/stock-rankings')
     expect(calledPaths).toContain('/api/data-pulse/overview')
+    // 不拉个股排名：首页不出现任何具体标的
+    expect(calledPaths).not.toContain('/api/stock-rankings')
 
     const text = wrapper.text()
-    expect(text).toContain('2026-11-30')
-    expect(text).toContain('41 / 49')
-    expect(text).toContain('菜百股份')
+    expect(text).toContain('2026-11-30（周一）') // 评分基准日 = T-1
+    expect(text).toContain('2026-12-01（周二）') // 今天 = 基准日 + 1
+    expect(text).toContain('42 / 49')
+    expect(text).toContain('19 条')
+  })
+
+  it('never shows a concrete stock ticker on the landing page', async () => {
+    const wrapper = mountLanding()
+    await flushPromises()
+
+    // A 股代码形如 600114.SH / 000001.SZ —— 出现在首页等于隐性荐股
+    expect(wrapper.text()).not.toMatch(/\d{6}\.(SH|SZ)/)
   })
 
   it('stays usable when the live endpoints fail', async () => {
