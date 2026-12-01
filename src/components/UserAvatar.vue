@@ -122,15 +122,16 @@ export default {
   font-size: 14px;
 }
 
+/* 顶栏已改为深色毛玻璃，用户名改用浅色，否则对比度不够 */
 .username {
   font-size: 14px;
-  color: #333;
+  color: var(--shell-on-dark, #e6e6fa);
   font-weight: 500;
 }
 
 .dropdown-arrow {
   font-size: 10px;
-  color: #666;
+  color: var(--shell-on-dark-muted, #b19cd9);
 }
 
 .dropdown-menu {

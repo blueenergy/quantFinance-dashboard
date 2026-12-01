@@ -22,6 +22,22 @@
   --canvas-bg-start: #1e1e3f;
   --canvas-bg-end: #2a2a5e;
 
+  /* Logged-in shell — same brand family as the visitor landing page.
+     Header and sidebar share one dark glass recipe; accents stay violet so
+     the shell reads as the same product as the landing hero. */
+  --shell-bar-bg: rgba(15, 15, 35, 0.82);
+  --shell-bar-blur: 16px;
+  --shell-line: rgba(255, 255, 255, 0.08);
+  --shell-sidebar-bg: rgba(15, 15, 35, 0.55);
+  --shell-accent: #9370db;
+  --shell-accent-strong: #ba55d3;
+  --shell-accent-soft: rgba(147, 112, 219, 0.16);
+  --shell-accent-line: rgba(147, 112, 219, 0.34);
+  --shell-on-dark: #e6e6fa;
+  --shell-on-dark-muted: #b19cd9;
+  --shell-card-radius: 16px;
+  --shell-card-border: #e4e0f5;
+
   /* A′ content surfaces (default for tab panels) */
   --surface-bg: #ffffff;
   --surface-bg-muted: #f9fafb;

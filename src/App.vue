@@ -32,7 +32,13 @@
             :aria-expanded="sidebarOpen"
             @click="toggleSidebar"
           >☰</button>
-          <h1 v-if="isAuthenticated" data-testid="app-title">🔥 悟空量化金融智能助手</h1>
+          <div v-if="isAuthenticated" class="header-brand" data-testid="app-title">
+            <span class="header-brand__mark" aria-hidden="true">🔥</span>
+            <span class="header-brand__text">
+              <strong>悟空量化</strong>
+              <em>AI 量化投研平台</em>
+            </span>
+          </div>
         </div>
         <div class="header-right">
           <NotificationCenter />
@@ -57,42 +63,117 @@
         <!-- 普通用户显示：AI公告栏和搜索功能 -->
         <template v-if="!user?.is_admin">
           <section v-if="!activeTab" class="home-welcome">
-            <div class="welcome-card home-welcome-card">
-              <div class="home-welcome-copy">
-                <h2>主控室摘要入口</h2>
+            <header class="home-hero">
+              <div class="home-hero__copy">
+                <span class="home-hero__eyebrow">{{ homeGreeting }}，{{ homeUserName }}</span>
+                <h2 class="home-hero__title">今天，先看清楚再下判断</h2>
+                <p class="home-hero__lead">
+                  主控室每天整理三份摘要：外面发生了什么、数据可不可信、盘面怎么走。
+                  从这里进入任何一个模块，用的都是同一套数据与口径。
+                </p>
               </div>
+              <div class="home-hero__side">
+                <span class="home-hero__date">{{ homeTodayLabel }}</span>
+                <span class="home-hero__badge">{{ adminTabs.length }} 个模块可用</span>
+              </div>
+            </header>
 
-              <div class="home-entry-grid">
-                <button
-                  v-for="card in visibleHomeEntryCards"
-                  :key="card.id"
-                  type="button"
-                  class="home-entry-card"
-                  :class="{
-                    active: activeTab === card.targetTabId,
-                    'is-loading': card.loading,
-                    'is-error': card.loadFailed,
-                  }"
-                  @click="switchTab(card.targetTabId)"
-                >
-                  <div class="home-entry-card__top">
-                    <span class="home-entry-card__icon">{{ card.loading ? '⏳' : card.icon }}</span>
-                    <span class="home-entry-card__badge">{{ card.loading ? '摘要加载中' : card.status }}</span>
-                  </div>
-                  <div class="home-entry-card__body">
-                    <h3>{{ card.title }}</h3>
-                    <p>{{ card.summaryLine }}</p>
-                  </div>
-                  <div class="home-entry-card__meta">
-                    <span>{{ card.updatedAt }}</span>
-                    <span>{{ card.signals.join(' · ') }}</span>
-                  </div>
-                  <span class="home-entry-card__action">
-                    {{ card.loadFailed ? '摘要读取失败，仍可进入' : activeTab === card.targetTabId ? '当前模块' : '点击进入' }}
-                  </span>
-                </button>
-              </div>
+            <div class="home-entry-grid">
+              <button
+                v-for="card in visibleHomeEntryCards"
+                :key="card.id"
+                type="button"
+                class="home-entry-card"
+                :class="{
+                  active: activeTab === card.targetTabId,
+                  'is-loading': card.loading,
+                  'is-error': card.loadFailed,
+                }"
+                @click="switchTab(card.targetTabId)"
+              >
+                <div class="home-entry-card__top">
+                  <span class="home-entry-card__icon">{{ card.loading ? '⏳' : card.icon }}</span>
+                  <span class="home-entry-card__badge">{{ card.loading ? '摘要加载中' : card.status }}</span>
+                </div>
+                <div class="home-entry-card__body">
+                  <h3>{{ card.title }}</h3>
+                  <p>{{ card.summaryLine }}</p>
+                </div>
+                <div class="home-entry-card__meta">
+                  <span>{{ card.updatedAt }}</span>
+                  <span>{{ card.signals.join(' · ') }}</span>
+                </div>
+                <span class="home-entry-card__action">
+                  {{ card.loadFailed ? '摘要读取失败，仍可进入' : activeTab === card.targetTabId ? '当前模块' : '点击进入' }}
+                </span>
+              </button>
             </div>
+
+            <section v-if="quickEntryGroups.length" class="home-quick">
+              <div class="home-quick__head">
+                <h3>按分组进入</h3>
+                <span>点任意模块直达</span>
+              </div>
+              <div class="home-quick__grid">
+                <div v-for="group in quickEntryGroups" :key="group.id" class="home-quick__group">
+                  <h4>{{ group.label }}</h4>
+                  <div class="home-quick__links">
+                    <button
+                      v-for="tab in group.tabs"
+                      :key="tab.id"
+                      type="button"
+                      class="home-quick__link"
+                      @click="switchTab(tab.id)"
+                    >{{ tab.name }}</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 运行状态：与访客首页「平台此刻在做什么」同一份取数 -->
+            <section class="home-status">
+              <div class="home-status__head">
+                <h3>运行状态</h3>
+                <span>数据管道实时</span>
+              </div>
+              <dl class="home-status__grid">
+                <div class="home-status__item">
+                  <dt>今天</dt>
+                  <dd>{{ homeLive.todayText || '—' }}</dd>
+                </div>
+                <div class="home-status__item">
+                  <dt>评分基准日</dt>
+                  <dd>{{ homeLive.baselineText || '—' }}<small>T-1 口径</small></dd>
+                </div>
+                <div class="home-status__item">
+                  <dt>数据管道</dt>
+                  <dd>
+                    {{ homeLive.pipelineText || '—' }}
+                    <small v-if="homeLive.pipelinePct !== null">健康度 {{ homeLive.pipelinePct }}%</small>
+                  </dd>
+                  <div v-if="homeLive.pipelinePct !== null" class="home-status__bar">
+                    <i :style="{ width: `${homeLive.pipelinePct}%` }"></i>
+                  </div>
+                </div>
+                <div class="home-status__item">
+                  <dt>外部要闻</dt>
+                  <dd>{{ homeLive.newsMeta || '—' }}</dd>
+                </div>
+              </dl>
+            </section>
+
+            <!-- 与访客首页「我们的主张」呼应：把口径承诺带进工作台 -->
+            <footer class="home-notes">
+              <div class="home-notes__copy">
+                <h3>你在这里看到的，和回测、实盘是同一份真相</h3>
+                <p>口径在数据层统一，不在结论层凑合——这是我们最费劲、也最不肯让步的一条。</p>
+              </div>
+              <ul class="home-notes__points">
+                <li>评分基准日固定 T-1</li>
+                <li>复权口径全站一致</li>
+                <li>回测与实盘同源数据</li>
+              </ul>
+            </footer>
           </section>
           
           <div class="search-section" v-if="false">
@@ -163,6 +244,8 @@ import SiteIcpFooter from './components/common/SiteIcpFooter.vue'
 import StrategyPositionGuardDialog from './components/StrategyPositionGuardDialog.vue'
 import NavSidebar from './components/NavSidebar.vue'
 import { computed, ref, watch, onMounted, onUnmounted, nextTick, provide } from 'vue'
+import { buildNavGroups } from './utils/navCatalog.js'
+import { useLiveSignals } from './composables/useLiveSignals.js'
 import { getRenderableTabViews, getTabProps as buildTabProps, getTabListeners as buildTabListeners } from './utils/tabViews.js'
 import { parseDeepLinkFromUrl } from './utils/appDeepLinks.js'
 import { nextRankingTabMountedState } from './utils/rankingTabMountGate.js'
@@ -234,6 +317,42 @@ const {
   tabsShellReady,
   adminTabs,
 })
+
+/* 登录后首页：问候语 / 日期 / 分组快捷入口（均来自已有的 user 与 adminTabs，不新增请求） */
+const homeUserName = computed(() => user.value?.full_name || user.value?.username || '')
+
+const homeGreeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 6) return '夜深了'
+  if (hour < 9) return '早上好'
+  if (hour < 12) return '上午好'
+  if (hour < 14) return '中午好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+})
+
+const homeTodayLabel = computed(() => {
+  const d = new Date()
+  const weekday = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]
+  const ymd = [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-')
+  return `${ymd} ${weekday}`
+})
+
+const quickEntryGroups = computed(() => buildNavGroups(adminTabs.value))
+
+/* 运行信号与访客首页共用一份取数（useLiveSignals），避免两处口径漂移 */
+const { live: homeLive, load: loadHomeLiveSignals } = useLiveSignals()
+watch(
+  () => [isAuthenticated.value, activeTab.value],
+  ([authed, tab]) => {
+    if (authed && !tab) void loadHomeLiveSignals()
+  },
+  { immediate: true },
+)
 
 const pendingEtfNavigation = ref(null)
 const pendingStockWorkbenchNavigation = ref(null)
@@ -522,7 +641,7 @@ onUnmounted(() => {
 
 <style scoped>
 #app {
-  --app-header-height: 68px;
+  --app-header-height: 56px;
   min-height: 100vh;
   /* 为固定 ICP 页脚留出空间，避免遮挡内容 */
   padding-bottom: 36px;
@@ -540,21 +659,27 @@ onUnmounted(() => {
   grid-template-areas:
     "header header"
     "sidebar main";
-  background: linear-gradient(135deg, #1e1e3f 0%, #2a2a5e 100%);
+  /* 画布归口：容器不再叠第二层渐变，让 #app 的同一条品牌渐变透出来，
+     避免登录页 Hero 与外壳的紫出现两个色阶。 */
+  background: transparent;
   min-height: 100vh;
-  box-shadow: 0 0 40px rgba(138, 43, 226, 0.3);
-  border: 1px solid rgba(138, 43, 226, 0.2);
+  border: 1px solid var(--shell-line);
 }
 
+/* 顶栏：与访客首页 .landing-nav--solid 同一套「深色毛玻璃 + 细线」，
+   不再用全饱和紫渐变条。高度收进 --app-header-height。 */
 .header {
   grid-area: header;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px 30px;
-  background: linear-gradient(135deg, #8a2be2 0%, #9370db 50%, #6a5acd 100%);
-  color: white;
-  box-shadow: 0 4px 20px rgba(138, 43, 226, 0.4);
+  min-height: var(--app-header-height, 56px);
+  padding: 8px 24px;
+  background: var(--shell-bar-bg);
+  backdrop-filter: blur(var(--shell-bar-blur));
+  -webkit-backdrop-filter: blur(var(--shell-bar-blur));
+  color: var(--shell-on-dark);
+  border-bottom: 1px solid var(--shell-line);
   position: sticky;
   top: 0;
   z-index: 30;
@@ -576,17 +701,6 @@ onUnmounted(() => {
   display: none;
 }
 
-.header::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, transparent 50%);
-  pointer-events: none;
-}
-
 .header-left {
   display: flex;
   align-items: center;
@@ -594,15 +708,40 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-.header-left h1 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 600;
-  text-shadow: 0 2px 4px rgba(0,0,0,0.3);
-  background: linear-gradient(45deg, #ffffff, #e6e6fa);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+/* 品牌块：与访客首页 .landing-brand 同构（图标 + 两行字） */
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.header-brand__mark {
+  font-size: 20px;
+  line-height: 1;
+  filter: drop-shadow(0 0 10px rgba(147, 112, 219, 0.6));
+}
+
+.header-brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.header-brand__text strong {
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.header-brand__text em {
+  font-style: normal;
+  color: var(--shell-on-dark-muted);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .menu-toggle {
@@ -632,73 +771,144 @@ onUnmounted(() => {
   min-width: 200px;
 }
 
+/* 画布归口（L1）：main 只留 padding 作「紫框」，不再叠一层深紫渐变；
+   内容由 .tab-page / .home-welcome 这些浅面自己决定，紫框只出现在它们周围的 gutter。 */
 .main-content {
   grid-area: main;
   min-width: 0;
-  padding: 16px 18px;
-  background: linear-gradient(135deg, #1e1e3f 0%, #2a2a5e 100%);
+  padding: 12px;
 }
 
+/* 登录后首页（L3）：整屏浅面，不再让空区露出大片深紫 */
 .home-welcome {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 16px;
+  min-height: calc(100vh - var(--app-header-height, 56px) - 60px);
+  padding: 20px;
+  border-radius: var(--shell-card-radius);
+  background: var(--surface-bg-muted);
+  box-shadow: 0 24px 60px -40px rgba(0, 0, 0, 0.85);
 }
 
-.home-welcome-card {
-  text-align: left;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(241, 245, 249, 0.96) 100%);
+/* Hero 带：深紫渐变，与访客首页 Hero 同族，形成「首屏—主控室」的连续感 */
+.home-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 26px 28px;
+  border-radius: var(--shell-card-radius);
+  color: #fff;
+  background:
+    radial-gradient(760px 260px at 88% -30%, rgba(147, 112, 219, 0.4), transparent 64%),
+    radial-gradient(520px 220px at 8% 120%, rgba(56, 189, 248, 0.16), transparent 62%),
+    linear-gradient(150deg, #0f0f23 0%, #2d1b69 100%);
+  overflow: hidden;
 }
 
-.home-welcome-card.welcome-card {
-  padding: 14px 18px;
-  border-radius: 12px;
-  text-align: left;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(241, 245, 249, 0.96) 100%);
+.home-hero__eyebrow {
+  display: inline-block;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+  color: #c4b5fd;
 }
 
-.home-welcome-copy {
-  margin-bottom: 10px;
+.home-hero__title {
+  margin: 8px 0 0;
+  font-size: clamp(20px, 2.2vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  background: linear-gradient(96deg, #ffffff 0%, #e9d5ff 46%, #c4b5fd 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
-.home-welcome-copy h2 {
-  margin: 0;
-  color: #0f172a;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
+.home-hero__lead {
+  margin: 12px 0 0;
+  max-width: 640px;
+  font-size: 13.5px;
+  line-height: 1.8;
+  color: #bdb2dd;
+}
+
+.home-hero__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.home-hero__date {
+  font-size: 13px;
+  color: #ddd3f2;
+  white-space: nowrap;
+}
+
+.home-hero__badge {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #e9d5ff;
+  background: rgba(147, 112, 219, 0.18);
+  border: 1px solid var(--shell-accent-line);
+  white-space: nowrap;
 }
 
 .home-entry-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 14px;
 }
 
+/* 摘要卡：沿用访客首页 .landing-card 的卡片语言
+   （16px 圆角 / 浅紫边框 / hover 上浮 / 顶部渐变条 / 强调色紫） */
 .home-entry-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 128px;
-  padding: 12px;
-  border: 1px solid #dbe3ef;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.9);
+  min-height: 150px;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--shell-card-border);
+  border-radius: var(--shell-card-radius);
+  background: #ffffff;
   text-align: left;
   cursor: pointer;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  overflow: hidden;
+  transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
+}
+
+.home-entry-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--shell-accent), var(--shell-accent-strong), #38bdf8);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease;
 }
 
 .home-entry-card:hover {
-  transform: translateY(-2px);
-  border-color: #93c5fd;
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.08);
+  transform: translateY(-6px);
+  border-color: #d5cbee;
+  box-shadow: 0 22px 40px -26px rgba(45, 27, 105, 0.45);
+}
+
+.home-entry-card:hover::before,
+.home-entry-card.active::before {
+  transform: scaleX(1);
 }
 
 .home-entry-card.active {
-  border-color: #2563eb;
-  box-shadow: 0 16px 32px rgba(37, 99, 235, 0.12);
+  border-color: var(--shell-accent);
+  box-shadow: 0 18px 36px -24px rgba(138, 43, 226, 0.4);
 }
 
 .home-entry-card.is-loading {
@@ -721,10 +931,10 @@ onUnmounted(() => {
 }
 
 .home-entry-card__badge {
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: rgba(147, 112, 219, 0.12);
+  color: #6d28d9;
   font-size: 11px;
   font-weight: 600;
 }
@@ -754,9 +964,209 @@ onUnmounted(() => {
 
 .home-entry-card__action {
   margin-top: 8px;
-  color: #2563eb;
+  color: #8a2be2;
   font-size: 11px;
   font-weight: 700;
+}
+
+/* 分组快捷入口：填满首屏下半部，不再留下大片空白 */
+.home-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  border: 1px solid var(--shell-card-border);
+  border-radius: var(--shell-card-radius);
+  background: #ffffff;
+}
+
+.home-quick__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-quick__head h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.home-quick__head span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.home-quick__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px 20px;
+}
+
+.home-quick__group h4 {
+  margin: 0 0 8px;
+  color: var(--shell-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.home-quick__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.home-quick__link {
+  padding: 5px 11px;
+  border: 1px solid var(--shell-card-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-subtle);
+  font-size: 12.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.home-quick__link:hover {
+  background: rgba(147, 112, 219, 0.1);
+  border-color: var(--shell-accent-line);
+  color: #6d28d9;
+}
+
+/* 运行状态条：与访客首页「平台此刻在做什么」同构，白卡四格 */
+.home-status {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 22px 20px;
+  border: 1px solid var(--shell-card-border);
+  border-radius: var(--shell-card-radius);
+  background: #ffffff;
+}
+
+.home-status__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-status__head h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.home-status__head span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.home-status__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+.home-status__item {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-bg-muted);
+  border: 1px solid var(--shell-card-border);
+}
+
+.home-status__item dt {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.home-status__item dd {
+  margin: 6px 0 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.home-status__item dd small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.home-status__bar {
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: rgba(147, 112, 219, 0.16);
+  overflow: hidden;
+}
+
+.home-status__bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--shell-accent), var(--shell-accent-strong));
+  transition: width 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 口径说明：深紫浅块，承接访客首页的主张，同时把首屏下半部收住 */
+.home-notes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: auto;
+  padding: 20px 24px;
+  border-radius: var(--shell-card-radius);
+  border: 1px solid var(--shell-accent-line);
+  background:
+    radial-gradient(520px 200px at 92% 0%, rgba(147, 112, 219, 0.22), transparent 66%),
+    linear-gradient(150deg, #14142b, #241a4a);
+  color: #fff;
+}
+
+.home-notes__copy h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.home-notes__copy p {
+  margin: 7px 0 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #bdb2dd;
+}
+
+.home-notes__points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  flex-shrink: 0;
+}
+
+.home-notes__points li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #e9d5ff;
+  background: rgba(147, 112, 219, 0.16);
+  border: 1px solid var(--shell-accent-line);
+  white-space: nowrap;
 }
 
 .search-section {
@@ -793,59 +1203,56 @@ onUnmounted(() => {
 
 /* 管理员欢迎区域样式 - 蓝白专业设计 */
 .admin-welcome {
-  margin-bottom: 40px;
+  margin-bottom: 16px;
 }
 
 .welcome-card {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 40px;
+  border: 1px solid var(--shell-card-border);
+  border-radius: var(--shell-card-radius);
+  padding: 32px;
   text-align: center;
+  box-shadow: 0 18px 40px -30px rgba(45, 27, 105, 0.5);
 }
 
 .welcome-card h2 {
-  color: #0f172a;
-  margin: 0 0 16px 0;
-  font-size: 24px;
-  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 14px 0;
+  font-size: 22px;
+  font-weight: 700;
   letter-spacing: -0.3px;
 }
 
 .welcome-card p {
-  color: #64748b;
-  margin: 0 0 32px 0;
-  font-size: 16px;
+  color: var(--text-muted);
+  margin: 0 0 26px 0;
+  font-size: 14.5px;
   font-weight: 400;
 }
 
 .admin-features {
   display: flex;
   justify-content: center;
-  gap: 1px;
+  gap: 8px;
   flex-wrap: wrap;
-  background: #e2e8f0;
-  border-radius: 6px;
-  overflow: hidden;
 }
 
 .feature-tag {
-  background: #f1f5f9;
-  color: #64748b;
-  padding: 12px 20px;
-  border: none;
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-  min-width: 100px;
+  background: rgba(147, 112, 219, 0.1);
+  color: #6d28d9;
+  border: 1px solid var(--shell-accent-line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  min-width: 90px;
   text-align: center;
   transition: all 0.15s ease;
 }
 
 .feature-tag:hover {
-  background: #e2e8f0;
-  color: #475569;
+  background: rgba(147, 112, 219, 0.18);
+  border-color: var(--shell-accent);
 }
 
 .nav-policy-loading {
@@ -967,7 +1374,7 @@ onUnmounted(() => {
   .nav-backdrop {
     display: block;
     position: fixed;
-    top: var(--app-header-height, 68px);
+    top: var(--app-header-height, 56px);
     right: 0;
     bottom: 0;
     left: 0;
@@ -984,11 +1391,50 @@ onUnmounted(() => {
   .home-entry-grid {
     grid-template-columns: 1fr;
   }
+
+  .home-hero {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .home-hero__side {
+    align-items: flex-start;
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .home-notes {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .home-status__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {
   .home-entry-card__meta {
     gap: 4px;
+  }
+
+  .home-welcome {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .home-hero {
+    padding: 20px 18px;
+  }
+
+  /* 窄屏只保留主名，避免两行品牌被挤断 */
+  .header-brand__text em {
+    display: none;
+  }
+
+  .header {
+    padding: 8px 14px;
   }
 }
 

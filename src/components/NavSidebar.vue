@@ -118,21 +118,22 @@ function onLeafClick(event, tabId) {
 </script>
 
 <style scoped>
+/* 侧栏与顶栏同族：深色玻璃 + 细线；强调色统一为品牌紫。 */
 .nav-sidebar {
   grid-area: sidebar;
   align-self: start;
   position: sticky;
-  top: var(--app-header-height, 68px);
+  top: var(--app-header-height, 56px);
   z-index: 10;
   box-sizing: border-box;
   width: 100%;
-  min-height: calc(100vh - var(--app-header-height, 68px) - 36px);
-  max-height: calc(100vh - var(--app-header-height, 68px) - 36px);
+  min-height: calc(100vh - var(--app-header-height, 56px) - 36px);
+  max-height: calc(100vh - var(--app-header-height, 56px) - 36px);
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding: 12px 10px 28px;
-  border-right: 1px solid rgba(138, 43, 226, 0.22);
-  background: rgba(15, 23, 42, 0.38);
+  border-right: 1px solid var(--shell-line);
+  background: var(--shell-sidebar-bg);
 }
 
 .nav-group + .nav-group {
@@ -145,32 +146,32 @@ function onLeafClick(event, tabId) {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 9px 10px;
+  padding: 8px 12px;
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #b19cd9;
-  font-size: 16px;
+  color: var(--shell-on-dark-muted);
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.4;
   text-align: left;
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease;
 }
 
 .nav-group-header:hover {
-  color: #e6e6fa;
-  background: rgba(138, 43, 226, 0.10);
+  color: var(--shell-on-dark);
+  background: var(--shell-accent-soft);
 }
 
 .nav-group-header.is-expanded {
   color: #ffffff;
-  background: rgba(138, 43, 226, 0.16);
+  background: var(--shell-accent-soft);
 }
 
 .nav-group-header.is-current .nav-group-label {
   color: #ffffff;
-  box-shadow: inset 2px 0 0 #a855f7;
+  box-shadow: inset 2px 0 0 var(--shell-accent-strong, #ba55d3);
   padding-left: 8px;
 }
 
@@ -188,28 +189,25 @@ function onLeafClick(event, tabId) {
 
 .nav-item {
   display: block;
-  padding: 9px 12px 9px 22px;
+  padding: 7px 12px 7px 20px;
   border-radius: 6px;
   color: #cbd5e1;
-  font-size: 15px;
-  line-height: 1.4;
+  font-size: 13.5px;
+  line-height: 1.45;
   text-decoration: none;
   transition: color 0.15s ease, background 0.15s ease;
 }
 
 .nav-item:hover {
   color: #ffffff;
-  background: rgba(138, 43, 226, 0.10);
+  background: var(--shell-accent-soft);
 }
 
+/* 选中态：3px 紫色左条 + 浅紫底，替代原来的大块紫渐变 */
 .nav-item.active {
   color: #ffffff;
-  background: linear-gradient(
-    135deg,
-    rgba(138, 43, 226, 0.30) 0%,
-    rgba(147, 112, 219, 0.22) 100%
-  );
-  box-shadow: inset 2px 0 0 #a855f7;
+  background: var(--shell-accent-soft);
+  box-shadow: inset 3px 0 0 var(--shell-accent-strong, #ba55d3);
 }
 
 .nav-item--transient {
@@ -220,14 +218,14 @@ function onLeafClick(event, tabId) {
 @media (max-width: 1200px) {
   .nav-sidebar {
     position: fixed;
-    top: var(--app-header-height, 68px);
+    top: var(--app-header-height, 56px);
     bottom: 36px;
     left: 0;
     width: 280px;
     min-height: 0;
     max-height: none;
     z-index: 40;
-    background: #1e1e3f;
+    background: #14142b;
     box-shadow: 18px 0 40px rgba(0, 0, 0, 0.35);
     transform: translateX(-100%);
     transition: transform 0.22s ease;
