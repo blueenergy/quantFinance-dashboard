@@ -231,7 +231,7 @@
 
           <div class="landing-live__panel" data-reveal style="--lp-reveal-delay: 230ms">
             <p class="landing-live__label">
-              外部要闻 · 数据管道实时抓取
+              {{ live.newsFresh ? '外部要闻 · 数据管道实时抓取' : '外部要闻 · 数据管道最近一次更新' }}
               <span v-if="live.newsMeta" style="font-weight: 400; letter-spacing: 0; text-transform: none">
                 · {{ live.newsMeta }}
               </span>
@@ -405,6 +405,7 @@ const live = reactive({
   pipelinePct: null,
   news: [],
   newsMeta: '',
+  newsFresh: true,
   loadFailed: false,
 })
 
@@ -514,6 +515,21 @@ function addDays(raw, days) {
   return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
 }
 
+/**
+ * 把分钟数说成人话。后端 age_minutes 在数据源长期没更新时会到几十万
+ * （VOLC 侧要闻一度是 224370 分钟 ≈ 5 个月），原样印出来等于把运维问题
+ * 摆在首页上；这里折算成 分钟/小时/天/月，并让调用方据此判断是否还谈得上「实时」。
+ */
+function humanizeAge(minutes) {
+  if (!Number.isFinite(minutes)) return ''
+  if (minutes < 1) return '刚刚'
+  if (minutes < 60) return `${Math.floor(minutes)} 分钟前`
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)} 小时前`
+  const days = Math.floor(minutes / (60 * 24))
+  if (days < 30) return `${days} 天前`
+  return `${Math.floor(days / 30)} 个月前`
+}
+
 async function loadLiveSignals() {
   // 只调免鉴权接口；不拉个股排名——首页不出现任何具体标的。
   const [dateRes, pulseRes] = await Promise.allSettled([
@@ -555,9 +571,10 @@ async function loadLiveSignals() {
         }
         const total = Number(news.total)
         const age = Number(news.age_minutes)
+        live.newsFresh = news.is_fresh !== false
         if (Number.isFinite(total)) {
-          const ageText = Number.isFinite(age) ? ` · ${age} 分钟前` : ''
-          live.newsMeta = `${total} 条${ageText}`
+          const ageText = humanizeAge(age)
+          live.newsMeta = ageText ? `${total} 条 · ${ageText}` : `${total} 条`
         }
       }
     }

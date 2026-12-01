@@ -102,6 +102,26 @@ describe('LandingPage', () => {
     expect(wrapper.text()).not.toMatch(/\d{6}\.(SH|SZ)/)
   })
 
+  it('humanizes a stale news age instead of printing raw minutes', async () => {
+    // VOLC 侧要闻曾长期未更新：age_minutes = 224370（≈5 个月）
+    PUBLIC_ROUTES['/api/data-pulse/overview'].overview.news = {
+      total: 13,
+      age_minutes: 224370,
+      is_fresh: false,
+      headlines: { 地缘政治: '某条国际要闻' },
+    }
+
+    const wrapper = mountLanding()
+    await flushPromises()
+
+    const text = wrapper.text()
+    expect(text).not.toContain('224370')
+    expect(text).toContain('13 条 · 5 个月前')
+    // 数据陈旧时不能还宣称「实时抓取」
+    expect(text).toContain('数据管道最近一次更新')
+    expect(text).not.toContain('实时抓取')
+  })
+
   it('stays usable when the live endpoints fail', async () => {
     fetchMock.mockImplementation(async (url) => {
       const path = String(url).split('?')[0]
