@@ -80,15 +80,6 @@
     </div>
 
     <!-- Worker 节点监控 -->
-    <div v-if="activeTab === 'worker-nodes'" class="worker-nodes-section">
-      <WorkerNodesMonitor />
-    </div>
-
-    <!-- Worker 组监控 -->
-    <div v-if="activeTab === 'worker-groups'" class="worker-groups-section">
-      <WorkerGroupsMonitor />
-    </div>
-
     <!-- 系统定时任务管理 -->
     <div v-if="activeTab === 'sys-tasks'" class="sys-tasks-section">
       <ScheduleManagement />
@@ -388,10 +379,8 @@ import LoginLogsTable from './LoginLogsTable.vue'
 import AdminLogsTable from './AdminLogsTable.vue'
 import UserDetailModal from './UserDetailModal.vue'
 import DataCollectionMonitor from './DataCollectionMonitor.vue'
-import WorkerNodesMonitor from './WorkerNodesMonitor.vue'
 import ModuleAdmin from './ModuleAdmin.vue'
 import DataPulse from './DataPulse.vue'
-import WorkerGroupsMonitor from './WorkerGroupsMonitor.vue'
 import ScheduleManagement from './ScheduleManagement.vue'
 
 export default {
@@ -403,10 +392,8 @@ export default {
     AdminLogsTable, 
     UserDetailModal,
     DataCollectionMonitor,
-    WorkerNodesMonitor,
     ModuleAdmin,
     DataPulse,
-    WorkerGroupsMonitor,
     ScheduleManagement
   },
   props: {
@@ -423,8 +410,6 @@ export default {
         { id: 'overview', name: '概览', icon: '📊' },
         { id: 'data-collection', name: '数据采集', icon: '📡' },
         { id: 'data-pulse', name: '数据脉搏', icon: '🛰️' },
-        { id: 'worker-nodes', name: 'Worker节点', icon: '🖥️' },
-        { id: 'worker-groups', name: 'Worker组', icon: '📦' },
         { id: 'sys-tasks', name: '后台任务调度', icon: '⏱️' },
         { id: 'users', name: '用户管理', icon: '👥' },
         { id: 'brokers', name: '券商配置', icon: '🏦' },

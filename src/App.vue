@@ -187,10 +187,10 @@
             <h2>系统管理控制台</h2>
             <p>悟空量化金融智能助手管理后台</p>
             <div class="admin-features">
-              <span class="feature-tag">用户管理</span>
-              <span class="feature-tag">系统监控</span>
-              <span class="feature-tag">操作日志</span>
-              <span class="feature-tag">安全审计</span>
+              <span class="feature-tag">数据采集监控</span>
+              <span class="feature-tag">数据脉搏</span>
+              <span class="feature-tag">模块与权限</span>
+              <span class="feature-tag">登录与管理员日志</span>
             </div>
           </div>
         </div>
