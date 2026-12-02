@@ -376,9 +376,9 @@
         
         <!-- 服务升级标签页 -->
         <div v-if="activeTab === 'permissions'" class="tab-panel">
-          <h3>🚀 服务升级</h3>
+          <h3>🧩 服务订阅</h3>
           <div class="upgrade-section">
-            <UpgradeRequest :current-user="profile" />
+            <ServiceCatalog :current-user="profile" />
           </div>
         </div>
       </div>
@@ -553,7 +553,7 @@
 <script>
 import { ref, reactive, onMounted, computed, watch } from 'vue'
 import request from '../utils/request'
-import UpgradeRequest from './UpgradeRequest.vue'
+import ServiceCatalog from './ServiceCatalog.vue'
 
 // Rely on Vite proxy configuration instead of setting baseURL
 // Vite will proxy /api/* requests to http://localhost:3001
@@ -561,7 +561,7 @@ import UpgradeRequest from './UpgradeRequest.vue'
 export default {
   name: 'UserProfile',
   components: {
-    UpgradeRequest
+    ServiceCatalog
   },
   setup() {
     // 标签页管理
