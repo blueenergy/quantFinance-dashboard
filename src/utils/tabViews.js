@@ -26,6 +26,7 @@ const StockChart = defineAsyncComponent(loadStockChart)
 const AIAnalysisHistory = defineAsyncComponent(() => import('../components/AIAnalysisHistory.vue'))
 const AnalysisTaskQueue = defineAsyncComponent(() => import('../components/AnalysisTaskQueue.vue'))
 const DataPulse = defineAsyncComponent(() => import('../components/DataPulse.vue'))
+const NewsFlash = defineAsyncComponent(() => import('../components/NewsFlash.vue'))
 const MarketEvents = defineAsyncComponent(() => import('../components/MarketEvents.vue'))
 const MarketAnalysisBulletin = defineAsyncComponent(() => import('../components/MarketAnalysisBulletin.vue'))
 const GlobalMarketBrief = defineAsyncComponent(() => import('../components/GlobalMarketBrief.vue'))
@@ -292,6 +293,12 @@ export const tabViewDefinitions = [
     component: GlobalMarketBrief,
     fallbackClass: 'skeleton-table',
     fallbackText: '全球市场简报加载中...',
+  },
+  {
+    id: 'news-flash',
+    component: NewsFlash,
+    fallbackClass: 'skeleton-table',
+    fallbackText: '新闻快讯加载中...',
   },
   {
     id: 'data-pulse',

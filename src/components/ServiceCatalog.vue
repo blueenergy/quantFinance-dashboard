@@ -37,7 +37,11 @@
         </thead>
         <tbody>
           <tr v-for="mod in modules" :key="mod.key">
-            <td>{{ mod.title }}<br><small class="muted">{{ mod.key }}</small></td>
+            <td>
+              {{ mod.title }}<br>
+              <small class="muted">{{ mod.key }}</small><br>
+              <small class="muted">{{ mod.description || '暂无介绍' }}</small>
+            </td>
             <td>
               <select :value="mod.state" class="select" @change="updateState(mod, $event.target.value)">
                 <option value="default">default 默认开通</option>
@@ -58,12 +62,54 @@
       </table>
     </div>
 
+    <!-- 用户：模块详情（点击某个模块后展示介绍与订阅引导） -->
+    <div v-if="!isAdmin && selected" class="module-detail">
+      <div class="detail-head">
+        <span class="detail-title">{{ selected.title }}</span>
+        <button class="detail-close" @click="selected = null">×</button>
+      </div>
+      <p class="detail-desc">{{ selected.description || '暂无模块介绍。' }}</p>
+      <div class="detail-meta">
+        当前状态：<strong>{{ stateLabel(selected) }}</strong>
+        <span v-if="selected.state === 'quota' && selected.quota" class="muted">
+          · 未开通 {{ selected.quota.default?.limit }}/{{ periodLabel(selected.quota.default?.period) }}，
+          开通后 {{ selected.quota.subscribed?.limit }}/{{ periodLabel(selected.quota.subscribed?.period) }}
+        </span>
+      </div>
+      <div class="detail-steps">
+        <h5>如何开通</h5>
+        <ol>
+          <li>确认上面的服务介绍是否符合你的需要。</li>
+          <li>点击「申请开通」提交申请；线下已付款的，管理员会直接为你开通。</li>
+          <li>管理员审批通过后，该模块会出现在左侧导航栏。</li>
+        </ol>
+      </div>
+      <div class="detail-action">
+        <button
+          v-if="canRequest(selected)"
+          class="btn btn-primary"
+          :disabled="busyKey === selected.key"
+          @click="requestModule(selected)"
+        >
+          {{ busyKey === selected.key ? '提交中…' : '申请开通' }}
+        </button>
+        <span v-else-if="pendingKeys.has(selected.key)" class="muted">已提交，等待管理员审批</span>
+        <span v-else-if="selected.available" class="muted">该模块已开通，可在导航栏直接使用</span>
+      </div>
+    </div>
+
     <!-- 用户：可开通的模块 -->
     <div v-if="!isAdmin" class="user-block">
       <div v-for="group in groupedModules" :key="group.id" class="group">
         <h4>{{ group.label }}</h4>
         <div class="module-list">
-          <div v-for="mod in group.modules" :key="mod.key" class="module-row">
+          <div
+            v-for="mod in group.modules"
+            :key="mod.key"
+            class="module-row"
+            :class="{ selected: selected && selected.key === mod.key }"
+            @click="selected = mod"
+          >
             <div class="module-main">
               <span class="module-title">{{ mod.title }}</span>
               <span class="module-state" :class="stateClass(mod)">{{ stateLabel(mod) }}</span>
@@ -144,6 +190,7 @@ export default {
     const myRequests = ref([])
     const adminRequests = ref([])
     const busyKey = ref('')
+    const selected = ref(null)
     const errorMessage = ref('')
     const resultMessage = ref('')
 
@@ -287,6 +334,7 @@ export default {
     return {
       modules,
       granted,
+      selected,
       myRequests,
       adminRequests,
       busyKey,
@@ -322,6 +370,17 @@ export default {
 .module-state.locked { background: #fff3e0; color: #e65100; }
 .module-state.off { background: #eceff1; color: #607d8b; }
 .admin-block { margin-bottom: 24px; }
+.module-detail { border: 1px solid #e3e8ef; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; background: #fafbfc; }
+.detail-head { display: flex; justify-content: space-between; align-items: center; }
+.detail-title { font-size: 15px; font-weight: 600; }
+.detail-close { border: none; background: none; font-size: 18px; cursor: pointer; color: #888; }
+.detail-desc { margin: 8px 0; color: #444; line-height: 1.6; }
+.detail-meta { font-size: 13px; color: #555; margin-bottom: 10px; }
+.detail-steps h5 { margin: 4px 0; font-size: 13px; color: #333; }
+.detail-steps ol { margin: 4px 0 12px 18px; padding: 0; font-size: 13px; color: #555; line-height: 1.7; }
+.detail-action { margin-top: 4px; }
+.module-row { cursor: pointer; }
+.module-row.selected { background: #eef4ff; }
 .result { margin: 8px 0; padding: 6px 10px; border-radius: 4px; }
 .result.success { background: #e8f5e9; color: #2e7d32; }
 .result.error { background: #ffebee; color: #c62828; }

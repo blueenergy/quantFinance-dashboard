@@ -31,6 +31,7 @@ export const NAV_TABS = [
   // 总览
   { id: 'market-events', name: '📅 交易日历', group: 'overview' },
   { id: 'global-market-brief', name: '🌍 全球市场简报', group: 'overview' },
+  { id: 'news-flash', name: '📰 新闻快讯', group: 'overview' },
   { id: 'data-pulse', name: '🛰️ 数据脉搏', group: 'overview' },
   { id: 'market-analysis', name: '🤖 AI大盘分析', group: 'overview' },
   { id: 'market-risk', name: '🚨 风险预警', group: 'overview' },

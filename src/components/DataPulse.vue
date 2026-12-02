@@ -14,10 +14,6 @@
         <span class="summary-item" v-if="latestDataDate">
           📊 数据 {{ latestDataDate }}
         </span>
-        <span class="summary-item" v-if="overview.news">
-          📰 {{ overview.news.total }} 条新闻
-          <span v-if="overview.news.is_fresh" class="fresh-badge">LIVE</span>
-        </span>
       </div>
     </div>
 
@@ -29,44 +25,6 @@
           :class="['ptab', { active: panelTab === tab.id }]"
           @click="panelTab = tab.id"
         >{{ tab.icon }} {{ tab.label }}</button>
-      </div>
-
-      <!-- ─── 新闻快讯 ─── -->
-      <div v-if="panelTab === 'news'" class="panel-content">
-        <div v-if="newsLoading" class="panel-loading">
-          <v-progress-circular indeterminate size="20" width="2" color="primary" />
-        </div>
-        <div v-else-if="!newsData || Object.keys(newsData).length === 0" class="panel-empty">
-          暂无新闻数据
-        </div>
-        <div v-else class="news-grid">
-          <div v-for="(items, category) in newsData" :key="category" class="news-category">
-            <div class="category-header">
-              <span class="cat-icon">{{ categoryIcon(category) }}</span>
-              <span class="cat-name">{{ category }}</span>
-            </div>
-            <div v-for="(item, idx) in items" :key="idx" class="news-item">
-              <a
-                v-if="item.url"
-                class="news-title news-link"
-                :href="item.url"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {{ displayNewsTitle(item) }}
-              </a>
-              <span v-else class="news-title">{{ displayNewsTitle(item) }}</span>
-              <span v-if="showOriginalTitle(item)" class="news-title-original">{{ item.title }}</span>
-              <span class="news-meta">
-                <span class="news-source">{{ item.source }}</span>
-                <span v-if="item.published" class="news-time">{{ item.published }}</span>
-              </span>
-            </div>
-          </div>
-        </div>
-        <div v-if="newsFetchedAt" class="panel-footer">
-          数据源: BBC / CNBC / Yahoo Finance · {{ newsFetchedAt }}
-        </div>
       </div>
 
       <!-- ─── 数据同步状态 ─── -->
@@ -277,14 +235,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { mdiCheckCircle, mdiAlertCircle } from '@mdi/js'
-import { fetchDataPulseOverview, fetchDataPulseNews, fetchCoverageGaps, fetchDataPulseContracts } from '../api/dataPulse.js'
+import { fetchDataPulseOverview, fetchCoverageGaps, fetchDataPulseContracts } from '../api/dataPulse.js'
 import ScoreAuditPanel from './ScoreAuditPanel.vue'
 
-const panelTab = ref('news')
+const panelTab = ref('sync')
 const overview = ref(null)
-const newsData = ref(null)
-const newsFetchedAt = ref(null)
-const newsLoading = ref(false)
 
 const contractsData = ref(null)
 const contractsLoading = ref(false)
@@ -299,7 +254,6 @@ const gapPayload = ref(null)
 const gapRows = ref([])
 
 const panelTabs = [
-  { id: 'news', icon: '📰', label: '新闻快讯' },
   { id: 'sync', icon: '⚡', label: '数据同步' },
   { id: 'contracts', icon: '📑', label: '数据合约' },
   { id: 'scores', icon: '🧮', label: '评分自查' },
@@ -421,28 +375,6 @@ async function openCoverageGaps(row) {
 }
 
 // ── 工具方法 ──
-const categoryIcons = {
-  '地缘政治': '🌍', '大宗商品': '🛢️', '央行/利率': '🏦',
-  '科技/AI': '🤖', '全球经济': '📉', '其他重要': '📌',
-}
-function categoryIcon(cat) {
-  return categoryIcons[cat] || '📰'
-}
-
-function displayNewsTitle(item) {
-  if (!item) return ''
-  const zh = (item.title_zh || '').trim()
-  if (zh) return zh
-  return item.title || ''
-}
-
-function showOriginalTitle(item) {
-  if (!item) return false
-  const zh = (item.title_zh || '').trim()
-  const en = (item.title || '').trim()
-  return Boolean(zh && en && zh !== en)
-}
-
 const jobLabels = {
   stock_daily: '股票日线',
   stock_weekly: '股票周线',
@@ -585,24 +517,9 @@ async function loadOverview() {
   }
 }
 
-async function loadNews() {
-  newsLoading.value = true
-  try {
-    const res = await fetchDataPulseNews()
-    if (res.success) {
-      newsData.value = res.categories
-      newsFetchedAt.value = res.fetched_at
-    }
-  } catch (e) {
-    console.warn('[DataPulse] Failed to load news:', e)
-  } finally {
-    newsLoading.value = false
-  }
-}
 
 onMounted(() => {
   loadOverview()
-  loadNews()
   loadContracts()
 })
 </script>
