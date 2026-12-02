@@ -74,6 +74,11 @@
       <DataCollectionMonitor />
     </div>
 
+    <!-- 数据脉搏：数据合约与评分自查 -->
+    <div v-if="activeTab === 'data-pulse'" class="data-pulse-section">
+      <DataPulse />
+    </div>
+
     <!-- Worker 节点监控 -->
     <div v-if="activeTab === 'worker-nodes'" class="worker-nodes-section">
       <WorkerNodesMonitor />
@@ -334,7 +339,7 @@
 
     <!-- 权限管理 -->
     <div v-if="activeTab === 'permissions'" class="permissions-section">
-      <PermissionManagement :current-user="currentUser" />
+      <ModuleAdmin :current-user="currentUser" />
     </div>
 
     <!-- 登录日志 -->
@@ -384,7 +389,8 @@ import AdminLogsTable from './AdminLogsTable.vue'
 import UserDetailModal from './UserDetailModal.vue'
 import DataCollectionMonitor from './DataCollectionMonitor.vue'
 import WorkerNodesMonitor from './WorkerNodesMonitor.vue'
-import PermissionManagement from './PermissionManagement.vue'
+import ModuleAdmin from './ModuleAdmin.vue'
+import DataPulse from './DataPulse.vue'
 import WorkerGroupsMonitor from './WorkerGroupsMonitor.vue'
 import ScheduleManagement from './ScheduleManagement.vue'
 
@@ -398,7 +404,8 @@ export default {
     UserDetailModal,
     DataCollectionMonitor,
     WorkerNodesMonitor,
-    PermissionManagement,
+    ModuleAdmin,
+    DataPulse,
     WorkerGroupsMonitor,
     ScheduleManagement
   },
@@ -415,13 +422,14 @@ export default {
       tabs: [
         { id: 'overview', name: '概览', icon: '📊' },
         { id: 'data-collection', name: '数据采集', icon: '📡' },
+        { id: 'data-pulse', name: '数据脉搏', icon: '🛰️' },
         { id: 'worker-nodes', name: 'Worker节点', icon: '🖥️' },
         { id: 'worker-groups', name: 'Worker组', icon: '📦' },
         { id: 'sys-tasks', name: '后台任务调度', icon: '⏱️' },
         { id: 'users', name: '用户管理', icon: '👥' },
         { id: 'brokers', name: '券商配置', icon: '🏦' },
         { id: 'trader-instances', name: '交易实例', icon: '🧩' },
-        { id: 'permissions', name: '权限管理', icon: '🔐' },
+        { id: 'permissions', name: '模块与权限', icon: '🔐' },
         { id: 'logs', name: '登录日志', icon: '📋' },
         { id: 'admin-logs', name: '管理员日志', icon: '⚙️' }
       ],

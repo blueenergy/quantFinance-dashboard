@@ -25,7 +25,6 @@ export function prefetchChartTab() {
 const StockChart = defineAsyncComponent(loadStockChart)
 const AIAnalysisHistory = defineAsyncComponent(() => import('../components/AIAnalysisHistory.vue'))
 const AnalysisTaskQueue = defineAsyncComponent(() => import('../components/AnalysisTaskQueue.vue'))
-const DataPulse = defineAsyncComponent(() => import('../components/DataPulse.vue'))
 const NewsFlash = defineAsyncComponent(() => import('../components/NewsFlash.vue'))
 const MarketEvents = defineAsyncComponent(() => import('../components/MarketEvents.vue'))
 const MarketAnalysisBulletin = defineAsyncComponent(() => import('../components/MarketAnalysisBulletin.vue'))
@@ -299,12 +298,6 @@ export const tabViewDefinitions = [
     component: NewsFlash,
     fallbackClass: 'skeleton-table',
     fallbackText: '新闻快讯加载中...',
-  },
-  {
-    id: 'data-pulse',
-    component: DataPulse,
-    fallbackClass: 'skeleton-table',
-    fallbackText: '数据脉搏加载中...',
   },
   {
     id: 'market-analysis',

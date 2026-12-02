@@ -27,62 +27,6 @@
         >{{ tab.icon }} {{ tab.label }}</button>
       </div>
 
-      <!-- ─── 数据同步状态 ─── -->
-      <div v-if="panelTab === 'sync'" class="panel-content">
-        <div v-if="!overview?.sync_health" class="panel-empty">暂无同步状态</div>
-        <div v-else>
-          <!-- 健康度环 -->
-          <div class="health-ring-row">
-            <div class="health-ring">
-              <svg viewBox="0 0 36 36" class="ring-svg">
-                <circle cx="18" cy="18" r="15.5" fill="none" stroke="#edf2f7" stroke-width="3" />
-                <circle cx="18" cy="18" r="15.5" fill="none" :stroke="healthColor"
-                  stroke-width="3" stroke-linecap="round"
-                  :stroke-dasharray="`${healthPct}, 100`"
-                  transform="rotate(-90 18 18)" />
-              </svg>
-              <span class="ring-pct">{{ healthPct }}%</span>
-            </div>
-            <div class="health-label">
-              <strong>系统健康度</strong>
-              <span>{{ overview.sync_health.healthy }} / {{ overview.sync_health.total_pipelines }} 管线正常</span>
-            </div>
-          </div>
-
-          <!-- 各管线状态 -->
-          <div class="sync-jobs">
-            <div v-for="job in overview.sync_health.jobs" :key="job.type" class="sync-job-row">
-              <span class="job-icon" :class="jobIconClass(job.status)">
-                {{ jobIconText(job.status) }}
-              </span>
-              <span class="job-name">{{ job.label || jobLabel(job.type) }}</span>
-              <span class="job-date">{{ job.latest_date || '--' }}</span>
-            </div>
-          </div>
-
-          <!-- 数据新鲜度（优先 freshness_detail 保持与目录一致的顺序） -->
-          <div class="freshness-row" v-if="freshnessDisplayItems.length">
-            <h4>📅 数据最后日期</h4>
-            <div class="fresh-items">
-              <div
-                v-for="item in freshnessDisplayItems"
-                :key="item._key"
-                class="fresh-item"
-              >
-                <span class="f-label">{{ item.label }}</span>
-                <span class="f-date" :class="{ stale: isStale(item.display) }">{{ item.display || '--' }}</span>
-                <button
-                  v-if="coverageGapCount(item.row) > 0"
-                  type="button"
-                  class="f-gap-btn"
-                  @click.stop="openCoverageGaps(item.row)"
-                >缺失 {{ coverageGapCount(item.row) }}</button>
-            </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- ─── 数据合约 / 冷启动补全 ─── -->
       <div v-if="panelTab === 'contracts'" class="panel-content">
         <div v-if="contractsLoading" class="panel-loading">
@@ -238,7 +182,7 @@ import { mdiCheckCircle, mdiAlertCircle } from '@mdi/js'
 import { fetchDataPulseOverview, fetchCoverageGaps, fetchDataPulseContracts } from '../api/dataPulse.js'
 import ScoreAuditPanel from './ScoreAuditPanel.vue'
 
-const panelTab = ref('sync')
+const panelTab = ref('contracts')
 const overview = ref(null)
 
 const contractsData = ref(null)
@@ -254,7 +198,6 @@ const gapPayload = ref(null)
 const gapRows = ref([])
 
 const panelTabs = [
-  { id: 'sync', icon: '⚡', label: '数据同步' },
   { id: 'contracts', icon: '📑', label: '数据合约' },
   { id: 'scores', icon: '🧮', label: '评分自查' },
 ]
