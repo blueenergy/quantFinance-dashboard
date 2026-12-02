@@ -571,7 +571,7 @@ export default {
       { key: 'security', title: '安全设置' },
       { key: 'ai', title: 'AI服务' },
       { key: 'securities', title: '证券账户' },
-      { key: 'permissions', title: '服务升级' }
+      { key: 'permissions', title: '🧩 服务订阅' }
     ]
     
     // 个人资料
