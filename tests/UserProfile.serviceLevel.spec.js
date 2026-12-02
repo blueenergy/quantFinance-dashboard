@@ -10,21 +10,21 @@ vi.mock('../src/utils/request', () => ({
 
 import UserProfile from '../src/components/UserProfile.vue'
 
-const UpgradeRequestStub = defineComponent({
-  name: 'UpgradeRequest',
+const ServiceCatalogStub = defineComponent({
+  name: 'ServiceCatalog',
   props: {
     currentUser: { type: Object, default: null },
   },
-  template: '<div class="upgrade-request-stub" />',
+  template: '<div class="service-catalog-stub" />',
 })
 
-describe('UserProfile - service level', () => {
+describe('UserProfile - service catalog', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
     requestMock.mockReset()
   })
 
-  it('loads service_level from /user/profile and passes it to UpgradeRequest', async () => {
+  it('passes the loaded profile to ServiceCatalog', async () => {
     requestMock.mockImplementation(async (config) => {
       const url = config?.url || ''
       if (url === '/user/profile') {
@@ -54,7 +54,7 @@ describe('UserProfile - service level', () => {
     const wrapper = mount(UserProfile, {
       global: {
         stubs: {
-          UpgradeRequest: UpgradeRequestStub,
+          ServiceCatalog: ServiceCatalogStub,
         },
       },
     })
@@ -66,9 +66,9 @@ describe('UserProfile - service level', () => {
 
     expect(wrapper.vm.profile.service_level).toBe('vip')
 
-    const upgrade = wrapper.findComponent({ name: 'UpgradeRequest' })
-    expect(upgrade.exists()).toBe(true)
-    expect(upgrade.props('currentUser')?.service_level).toBe('vip')
+    const catalog = wrapper.findComponent({ name: 'ServiceCatalog' })
+    expect(catalog.exists()).toBe(true)
+    expect(catalog.props('currentUser')?.username).toBe('test')
 
     wrapper.unmount()
   })
