@@ -164,6 +164,10 @@ export function updatePortfolioPlanTrailingStop(planId, data) {
   return request({ url: `/portfolio-plans/plans/${planId}/trailing-stop`, method: 'put', data })
 }
 
+export function updatePortfolioPlanLiveExecutionMode(planId, data) {
+  return request({ url: `/portfolio-plans/plans/${planId}/live-execution-mode`, method: 'put', data })
+}
+
 // Enqueues a manual-rebalance generation task; poll the returned task_id via
 // getPortfolioPlanGenerationTask until status === 'completed'.
 export function createManualRebalancePlan(data) {

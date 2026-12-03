@@ -245,6 +245,13 @@
       </div>
 
       <div v-if="activeOverviewPanel === 'cycle'" class="overview-panel" role="tabpanel">
+        <LiveExecutionModePanel
+          v-if="isLivePortfolio"
+          :setting="timelineData?.live_execution_mode_setting"
+          :plan-id="selectedLatestPlanId"
+          @setting-updated="refreshDetail"
+        />
+
         <TrailingStopMonitorPanel
           v-if="!isLivePortfolio"
           :latest-run="timelineData?.latest_trailing_stop_run"
@@ -352,6 +359,7 @@ import CurrentPeriodStatus from '../components/portfolio/CurrentPeriodStatus.vue
 import CatchUpPanel from '../components/portfolio/CatchUpPanel.vue'
 import PlanCompletionPanel from '../components/portfolio/PlanCompletionPanel.vue'
 import TrailingStopMonitorPanel from '../components/portfolio/TrailingStopMonitorPanel.vue'
+import LiveExecutionModePanel from '../components/portfolio/LiveExecutionModePanel.vue'
 import PlanReviewPanel from '../components/portfolio/PlanReviewPanel.vue'
 import PlanOpsPanel from '../components/portfolio/PlanOpsPanel.vue'
 import PlanPublishPreviewModal from '../components/portfolio/PlanPublishPreviewModal.vue'
