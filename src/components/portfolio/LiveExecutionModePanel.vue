@@ -23,6 +23,7 @@
       <div class="settings-copy">
         <span class="settings-label">发布账户</span>
         <span>{{ accountLabel }}</span>
+        <span v-if="updatedLabel" class="muted"> · {{ updatedLabel }}</span>
         <span class="muted"> · 修改后从下一个生成的调仓计划起生效</span>
       </div>
       <div class="settings-controls">
@@ -61,6 +62,26 @@ const canEnable = computed(() => accountId.value !== '')
 const accountLabel = computed(() => (
   accountId.value ? `账户 …${accountId.value.slice(-6)}` : '未绑定账户'
 ))
+
+function formatUpdatedAt(value) {
+  if (!value) return ''
+  const raw = String(value)
+  const iso = raw.includes('T') ? raw : raw.replace(' ', 'T')
+  const date = new Date(iso.endsWith('Z') ? iso : `${iso}Z`)
+  if (Number.isNaN(date.getTime())) return raw
+  return date.toLocaleString('zh-CN', { hour12: false })
+}
+
+const updatedLabel = computed(() => {
+  if (!props.setting?.updated_at) return ''
+  const when = formatUpdatedAt(props.setting.updated_at)
+  if (props.setting?.updated_source === 'db_backfill') {
+    return `初始启用（运维直写） · ${when}`
+  }
+  const operator = String(props.setting?.updated_by || '')
+  const suffix = operator ? ` · 用户 …${operator.slice(-6)}` : ''
+  return `最近修改 ${when}${suffix}`
+})
 
 async function toggle() {
   if (!props.planId || saving.value) return
