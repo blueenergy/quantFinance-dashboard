@@ -36,6 +36,26 @@
         </v-alert>
       </div>
 
+      <!-- 宏观恐慌/贪婪综合指数：VIX/OVX/GVZ/UST10Y 分位合成；不依赖 AI 简报 -->
+      <div v-if="macroFear?.latest" class="macro-fear-panel" :class="macroFearClass">
+        <div class="macro-fear-header">
+          <span class="macro-fear-title">🌡️ 宏观恐慌指数</span>
+          <span class="macro-fear-greed">贪婪分 {{ macroFear.latest.greed_score }}</span>
+          <span class="macro-fear-mood">{{ macroFear.latest.mood }}</span>
+          <span class="macro-fear-date">{{ macroFear.latest.date }}</span>
+        </div>
+        <div class="macro-fear-components">
+          <span v-for="item in macroFearComponents" :key="item.symbol" class="macro-fear-chip">
+            {{ item.label }} {{ item.value }}
+            <em v-if="item.percentile != null">· {{ item.percentile }}% 分位</em>
+          </span>
+        </div>
+        <p class="macro-fear-note">
+          {{ macroFear.latest.risk_transmission }}；0=平静/贪婪，100=极度恐慌。仅作环境背景，不是买卖信号。
+        </p>
+      </div>
+      <div v-else-if="macroFearError" class="macro-fear-note macro-fear-error">{{ macroFearError }}</div>
+
       <div v-if="brief" class="brief-body">
 
         <div
@@ -577,6 +597,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import request from '../utils/request'
+import { fetchMacroFear } from '../api/marketEvents.js'
 
 const GlobalMarketChart = defineAsyncComponent(() => import('./GlobalMarketChart.vue'))
 
@@ -627,6 +648,37 @@ const showQuoteDebug = computed(() => {
 // 后端现在直接返回 { categories: { indices: {...}, ... } }
 const brief = computed(() => analysisResult.value?.analysis || null)
 const showIvHelp = ref(false)
+
+// 宏观恐慌/贪婪综合指数（VIX/OVX/GVZ/UST10Y 分位合成；仅作环境背景）
+const macroFear = ref(null)
+const macroFearError = ref('')
+const MACRO_FEAR_LABELS = { '^VIX': 'VIX', '^OVX': 'OVX', '^GVZ': 'GVZ', '^TNX': 'US10Y' }
+const macroFearComponents = computed(() => {
+  const comps = macroFear.value?.latest?.components || {}
+  return Object.entries(comps).map(([symbol, c]) => ({
+    symbol,
+    label: MACRO_FEAR_LABELS[symbol] || symbol,
+    value: c?.value,
+    percentile: c?.percentile,
+  }))
+})
+const macroFearClass = computed(() => {
+  const greed = Number(macroFear.value?.latest?.greed_score)
+  if (!Number.isFinite(greed)) return ''
+  if (greed >= 75) return 'macro-fear--greed'
+  if (greed >= 55) return 'macro-fear--neutral'
+  if (greed >= 25) return 'macro-fear--fear'
+  return 'macro-fear--panic'
+})
+async function fetchMacroFearData() {
+  macroFearError.value = ''
+  try {
+    const res = await fetchMacroFear({ history_days: 60 })
+    macroFear.value = res?.latest ? res : (res?.data?.latest ? res.data : null)
+  } catch (e) {
+    macroFearError.value = e?.message || '宏观恐慌指数加载失败'
+  }
+}
 
 const openingSignal = computed(() => {
   const sig = analysisResult.value?.market_data?.a_share_opening_signal
@@ -1017,6 +1069,7 @@ function getStrengthColor(strength) {
 
 onMounted(() => {
   fetchKlineSymbols()
+  fetchMacroFearData()
   fetchGlobalAnalysis()
 })
 
@@ -1334,6 +1387,34 @@ async function refreshAnalysis() {
 .score-opening { flex-direction: column; align-items: flex-start; gap: 2px; }
 .score-opening .pill-value { color: #975a16; }
 .score-opening .pill-sub { font-size: 11px; color: #718096; }
+
+/* 宏观恐慌指数 */
+.macro-fear-panel {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fbfdff;
+}
+.macro-fear--greed { border-color: #c6f6d5; background: #f0fff4; }
+.macro-fear--neutral { border-color: #e2e8f0; }
+.macro-fear--fear { border-color: #feebc8; background: #fffaf0; }
+.macro-fear--panic { border-color: #fed7d7; background: #fff5f5; }
+.macro-fear-header {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+}
+.macro-fear-title { font-weight: 600; color: #1a202c; font-size: 14px; }
+.macro-fear-greed { font-weight: 700; color: #2b6cb0; }
+.macro-fear-mood { font-size: 12px; color: #4a5568; }
+.macro-fear-date { margin-left: auto; font-size: 11px; color: #a0aec0; }
+.macro-fear-components { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.macro-fear-chip {
+  font-size: 11px; color: #4a5568; background: #edf2f7;
+  border-radius: 999px; padding: 2px 8px;
+}
+.macro-fear-chip em { font-style: normal; color: #718096; }
+.macro-fear-note { margin: 8px 0 0; font-size: 11px; color: #718096; line-height: 1.5; }
+.macro-fear-error { color: #c53030; }
 
 /* A股波动率水位 */
 .iv-level-panel {
