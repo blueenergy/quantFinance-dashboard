@@ -5,7 +5,7 @@
         <div>
           <h2>📢 公司公告事件</h2>
           <p class="page-subtitle">
-            全市场公告 · 按事件生命周期聚合（预案/进展/完成/终止） · 原文链接为准 · 非投资建议
+            全市场公告 · 按事件生命周期聚合（预案/进展/完成/终止） · 可按代码/名称搜索 · 默认隐藏日常公告
           </p>
         </div>
         <v-btn
@@ -24,6 +24,18 @@
           <input v-model="fromDate" type="date" class="date-input" @change="loadEvents" />
           <span>至</span>
           <input v-model="toDate" type="date" class="date-input" @change="loadEvents" />
+        </div>
+
+        <div class="search-box">
+          <input
+            v-model="searchText"
+            type="text"
+            class="date-input search-input"
+            placeholder="代码或名称，如 600499 / 科达制造"
+            @keyup.enter="loadEvents"
+          />
+          <button type="button" class="type-chip" @click="loadEvents">搜索</button>
+          <button v-if="searchText" type="button" class="type-chip" @click="clearSearch">清除</button>
         </div>
 
         <div class="type-chips">
@@ -46,6 +58,10 @@
             <option :value="4">★★★★</option>
           </select>
         </label>
+        <label class="importance-filter include-other">
+          <input v-model="includeOther" type="checkbox" @change="loadEvents" />
+          含日常公告
+        </label>
       </div>
 
       <div class="summary-strip">
@@ -53,6 +69,7 @@
         <span class="good">利好 {{ summary.good }}</span>
         <span class="bad">利空 {{ summary.bad }}</span>
         <span>涉及 {{ summary.symbols }} 只股票</span>
+        <span v-if="searchText.trim()" class="search-active">搜索：{{ searchText.trim() }}</span>
         <span class="range-label">
           {{ formatYmdDisplay(fromParam) }} → {{ formatYmdDisplay(toParam) }}
         </span>
@@ -136,6 +153,8 @@ const eventType = ref('')
 const minImportance = ref(2)
 const fromDate = ref('')
 const toDate = ref('')
+const searchText = ref('')
+const includeOther = ref(false)
 
 const typeOptions = [
   { id: '', label: '全部' },
@@ -242,6 +261,11 @@ function selectType(value) {
   loadEvents()
 }
 
+function clearSearch() {
+  searchText.value = ''
+  loadEvents()
+}
+
 async function loadEvents() {
   if (fromDate.value && toDate.value && fromDate.value > toDate.value) {
     error.value = '开始日期不能晚于结束日期'
@@ -255,6 +279,8 @@ async function loadEvents() {
       to: toParam.value,
       event_type: eventType.value || undefined,
       min_importance: minImportance.value,
+      q: searchText.value.trim() || undefined,
+      include_other: includeOther.value || undefined,
       limit: 500,
     })
     events.value = res?.events || res?.data?.events || []
@@ -330,6 +356,22 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.search-input {
+  width: 220px;
+}
+.search-active { color: #2b6cb0; }
+.include-other {
+  margin-left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
 }
 .type-chip {
   border: 1px solid #e2e8f0;
