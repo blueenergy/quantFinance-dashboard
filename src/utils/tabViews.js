@@ -27,6 +27,7 @@ const AIAnalysisHistory = defineAsyncComponent(() => import('../components/AIAna
 const AnalysisTaskQueue = defineAsyncComponent(() => import('../components/AnalysisTaskQueue.vue'))
 const NewsFlash = defineAsyncComponent(() => import('../components/NewsFlash.vue'))
 const MarketEvents = defineAsyncComponent(() => import('../components/MarketEvents.vue'))
+const CorporateEvents = defineAsyncComponent(() => import('../components/CorporateEvents.vue'))
 const MarketAnalysisBulletin = defineAsyncComponent(() => import('../components/MarketAnalysisBulletin.vue'))
 const GlobalMarketBrief = defineAsyncComponent(() => import('../components/GlobalMarketBrief.vue'))
 const AdminDashboard = defineAsyncComponent(() => import('../components/AdminDashboard.vue'))
@@ -286,6 +287,12 @@ export const tabViewDefinitions = [
     component: MarketEvents,
     fallbackClass: 'skeleton-table',
     fallbackText: '交易日历加载中...',
+  },
+  {
+    id: 'corporate-events',
+    component: CorporateEvents,
+    fallbackClass: 'skeleton-table',
+    fallbackText: '公司公告事件加载中...',
   },
   {
     id: 'global-market-brief',

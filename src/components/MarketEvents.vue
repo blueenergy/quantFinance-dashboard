@@ -281,73 +281,11 @@
       </div>
     </div>
   </div>
-
-  <!-- 公司公告事件：全市场公告，关键词分类后的结构化事件流 -->
-  <div class="corporate-events-card">
-    <div class="corporate-header">
-      <div class="corporate-title">
-        <h3>📢 公司公告事件</h3>
-        <span class="corporate-meta">
-          {{ formatYmdDisplay(corporateFrom) }} → {{ formatYmdDisplay(corporateTo) }} ·
-          关键词分类，非投资建议；原文链接为准
-        </span>
-      </div>
-      <v-btn size="small" variant="tonal" :loading="corporateLoading" @click="loadCorporateEvents">
-        刷新
-      </v-btn>
-    </div>
-
-    <div class="corporate-filters">
-      <button
-        v-for="opt in corporateTypeOptions"
-        :key="opt.id"
-        type="button"
-        class="corporate-chip"
-        :class="{ active: corporateType === opt.id }"
-        @click="selectCorporateType(opt.id)"
-      >{{ opt.label }}</button>
-      <span class="corporate-importance">
-        最低重要度
-        <select v-model.number="corporateMinImportance" @change="loadCorporateEvents">
-          <option :value="1">★</option>
-          <option :value="2">★★</option>
-          <option :value="3">★★★</option>
-          <option :value="4">★★★★</option>
-        </select>
-      </span>
-    </div>
-
-    <div v-if="corporateLoading" class="corporate-state">正在加载公司公告事件...</div>
-    <div v-else-if="corporateError" class="corporate-state corporate-error">{{ corporateError }}</div>
-    <div v-else-if="!corporateGrouped.length" class="corporate-state">该区间暂无分类后的公司公告事件</div>
-    <div v-else class="corporate-list">
-      <div v-for="group in corporateGrouped" :key="group.date" class="corporate-day">
-        <div class="corporate-day-title">
-          {{ formatYmdDisplay(group.date) }} <small>{{ group.events.length }} 条</small>
-        </div>
-        <div v-for="ev in group.events" :key="ev.id" class="corporate-item">
-          <span class="corporate-direction" :class="directionClass(ev.direction)">{{ ev.direction }}</span>
-          <span class="corporate-importance-stars">{{ '★'.repeat(Number(ev.importance) || 1) }}</span>
-          <span class="corporate-event-label">{{ ev.event_label }}</span>
-          <a
-            v-if="ev.url"
-            class="corporate-link"
-            :href="ev.url"
-            target="_blank"
-            rel="noopener noreferrer"
-            :title="ev.title"
-          >{{ ev.title }}</a>
-          <span v-else class="corporate-link">{{ ev.title }}</span>
-          <span class="corporate-symbol">{{ ev.name }}({{ ev.symbol }})</span>
-        </div>
-      </div>
-    </div>
-  </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { enqueueMarketEventBriefs, fetchCorporateEvents, fetchMarketEvents, fetchMarketEventsStatus } from '../api/marketEvents.js'
+import { enqueueMarketEventBriefs, fetchMarketEvents, fetchMarketEventsStatus } from '../api/marketEvents.js'
 
 const loading = ref(false)
 const briefLoading = ref(false)
@@ -360,62 +298,6 @@ const customFrom = ref('')
 const customTo = ref('')
 const activeFrom = ref('')
 const activeTo = ref('')
-
-// 全市场公司公告事件（关键词分类，非 LLM 结论）
-const corporateLoading = ref(false)
-const corporateError = ref('')
-const corporateEvents = ref([])
-const corporateType = ref('')
-const corporateFrom = ref('')
-const corporateTo = ref('')
-const corporateMinImportance = ref(2)
-const corporateTypeOptions = [
-  { id: '', label: '全部' },
-  { id: 'restructuring', label: '重组' },
-  { id: 'buyback,increase,decrease', label: '回购/增减持' },
-  { id: 'earnings_forecast', label: '业绩预告' },
-  { id: 'penalty,litigation,delisting', label: '处罚/诉讼/退市' },
-  { id: 'unlock', label: '解禁' },
-  { id: 'contract', label: '中标/合同' },
-  { id: 'equity_incentive,dividend', label: '激励/分红' },
-]
-const corporateGrouped = computed(() => {
-  const groups = {}
-  for (const ev of corporateEvents.value) {
-    const day = ev.ann_date || '未知'
-    ;(groups[day] ||= []).push(ev)
-  }
-  return Object.keys(groups)
-    .sort((a, b) => String(b).localeCompare(String(a)))
-    .map((date) => ({ date, events: groups[date] }))
-})
-function directionClass(direction) {
-  if (direction === '利好') return 'direction--good'
-  if (direction === '利空') return 'direction--bad'
-  return 'direction--neutral'
-}
-async function loadCorporateEvents() {
-  corporateLoading.value = true
-  corporateError.value = ''
-  try {
-    const res = await fetchCorporateEvents({
-      from: corporateFrom.value,
-      to: corporateTo.value,
-      event_type: corporateType.value || undefined,
-      min_importance: corporateMinImportance.value,
-      limit: 300,
-    })
-    corporateEvents.value = res?.events || res?.data?.events || []
-  } catch (e) {
-    corporateError.value = e?.message || '公司公告事件加载失败'
-  } finally {
-    corporateLoading.value = false
-  }
-}
-function selectCorporateType(value) {
-  corporateType.value = corporateType.value === value ? '' : value
-  loadCorporateEvents()
-}
 
 const rangeOptions = [
   { id: 'upcoming14', label: '未来 14 天' },
@@ -810,10 +692,7 @@ onMounted(() => {
   const today = shanghaiNowParts()
   customFrom.value = shiftYmd(today, -7)
   customTo.value = today
-  corporateFrom.value = ymdToParam(shiftYmd(today, -6))
-  corporateTo.value = ymdToParam(today)
   loadEvents()
-  loadCorporateEvents()
 })
 </script>
 
@@ -1261,70 +1140,4 @@ a.related-title:hover {
   font-size: 11px;
   color: #a0aec0;
 }
-
-/* 公司公告事件 */
-.corporate-events-card {
-  background: var(--surface-bg);
-  border-radius: 12px;
-  border: 1px solid #e1e8ed;
-  margin-bottom: 20px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-}
-.corporate-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  background: #1a202c;
-  color: #fff;
-}
-.corporate-title h3 { margin: 0; font-size: 15px; }
-.corporate-meta { display: block; margin-top: 4px; font-size: 11px; color: #cbd5e0; }
-.corporate-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 16px;
-  border-bottom: 1px solid #edf2f7;
-}
-.corporate-chip {
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  color: #4a5568;
-  border-radius: 999px;
-  padding: 3px 10px;
-  font-size: 12px;
-  cursor: pointer;
-}
-.corporate-chip.active { background: #2b6cb0; border-color: #2b6cb0; color: #fff; }
-.corporate-importance { margin-left: auto; font-size: 12px; color: #718096; }
-.corporate-importance select { margin-left: 4px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 4px; }
-.corporate-state { padding: 18px 16px; font-size: 13px; color: #718096; }
-.corporate-error { color: #c53030; }
-.corporate-list { max-height: 520px; overflow-y: auto; padding: 4px 16px 12px; }
-.corporate-day { margin-top: 10px; }
-.corporate-day-title { font-size: 12px; font-weight: 600; color: #2d3748; padding: 6px 0; border-bottom: 1px solid #edf2f7; }
-.corporate-day-title small { margin-left: 6px; font-weight: 400; color: #a0aec0; }
-.corporate-item {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 0;
-  border-bottom: 1px dashed #f0f4f7;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.corporate-direction { border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 600; }
-.direction--good { background: #f0fff4; color: #276749; }
-.direction--bad { background: #fff5f5; color: #c53030; }
-.direction--neutral { background: #edf2f7; color: #4a5568; }
-.corporate-importance-stars { color: #d69e2e; font-size: 11px; }
-.corporate-event-label { color: #4a5568; font-weight: 600; }
-.corporate-link { color: #2b6cb0; text-decoration: none; flex: 1 1 420px; }
-a.corporate-link:hover { text-decoration: underline; }
-.corporate-symbol { color: #a0aec0; margin-left: auto; }
 </style>
