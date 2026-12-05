@@ -127,8 +127,17 @@
           >
             {{ deepAnalysis?.analysis ? '重新分析' : '开始深度分析' }}
           </v-btn>
+          <v-btn
+            variant="text"
+            size="small"
+            :disabled="!stockSymbol || stockSymbol === '-'"
+            @click="openDshAnalysis"
+          >
+            在 DSH 中继续分析
+          </v-btn>
         </div>
       </div>
+      <div v-if="dshHint" class="muted dsh-hint">{{ dshHint }}</div>
       <v-alert v-if="analysisSubmitError" type="error" variant="tonal" class="mb-3">
         {{ analysisSubmitError }}
       </v-alert>
@@ -182,10 +191,12 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import AnalysisDetailContent from '../AnalysisDetailContent.vue'
 import { fmtNumber, fmtPctPlain } from '../../utils/workbenchFormat'
+import { buildDshDeepAnalysisPrompt, resolveDshUrl } from '../../utils/dshDeepLink'
 
-defineProps({
+const props = defineProps({
   evaluationSummary: { type: Object, default: () => ({}) },
   evaluationRows: { type: Array, default: () => [] },
   analysisHistory: { type: Array, default: () => [] },
@@ -206,6 +217,21 @@ defineProps({
 })
 
 defineEmits(['update:analysisMode', 'submit', 'select-history'])
+
+const dshHint = ref('')
+const dshUrl = resolveDshUrl(import.meta.env.VITE_DSH_URL)
+
+async function openDshAnalysis() {
+  const prompt = buildDshDeepAnalysisPrompt(props.stockSymbol)
+  if (!prompt) return
+  window.open(dshUrl, '_blank', 'noopener')
+  try {
+    await navigator.clipboard.writeText(prompt)
+    dshHint.value = '分析 prompt 已复制；请在 DSH 新建会话后粘贴。'
+  } catch {
+    dshHint.value = `已打开 DSH；请粘贴：${prompt}`
+  }
+}
 
 function analysisHistoryTitle(item) {
   const analysis = item?.analysis || {}
@@ -391,5 +417,9 @@ function accuracyLabel(value) {
   .workbench-analysis-panel .analysis-history-item {
     grid-template-columns: 1fr;
   }
+}
+.dsh-hint {
+  margin: 6px 0 10px;
+  font-size: 12px;
 }
 </style>
