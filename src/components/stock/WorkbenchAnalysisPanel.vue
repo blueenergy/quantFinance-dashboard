@@ -187,14 +187,49 @@
       </div>
       <div v-else class="muted-block">暂无历史分析。</div>
     </section>
+
+    <section class="workbench-card">
+      <div class="card-title-row">
+        <h3>对话分析</h3>
+        <span class="muted">
+          {{ sessionsLoading ? '刷新中…' : `最近 ${analysisSessions.length} 条` }}
+        </span>
+      </div>
+      <div v-if="analysisSessions.length" class="analysis-history-list">
+        <button
+          v-for="item in analysisSessions"
+          :key="item.id"
+          type="button"
+          class="analysis-history-item"
+          :class="{ active: selectedSession?.id === item.id }"
+          @click="selectAnalysisSession(item)"
+        >
+          <span>{{ item.created_at || '-' }}</span>
+          <strong>{{ item.symbol || '-' }} · {{ item.verdict || '—' }}</strong>
+          <small>{{ item.as_of || '-' }} · {{ item.confidence || '—' }}</small>
+        </button>
+      </div>
+      <div v-else class="muted-block">
+        暂无对话分析。点击上方「在 DSH 中继续分析」开始。
+      </div>
+      <div v-if="selectedSession" class="session-detail">
+        <div class="card-title-row">
+          <h4>{{ selectedSession.symbol }} · {{ selectedSession.verdict || '—' }}</h4>
+          <v-btn size="small" variant="text" @click="selectedSession = null">收起</v-btn>
+        </div>
+        <p>{{ selectedSession.summary || '暂无摘要' }}</p>
+        <pre v-if="selectedSession.memo">{{ JSON.stringify(selectedSession.memo, null, 2) }}</pre>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import AnalysisDetailContent from '../AnalysisDetailContent.vue'
 import { fmtNumber, fmtPctPlain } from '../../utils/workbenchFormat'
 import { buildDshDeepAnalysisPrompt, resolveDshUrl } from '../../utils/dshDeepLink'
+import request from '../../utils/request'
 
 const props = defineProps({
   evaluationSummary: { type: Object, default: () => ({}) },
@@ -220,6 +255,41 @@ defineEmits(['update:analysisMode', 'submit', 'select-history'])
 
 const dshHint = ref('')
 const dshUrl = resolveDshUrl(import.meta.env.VITE_DSH_URL)
+const analysisSessions = ref([])
+const sessionsLoading = ref(false)
+const selectedSession = ref(null)
+
+async function loadAnalysisSessions() {
+  const symbol = (props.stockSymbol || '').trim()
+  selectedSession.value = null
+  if (!symbol || symbol === '-') {
+    analysisSessions.value = []
+    return
+  }
+  sessionsLoading.value = true
+  try {
+    const body = await request.get('/analysis-sessions', {
+      params: { symbol, limit: 10 },
+    })
+    analysisSessions.value = body?.items || []
+  } catch {
+    analysisSessions.value = []
+  } finally {
+    sessionsLoading.value = false
+  }
+}
+
+async function selectAnalysisSession(item) {
+  if (!item?.id) return
+  try {
+    const body = await request.get(`/analysis-sessions/${item.id}`)
+    selectedSession.value = body?.session || item
+  } catch {
+    selectedSession.value = item
+  }
+}
+
+watch(() => props.stockSymbol, loadAnalysisSessions, { immediate: true })
 
 async function openDshAnalysis() {
   const prompt = buildDshDeepAnalysisPrompt(props.stockSymbol)
@@ -421,5 +491,20 @@ function accuracyLabel(value) {
 .dsh-hint {
   margin: 6px 0 10px;
   font-size: 12px;
+}
+
+.session-detail {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 8px;
+}
+
+.session-detail pre {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
 }
 </style>
