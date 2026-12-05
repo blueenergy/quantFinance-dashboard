@@ -204,9 +204,26 @@
           :class="{ active: selectedSession?.id === item.id }"
           @click="selectAnalysisSession(item)"
         >
-          <span>{{ item.created_at || '-' }}</span>
+          <span>
+            {{ item.created_at || '-' }}
+            <b v-if="item.is_head" class="thesis-badge head">当前</b>
+          </span>
           <strong>{{ item.symbol || '-' }} · {{ item.verdict || '—' }}</strong>
-          <small>{{ item.as_of || '-' }} · {{ item.confidence || '—' }}</small>
+          <small>
+            {{ item.as_of || '-' }} · {{ item.confidence || '—' }}
+            <b class="thesis-badge" :class="item.thesis_status || 'active'">
+              {{ thesisStatusLabel(item.thesis_status) }}
+            </b>
+            <b
+              v-if="item.thesis_status === 'active' && isThesisExpired(item)"
+              class="thesis-badge expired"
+            >已过期</b>
+            <b
+              v-else-if="item.thesis_status === 'active' && isNextCheckDue(item)"
+              class="thesis-badge due"
+            >待复核</b>
+            <span v-if="item.next_check" class="thesis-next"> · 复核 {{ item.next_check }}</span>
+          </small>
         </button>
       </div>
       <div v-else class="muted-block">
@@ -218,6 +235,12 @@
           <v-btn size="small" variant="text" @click="selectedSession = null">收起</v-btn>
         </div>
         <p>{{ selectedSession.summary || '暂无摘要' }}</p>
+        <p v-if="selectedSession.next_check" class="muted">
+          下次复核：{{ selectedSession.next_check }}
+        </p>
+        <p v-if="selectedSession.valid_until" class="muted">
+          有效期至：{{ selectedSession.valid_until }}
+        </p>
         <pre v-if="selectedSession.memo">{{ JSON.stringify(selectedSession.memo, null, 2) }}</pre>
       </div>
     </section>
@@ -320,6 +343,36 @@ function accuracyLabel(value) {
     mixed: '部分准确',
     inaccurate: '不准确',
   }[value] || value || '未评估'
+}
+
+function todayYmd() {
+  const d = new Date()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}${month}${day}`
+}
+
+function thesisStatusLabel(status) {
+  return {
+    active: '有效',
+    invalidated: '已证伪',
+    closed: '已关闭',
+  }[status] || status || '有效'
+}
+
+function dateToken(value) {
+  const match = String(value || '').match(/(\d{4})[-/]?(\d{2})[-/]?(\d{2})/)
+  return match ? `${match[1]}${match[2]}${match[3]}` : ''
+}
+
+function isThesisExpired(item) {
+  const token = dateToken(item?.valid_until)
+  return Boolean(token && token < todayYmd())
+}
+
+function isNextCheckDue(item) {
+  const token = dateToken(item?.next_check)
+  return Boolean(token && token <= todayYmd())
 }
 </script>
 
@@ -505,6 +558,47 @@ function accuracyLabel(value) {
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
+  font-size: 11px;
+}
+
+.thesis-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.thesis-badge.head,
+.thesis-badge.active {
+  color: #1b5e20;
+  background: rgba(46, 125, 50, 0.15);
+}
+
+.thesis-badge.invalidated {
+  color: #b71c1c;
+  background: rgba(198, 40, 40, 0.15);
+}
+
+.thesis-badge.closed {
+  color: #616161;
+  background: rgba(97, 97, 97, 0.15);
+}
+
+.thesis-badge.expired {
+  color: #e65100;
+  background: rgba(230, 81, 0, 0.15);
+}
+
+.thesis-badge.due {
+  color: #0d47a1;
+  background: rgba(13, 71, 161, 0.15);
+}
+
+.thesis-next {
+  color: var(--text-muted, #667085);
   font-size: 11px;
 }
 </style>
