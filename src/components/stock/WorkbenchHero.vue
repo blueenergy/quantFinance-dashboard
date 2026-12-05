@@ -8,6 +8,12 @@
         <span v-if="industryL3">{{ industryL3 }}</span>
         <span v-for="code in indexCodes" :key="code">{{ code }}</span>
       </div>
+      <div class="hero-dsh">
+        <button type="button" class="dsh-action" @click="openDshAnalysis">
+          在 DSH 中继续分析
+        </button>
+        <small v-if="dshHint" class="dsh-hint">{{ dshHint }}</small>
+      </div>
       <div class="section-status-row">
         <button
           v-for="item in sectionStatusItems"
@@ -53,9 +59,11 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { fmtNumber, fmtPct } from '../../utils/workbenchFormat'
+import { buildDshDeepAnalysisPrompt, resolveDshUrl } from '../../utils/dshDeepLink'
 
-defineProps({
+const props = defineProps({
   name: { type: String, default: '' },
   symbol: { type: String, default: '' },
   fallbackSymbol: { type: String, default: '' },
@@ -76,6 +84,22 @@ defineProps({
 })
 
 defineEmits(['select-panel'])
+
+const dshUrl = resolveDshUrl(import.meta.env.VITE_DSH_URL)
+const dshHint = ref('')
+
+async function openDshAnalysis() {
+  const symbol = props.symbol && props.symbol !== '-' ? props.symbol : props.fallbackSymbol
+  const prompt = buildDshDeepAnalysisPrompt(symbol)
+  if (!prompt) return
+  window.open(dshUrl, '_blank', 'noopener')
+  try {
+    await navigator.clipboard.writeText(prompt)
+    dshHint.value = 'prompt 已复制；去 DSH 新建/继续会话粘贴。'
+  } catch {
+    dshHint.value = `请粘贴：${prompt}`
+  }
+}
 </script>
 
 <style scoped>
@@ -208,5 +232,32 @@ defineEmits(['select-panel'])
   .hero-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.hero-dsh {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.dsh-action {
+  align-self: flex-start;
+  border: 1px solid var(--surface-border, #d0d7de);
+  background: transparent;
+  color: inherit;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dsh-action:hover {
+  border-color: var(--primary-color, #1976d2);
+  color: var(--primary-color, #1976d2);
+}
+
+.dsh-hint {
+  color: var(--text-muted, #667085);
+  font-size: 12px;
 }
 </style>
