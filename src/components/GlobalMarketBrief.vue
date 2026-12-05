@@ -40,10 +40,32 @@
       <div v-if="macroFear?.latest" class="macro-fear-panel" :class="macroFearClass">
         <div class="macro-fear-header">
           <span class="macro-fear-title">🌡️ 宏观恐慌指数</span>
-          <span class="macro-fear-greed">贪婪分 {{ macroFear.latest.greed_score }}</span>
+          <span class="macro-fear-greed">恐慌分 {{ macroFear.latest.fear_score }} · 贪婪分 {{ macroFear.latest.greed_score }}</span>
           <span class="macro-fear-mood">{{ macroFear.latest.mood }}</span>
           <span class="macro-fear-date">{{ macroFear.latest.date }}</span>
+          <v-btn
+            size="x-small"
+            variant="text"
+            color="primary"
+            @click="showMacroFearHelp = !showMacroFearHelp"
+          >
+            {{ showMacroFearHelp ? '收起解读' : '解读' }}
+          </v-btn>
         </div>
+
+        <div class="macro-fear-meter" :title="macroFearMeterTooltip">
+          <div class="macro-fear-meter-track">
+            <span class="macro-fear-meter-marker" :style="{ left: macroFearMarkerPct + '%' }"></span>
+          </div>
+          <div class="macro-fear-meter-legend">
+            <span class="mf-zone mf-zone--calm">0–25 平静</span>
+            <span class="mf-zone mf-zone--normal">25–45 正常</span>
+            <span class="mf-zone mf-zone--neutral">45–55 中性</span>
+            <span class="mf-zone mf-zone--fear">55–75 恐惧</span>
+            <span class="mf-zone mf-zone--panic">75–100 极度恐惧</span>
+          </div>
+        </div>
+
         <div class="macro-fear-components">
           <span v-for="item in macroFearComponents" :key="item.symbol" class="macro-fear-chip">
             {{ item.label }} {{ item.value }}
@@ -53,6 +75,30 @@
         <p class="macro-fear-note">
           {{ macroFear.latest.risk_transmission }}；0=平静/贪婪，100=极度恐慌。仅作环境背景，不是买卖信号。
         </p>
+
+        <v-expand-transition>
+          <div v-if="showMacroFearHelp" class="macro-fear-help">
+            <p><strong>这是什么：</strong>0–100 的宏观恐慌/贪婪合成分。恐慌分越高，说明四个美国宏观指标在各自过去 252 个交易日中的分位越高；0=平静/贪婪，100=极度恐慌。它衡量的是“相对过去一年的位置”，不是 VIX 的绝对点数。</p>
+            <p><strong>怎么合成：</strong>恐慌分 = Σ(分项分位 × 权重)；贪婪分 = 100 − 恐慌分。权重 VIX 40%、OVX 20%、GVZ 20%、US10Y 20%；某个分项缺失时，剩余权重重新归一化；VIX 是必需项，缺 VIX 不出分。</p>
+
+            <div class="macro-fear-help-items">
+              <div v-for="item in macroFearComponents" :key="item.symbol" class="macro-fear-help-item">
+                <p class="macro-fear-help-head">
+                  <strong>{{ item.label }}</strong>
+                  <span>当前 {{ item.value }}</span>
+                  <span v-if="item.percentile != null">{{ item.percentile }}% 分位</span>
+                  <span v-if="item.weightPct != null">权重 {{ item.weightPct }}%</span>
+                  <span v-if="item.contribution != null">贡献 {{ item.contribution }}</span>
+                </p>
+                <p class="macro-fear-help-desc">{{ item.description }}</p>
+              </div>
+            </div>
+
+            <p><strong>怎么读：</strong>看水平 + 方向 + 共振。{{ macroFearReading }}。VIX 与 OVX 同时 ≥80% 分位时，才更接近“风险向广义市场传导”；只有一个高，多半是局部冲击。</p>
+            <p><strong>三条注意：</strong>① 它是日频、美股口径，盘中不变；A 股盘中的异动看“市场异动告警”和 A 股 IV 水位。② 252 日分位是相对位置，高位可以持续很久；从 90 降到 70 是降温，但仍在高位。③ 只作环境背景，不是买卖信号；不要直接拿它做仓位/择时。</p>
+            <p class="macro-fear-help-note">阈值（按恐慌分）：0–25 平静/贪婪 · 25–45 正常 · 45–55 中性 · 55–75 恐惧 · 75–100 极度恐惧。数据来自 CBOE/Yahoo 日线，每日 06:50 更新，窗口 252 个观测。</p>
+          </div>
+        </v-expand-transition>
       </div>
       <div v-else-if="macroFearError" class="macro-fear-note macro-fear-error">{{ macroFearError }}</div>
 
@@ -648,11 +694,18 @@ const showQuoteDebug = computed(() => {
 // 后端现在直接返回 { categories: { indices: {...}, ... } }
 const brief = computed(() => analysisResult.value?.analysis || null)
 const showIvHelp = ref(false)
+const showMacroFearHelp = ref(false)
 
 // 宏观恐慌/贪婪综合指数（VIX/OVX/GVZ/UST10Y 分位合成；仅作环境背景）
 const macroFear = ref(null)
 const macroFearError = ref('')
 const MACRO_FEAR_LABELS = { '^VIX': 'VIX', '^OVX': 'OVX', '^GVZ': 'GVZ', '^TNX': 'US10Y' }
+const MACRO_FEAR_DESCRIPTIONS = {
+  '^VIX': '标普500 30天隐含波动率，股市的“恐慌定价”；分位越高，美股风险偏好越弱。绝对值参考：20 附近≈长期均值，>30 压力，>40 危机。',
+  '^OVX': '原油 ETF 隐含波动率，能源/地缘冲击的温度；单独高而 VIX 不高时，风险更可能局限在能源端。',
+  '^GVZ': '黄金 ETF 隐含波动率，避险/宏观不确定性；与 VIX 同升常见于广义 risk-off，单独升可能是通胀/地缘对冲。',
+  '^TNX': '美国10年期国债收益率，不是波动率；这里把“高收益率分位”当作 A 股估值/贴现率逆风。高收益率也可能由增长驱动，方向不单义，需结合前三个分项。',
+}
 const macroFearComponents = computed(() => {
   const comps = macroFear.value?.latest?.components || {}
   return Object.entries(comps).map(([symbol, c]) => ({
@@ -660,7 +713,40 @@ const macroFearComponents = computed(() => {
     label: MACRO_FEAR_LABELS[symbol] || symbol,
     value: c?.value,
     percentile: c?.percentile,
+    weightPct: c?.weight != null ? Math.round(c.weight * 100) : null,
+    contribution: c?.contribution,
+    description: MACRO_FEAR_DESCRIPTIONS[symbol] || '—',
   }))
+})
+const macroFearMarkerPct = computed(() => {
+  const fear = Number(macroFear.value?.latest?.fear_score)
+  if (!Number.isFinite(fear)) return 0
+  return Math.min(100, Math.max(0, fear))
+})
+const macroFearMeterTooltip = computed(() => {
+  const latest = macroFear.value?.latest
+  if (!latest) return ''
+  return `恐慌分 ${latest.fear_score} / 100 · 贪婪分 ${latest.greed_score} · ${latest.mood || ''}`
+})
+const macroFearReading = computed(() => {
+  const comps = macroFear.value?.latest?.components || {}
+  const parts = [['^VIX', 'VIX'], ['^OVX', 'OVX'], ['^GVZ', 'GVZ'], ['^TNX', 'US10Y']]
+    .map(([symbol, label]) => {
+      const p = comps[symbol]?.percentile
+      return p != null ? `${label} ${p}%` : null
+    })
+    .filter(Boolean)
+  const fear = Number(macroFear.value?.latest?.fear_score)
+  const vix = comps['^VIX']?.percentile
+  const ovx = comps['^OVX']?.percentile
+  let resonance = '分项数据不足，无法判断共振'
+  if (vix != null && ovx != null) {
+    if (vix >= 80 && ovx >= 80) resonance = 'VIX 与 OVX 同步高位，风险可能向广义市场传导'
+    else if (ovx >= 80) resonance = 'OVX 高但 VIX 未同步，风险仍偏能源端'
+    else if (vix >= 80) resonance = 'VIX 高位，广义风险偏好收缩'
+    else resonance = '暂时没有 VIX/OVX 共振'
+  }
+  return `分项分位 ${parts.join('、')}，恐慌分 ${Number.isFinite(fear) ? fear : '—'}；${resonance}`
 })
 const macroFearClass = computed(() => {
   const greed = Number(macroFear.value?.latest?.greed_score)
@@ -1415,6 +1501,66 @@ async function refreshAnalysis() {
 .macro-fear-chip em { font-style: normal; color: #718096; }
 .macro-fear-note { margin: 8px 0 0; font-size: 11px; color: #718096; line-height: 1.5; }
 .macro-fear-error { color: #c53030; }
+.macro-fear-greed { font-variant-numeric: tabular-nums; }
+
+.macro-fear-meter { margin-top: 8px; }
+.macro-fear-meter-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(to right,
+    #c6f6d5 0%, #c6f6d5 25%,
+    #f0fff4 25%, #f0fff4 45%,
+    #edf2f7 45%, #edf2f7 55%,
+    #feebc8 55%, #feebc8 75%,
+    #fed7d7 75%, #fed7d7 100%);
+}
+.macro-fear-meter-marker {
+  position: absolute;
+  top: -3px;
+  width: 4px;
+  height: 14px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #1a202c;
+  box-shadow: 0 0 0 2px #fff;
+}
+.macro-fear-meter-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mf-zone { font-size: 10px; padding: 1px 6px; border-radius: 8px; }
+.mf-zone--calm    { background: #f0fff4; color: #276749; }
+.mf-zone--normal  { background: #f7fafc; color: #2d3748; }
+.mf-zone--neutral { background: #edf2f7; color: #4a5568; }
+.mf-zone--fear    { background: #fffaf0; color: #c05621; }
+.mf-zone--panic   { background: #fff5f5; color: #c53030; }
+
+.macro-fear-help {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fbff;
+}
+.macro-fear-help p { margin: 0 0 5px; font-size: 12px; line-height: 1.55; color: #2d3748; }
+.macro-fear-help p:last-child { margin-bottom: 0; }
+.macro-fear-help-items { display: grid; gap: 6px; margin: 4px 0 8px; }
+.macro-fear-help-item {
+  padding: 6px 8px;
+  border: 1px solid #edf2f7;
+  border-radius: 6px;
+  background: #fff;
+}
+.macro-fear-help p.macro-fear-help-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 2px;
+  font-size: 11px;
+}
+.macro-fear-help-head strong { font-size: 12px; color: #1a202c; }
+.macro-fear-help-head span { color: #718096; }
+.macro-fear-help p.macro-fear-help-desc { margin: 0; font-size: 11px; color: #4a5568; }
+.macro-fear-help p.macro-fear-help-note { color: #718096; font-size: 11px; }
 
 /* A股波动率水位 */
 .iv-level-panel {
