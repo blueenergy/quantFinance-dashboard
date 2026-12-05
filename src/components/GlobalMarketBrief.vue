@@ -66,6 +66,26 @@
           </div>
         </div>
 
+        <div v-if="macroFearSparkline" class="macro-fear-trend" :title="macroFearSparkTooltip">
+          <div class="macro-fear-spark-wrap">
+            <svg class="macro-fear-spark" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true">
+              <polygon class="macro-fear-spark-area" :points="macroFearSparkline.area" />
+              <polyline class="macro-fear-spark-line" :points="macroFearSparkline.line" vector-effect="non-scaling-stroke" />
+            </svg>
+            <span
+              class="macro-fear-spark-dot"
+              :style="{ left: macroFearSparkline.lastXPct + '%', top: macroFearSparkline.lastYPct + '%' }"
+            ></span>
+          </div>
+          <div class="macro-fear-delta-row">
+            <span v-if="macroFearDeltas">
+              1日 <span :class="macroFearDeltaClass(macroFearDeltas.delta1d)">{{ fmtFearDelta(macroFearDeltas.delta1d) }}</span>
+              · 5日 <span :class="macroFearDeltaClass(macroFearDeltas.delta5d)">{{ fmtFearDelta(macroFearDeltas.delta5d) }}</span>
+            </span>
+            <span class="macro-fear-spark-note">近 {{ macroFearSparkline.n }} 个观测 · {{ macroFearSparkline.min }}–{{ macroFearSparkline.max }}</span>
+          </div>
+        </div>
+
         <div class="macro-fear-components">
           <span v-for="item in macroFearComponents" :key="item.symbol" class="macro-fear-chip">
             {{ item.label }} {{ item.value }}
@@ -95,6 +115,7 @@
             </div>
 
             <p><strong>怎么读：</strong>看水平 + 方向 + 共振。{{ macroFearReading }}。VIX 与 OVX 同时 ≥80% 分位时，才更接近“风险向广义市场传导”；只有一个高，多半是局部冲击。</p>
+            <p><strong>方向与轨迹：</strong>水位条上方的「1日 / 5日」是恐慌分相对上一个观测日 / 5 个观测日前的分数点变化（不是百分比）：正数=恐慌升温，负数=降温。sparkline 是最近 60 个观测的恐慌分轨迹，用来区分“尖顶、持续高位、降温尾部”。1 日 delta 噪声较大，5 日更平滑；分项缺失导致权重变化时，delta 的可比性会下降。</p>
             <p><strong>三条注意：</strong>① 它是日频、美股口径，盘中不变；A 股盘中的异动看“市场异动告警”和 A 股 IV 水位。② 252 日分位是相对位置，高位可以持续很久；从 90 降到 70 是降温，但仍在高位。③ 只作环境背景，不是买卖信号；不要直接拿它做仓位/择时。</p>
             <p class="macro-fear-help-note">阈值（按恐慌分）：0–25 平静/贪婪 · 25–45 正常 · 45–55 中性 · 55–75 恐惧 · 75–100 极度恐惧。数据来自 CBOE/Yahoo 日线，每日 06:50 更新，窗口 252 个观测。</p>
           </div>
@@ -748,6 +769,75 @@ const macroFearReading = computed(() => {
   }
   return `分项分位 ${parts.join('、')}，恐慌分 ${Number.isFinite(fear) ? fear : '—'}；${resonance}`
 })
+const macroFearHistory = computed(() => {
+  const history = macroFear.value?.history
+  return Array.isArray(history) ? history : []
+})
+const macroFearDeltas = computed(() => {
+  const history = macroFearHistory.value
+  if (history.length < 2) return null
+  const toNum = (value) => (value == null ? NaN : Number(value))
+  const latest = toNum(history[history.length - 1]?.fear_score)
+  const prev = toNum(history[history.length - 2]?.fear_score)
+  const five = history.length >= 6 ? toNum(history[history.length - 6]?.fear_score) : NaN
+  if (!Number.isFinite(latest)) return null
+  return {
+    delta1d: Number.isFinite(prev) ? latest - prev : null,
+    delta5d: Number.isFinite(five) ? latest - five : null,
+  }
+})
+const macroFearSparkline = computed(() => {
+  const history = macroFearHistory.value
+  const values = history
+    .map((row) => row?.fear_score)
+    .filter((value) => value != null)
+    .map((value) => Number(value))
+    .filter(Number.isFinite)
+  if (values.length < 2) return null
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const width = 240
+  const height = 40
+  const pad = 3
+  const span = max - min || 1
+  const points = values.map((value, index) => {
+    const x = pad + (index / (values.length - 1)) * (width - pad * 2)
+    const y = max === min ? height / 2 : pad + (1 - (value - min) / span) * (height - pad * 2)
+    return [x, y]
+  })
+  const line = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+  const first = points[0]
+  const last = points[points.length - 1]
+  const bottom = (height - pad).toFixed(1)
+  const area = `${first[0].toFixed(1)},${bottom} ${line} ${last[0].toFixed(1)},${bottom}`
+  return {
+    line,
+    area,
+    lastXPct: ((last[0] / width) * 100).toFixed(2),
+    lastYPct: ((last[1] / height) * 100).toFixed(2),
+    min: min.toFixed(1),
+    max: max.toFixed(1),
+    n: values.length,
+  }
+})
+const macroFearSparkTooltip = computed(() => {
+  const spark = macroFearSparkline.value
+  const latest = macroFear.value?.latest
+  if (!spark || !latest) return ''
+  return `近 ${spark.n} 个观测：${spark.min}–${spark.max}；最新 ${latest.date} 恐慌分 ${latest.fear_score}`
+})
+function fmtFearDelta(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return '—'
+  return `${number > 0 ? '+' : ''}${number.toFixed(2)}`
+}
+function macroFearDeltaClass(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return ''
+  if (number >= 0.5) return 'macro-fear-delta--up'
+  if (number <= -0.5) return 'macro-fear-delta--down'
+  return 'macro-fear-delta--flat'
+}
 const macroFearClass = computed(() => {
   const greed = Number(macroFear.value?.latest?.greed_score)
   if (!Number.isFinite(greed)) return ''
@@ -1532,6 +1622,33 @@ async function refreshAnalysis() {
 .mf-zone--neutral { background: #edf2f7; color: #4a5568; }
 .mf-zone--fear    { background: #fffaf0; color: #c05621; }
 .mf-zone--panic   { background: #fff5f5; color: #c53030; }
+
+.macro-fear-trend { margin-top: 6px; }
+.macro-fear-spark-wrap { position: relative; }
+.macro-fear-spark { display: block; width: 100%; height: 40px; overflow: visible; }
+.macro-fear-spark-area { fill: rgba(43, 108, 176, 0.08); }
+.macro-fear-spark-line { fill: none; stroke: #2b6cb0; stroke-width: 1.2; }
+.macro-fear-spark-dot {
+  position: absolute;
+  width: 5px; height: 5px;
+  margin-left: -2.5px; margin-top: -2.5px;
+  border-radius: 50%;
+  background: #1a202c;
+  box-shadow: 0 0 0 1px #fff;
+}
+.macro-fear-delta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #4a5568;
+}
+.macro-fear-delta--up { color: #c05621; font-weight: 600; }
+.macro-fear-delta--down { color: #276749; font-weight: 600; }
+.macro-fear-delta--flat { color: #718096; }
+.macro-fear-spark-note { margin-left: auto; color: #a0aec0; font-size: 10px; }
 
 .macro-fear-help {
   margin-top: 8px;
