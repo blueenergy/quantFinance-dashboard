@@ -211,15 +211,16 @@
           <strong>{{ item.symbol || '-' }} · {{ item.verdict || '—' }}</strong>
           <small>
             {{ item.as_of || '-' }} · {{ item.confidence || '—' }}
-            <b class="thesis-badge" :class="item.thesis_status || 'active'">
+            <b v-if="item.superseded_by" class="thesis-badge superseded">已被取代</b>
+            <b v-else class="thesis-badge" :class="item.thesis_status || 'active'">
               {{ thesisStatusLabel(item.thesis_status) }}
             </b>
             <b
-              v-if="item.thesis_status === 'active' && isThesisExpired(item)"
+              v-if="!item.superseded_by && item.thesis_status === 'active' && isThesisExpired(item)"
               class="thesis-badge expired"
             >已过期</b>
             <b
-              v-else-if="item.thesis_status === 'active' && isNextCheckDue(item)"
+              v-else-if="!item.superseded_by && item.thesis_status === 'active' && isNextCheckDue(item)"
               class="thesis-badge due"
             >待复核</b>
             <span v-if="item.next_check" class="thesis-next"> · 复核 {{ item.next_check }}</span>
@@ -582,7 +583,8 @@ function isNextCheckDue(item) {
   background: rgba(198, 40, 40, 0.15);
 }
 
-.thesis-badge.closed {
+.thesis-badge.closed,
+.thesis-badge.superseded {
   color: #616161;
   background: rgba(97, 97, 97, 0.15);
 }
