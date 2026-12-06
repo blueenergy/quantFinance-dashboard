@@ -1,0 +1,55 @@
+import { ref } from 'vue'
+import request from '../utils/request'
+import {
+  buildDshDailyBriefPrompt,
+  buildDshDeepAnalysisPrompt,
+  resolveDshUrl,
+} from '../utils/dshDeepLink'
+
+/**
+ * Open DSH with a one-time SSO code minted by quant-api. The code is
+ * exchanged by the DSH gateway server-side, so the user does not see the
+ * DSH login page again when their quant dashboard session is still valid.
+ */
+export function useDshHandoff() {
+  const dshHint = ref('')
+  const dshUrl = resolveDshUrl(import.meta.env.VITE_DSH_URL)
+
+  async function openDsh(symbol, mode = 'deep') {
+    const value = String(symbol || '').trim()
+    const prompt = mode === 'brief'
+      ? buildDshDailyBriefPrompt(value)
+      : buildDshDeepAnalysisPrompt(value)
+    if (!prompt) return
+
+    // Open synchronously so the click gesture survives the async code request.
+    const win = window.open('', '_blank')
+    if (win) {
+      win.document.write(
+        '<p style="font-family:system-ui;padding:24px;color:#475569">正在打开 DSH 研究台…</p>',
+      )
+    }
+
+    try {
+      const body = await request.post('/sso/dsh-code')
+      const code = body?.code
+      if (!code) throw new Error('no sso code')
+      const target = `${dshUrl}sso?code=${encodeURIComponent(code)}`
+      if (win && !win.closed) win.location.href = target
+      else window.open(target, '_blank', 'noopener')
+
+      try {
+        await navigator.clipboard.writeText(prompt)
+        dshHint.value = `${mode === 'brief' ? '今日简报' : '深析'} prompt 已复制；DSH 已打开。`
+      } catch {
+        dshHint.value = `请粘贴：${prompt}`
+      }
+    } catch {
+      if (win && !win.closed) win.close()
+      window.open(dshUrl, '_blank', 'noopener')
+      dshHint.value = 'DSH 自动登录失败；如未开通权限请联系管理员。'
+    }
+  }
+
+  return { dshHint, dshUrl, openDsh }
+}

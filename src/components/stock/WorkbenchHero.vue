@@ -62,13 +62,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
 import { fmtNumber, fmtPct } from '../../utils/workbenchFormat'
-import {
-  buildDshDailyBriefPrompt,
-  buildDshDeepAnalysisPrompt,
-  resolveDshUrl,
-} from '../../utils/dshDeepLink'
+import { useDshHandoff } from '../../composables/useDshHandoff'
 
 const props = defineProps({
   name: { type: String, default: '' },
@@ -92,22 +87,11 @@ const props = defineProps({
 
 defineEmits(['select-panel'])
 
-const dshUrl = resolveDshUrl(import.meta.env.VITE_DSH_URL)
-const dshHint = ref('')
+const { dshHint, openDsh } = useDshHandoff()
 
-async function openDshAnalysis(mode = 'deep') {
+function openDshAnalysis(mode = 'deep') {
   const symbol = props.symbol && props.symbol !== '-' ? props.symbol : props.fallbackSymbol
-  const prompt = mode === 'brief'
-    ? buildDshDailyBriefPrompt(symbol)
-    : buildDshDeepAnalysisPrompt(symbol)
-  if (!prompt) return
-  window.open(dshUrl, '_blank', 'noopener')
-  try {
-    await navigator.clipboard.writeText(prompt)
-    dshHint.value = `${mode === 'brief' ? '今日简报' : '深析'} prompt 已复制；去 DSH 新建/继续会话粘贴。`
-  } catch {
-    dshHint.value = `请粘贴：${prompt}`
-  }
+  openDsh(symbol, mode)
 }
 </script>
 

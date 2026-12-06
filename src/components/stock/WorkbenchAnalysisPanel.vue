@@ -260,11 +260,7 @@
 import { ref, watch } from 'vue'
 import AnalysisDetailContent from '../AnalysisDetailContent.vue'
 import { fmtNumber, fmtPctPlain } from '../../utils/workbenchFormat'
-import {
-  buildDshDailyBriefPrompt,
-  buildDshDeepAnalysisPrompt,
-  resolveDshUrl,
-} from '../../utils/dshDeepLink'
+import { useDshHandoff } from '../../composables/useDshHandoff'
 import request from '../../utils/request'
 
 const props = defineProps({
@@ -289,8 +285,7 @@ const props = defineProps({
 
 defineEmits(['update:analysisMode', 'submit', 'select-history'])
 
-const dshHint = ref('')
-const dshUrl = resolveDshUrl(import.meta.env.VITE_DSH_URL)
+const { dshHint, openDsh } = useDshHandoff()
 const analysisSessions = ref([])
 const sessionsLoading = ref(false)
 const selectedSession = ref(null)
@@ -327,18 +322,8 @@ async function selectAnalysisSession(item) {
 
 watch(() => props.stockSymbol, loadAnalysisSessions, { immediate: true })
 
-async function openDshAnalysis(mode = 'deep') {
-  const prompt = mode === 'brief'
-    ? buildDshDailyBriefPrompt(props.stockSymbol)
-    : buildDshDeepAnalysisPrompt(props.stockSymbol)
-  if (!prompt) return
-  window.open(dshUrl, '_blank', 'noopener')
-  try {
-    await navigator.clipboard.writeText(prompt)
-    dshHint.value = `${mode === 'brief' ? '今日简报' : '深析'} prompt 已复制；请在 DSH 新建/继续会话后粘贴。`
-  } catch {
-    dshHint.value = `已打开 DSH；请粘贴：${prompt}`
-  }
+function openDshAnalysis(mode = 'deep') {
+  openDsh(props.stockSymbol, mode)
 }
 
 function analysisHistoryTitle(item) {
