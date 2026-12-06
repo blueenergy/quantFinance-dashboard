@@ -276,6 +276,7 @@ const props = defineProps({
   sectionLoadingAi: { type: Boolean, default: false },
   sectionLoadingTrading: { type: Boolean, default: false },
   stockSymbol: { type: String, default: '' },
+  stockName: { type: String, default: '' },
   analysisMode: { type: String, default: 'multi_expert_v1' },
   analysisModeOptions: { type: Array, default: () => [] },
   analysisSubmitting: { type: Boolean, default: false },
@@ -323,7 +324,7 @@ async function selectAnalysisSession(item) {
 watch(() => props.stockSymbol, loadAnalysisSessions, { immediate: true })
 
 function openDshAnalysis(mode = 'deep') {
-  openDsh(props.stockSymbol, mode)
+  openDsh(props.stockSymbol, mode, props.stockName)
 }
 
 function analysisHistoryTitle(item) {

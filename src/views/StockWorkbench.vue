@@ -237,6 +237,7 @@
             :section-loading-ai="sectionLoading.ai"
             :section-loading-trading="sectionLoading.trading"
             :stock-symbol="stockSymbol"
+            :stock-name="stockName"
             :analysis-mode-options="analysisModeOptions"
             :analysis-submitting="analysisSubmitting"
             :analysis-submit-status="analysisSubmitStatus"

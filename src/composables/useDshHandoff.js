@@ -37,11 +37,11 @@ export function useDshHandoff() {
     return cachedDshUrl
   }
 
-  async function openDsh(symbol, mode = 'deep') {
+  async function openDsh(symbol, mode = 'deep', name = '') {
     const value = String(symbol || '').trim()
     const prompt = mode === 'brief'
-      ? buildDshDailyBriefPrompt(value)
-      : buildDshDeepAnalysisPrompt(value)
+      ? buildDshDailyBriefPrompt(value, name)
+      : buildDshDeepAnalysisPrompt(value, name)
     if (!prompt) return
 
     // Open synchronously so the click gesture survives the async code request.
@@ -62,7 +62,8 @@ export function useDshHandoff() {
       const body = await request.post('/sso/dsh-code')
       const code = body?.code
       if (!code) throw new Error('no sso code')
-      const target = `${dshBase}sso?code=${encodeURIComponent(code)}&prompt=${encodeURIComponent(prompt)}`
+      const stockKey = String(name || value).trim()
+      const target = `${dshBase}sso?code=${encodeURIComponent(code)}&prompt=${encodeURIComponent(prompt)}&new=${mode === 'deep' ? 1 : 0}&stock=${encodeURIComponent(stockKey)}`
       if (win && !win.closed) win.location.href = target
       else window.open(target, '_blank', 'noopener')
 

@@ -19,20 +19,32 @@ export function resolveDshUrl(envUrl) {
  * @param {string} [symbol]
  * @returns {string}
  */
-export function buildDshDeepAnalysisPrompt(symbol) {
+function stockLabel(symbol, name) {
+  const value = String(symbol || '').trim()
+  const label = String(name || '').trim()
+  return label ? `[${value} ${label}]` : `[${value}]`
+}
+
+/**
+ * @param {string} [symbol]
+ * @param {string} [name]
+ * @returns {string}
+ */
+export function buildDshDeepAnalysisPrompt(symbol, name = '') {
   const value = String(symbol || '').trim()
   if (!value || value === '-') return ''
-  return `加载 stock-deep-analysis skill，分析 ${value}；先给一句话结论，再按 rubric 展开。`
+  return `${stockLabel(value, name)} 加载 stock-deep-analysis skill，分析 ${value}；先给一句话结论，再按 rubric 展开。`
 }
 
 /**
  * Lightweight daily check-in for an existing stock session: read the latest
  * memo, refresh current data, and report only what changed.
  * @param {string} [symbol]
+ * @param {string} [name]
  * @returns {string}
  */
-export function buildDshDailyBriefPrompt(symbol) {
+export function buildDshDailyBriefPrompt(symbol, name = '') {
   const value = String(symbol || '').trim()
   if (!value || value === '-') return ''
-  return `加载 stock-deep-analysis skill。读取 /workspace/analysis-memos 里 ${value} 最新的 memo，刷新 stock_kline / corporate_events / earnings_signals / market_spectrum；按「每日 brief」输出：较上次 memo 的价格/均线/量能变化、事件变化、是否触发 invalidation、valid_until / next_check 状态。不要写新 memo，除非出现实质变化。`
+  return `${stockLabel(value, name)} 加载 stock-deep-analysis skill。读取 /workspace/analysis-memos 里 ${value} 最新的 memo，刷新 stock_kline / corporate_events / earnings_signals / market_spectrum；按「每日 brief」输出：较上次 memo 的价格/均线/量能变化、事件变化、是否触发 invalidation、valid_until / next_check 状态。不要写新 memo，除非出现实质变化。`
 }

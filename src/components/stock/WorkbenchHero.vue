@@ -91,7 +91,7 @@ const { dshHint, openDsh } = useDshHandoff()
 
 function openDshAnalysis(mode = 'deep') {
   const symbol = props.symbol && props.symbol !== '-' ? props.symbol : props.fallbackSymbol
-  openDsh(symbol, mode)
+  openDsh(symbol, mode, props.name)
 }
 </script>
 
