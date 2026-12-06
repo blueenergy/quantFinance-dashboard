@@ -62,14 +62,13 @@ export function useDshHandoff() {
       const body = await request.post('/sso/dsh-code')
       const code = body?.code
       if (!code) throw new Error('no sso code')
-      const stockKey = String(name || value).trim()
-      const target = `${dshBase}sso?code=${encodeURIComponent(code)}&prompt=${encodeURIComponent(prompt)}&new=${mode === 'deep' ? 1 : 0}&stock=${encodeURIComponent(stockKey)}`
+      const target = `${dshBase}sso?code=${encodeURIComponent(code)}`
       if (win && !win.closed) win.location.href = target
       else window.open(target, '_blank', 'noopener')
 
       try {
         await navigator.clipboard.writeText(prompt)
-        dshHint.value = `${mode === 'brief' ? '今日简报' : '深析'} prompt 已复制；DSH 已打开。`
+        dshHint.value = `${mode === 'brief' ? '今日简报' : '深析'} prompt 已复制；请在 DSH 新建/选择会话后粘贴。`
       } catch {
         dshHint.value = `请粘贴：${prompt}`
       }
