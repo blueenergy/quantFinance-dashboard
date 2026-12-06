@@ -14,6 +14,28 @@ import {
 export function useDshHandoff() {
   const dshHint = ref('')
   const dshUrl = resolveDshUrl(import.meta.env.VITE_DSH_URL)
+  const remoteDshUrl = resolveDshUrl(
+    import.meta.env.VITE_DSH_REMOTE_URL || 'https://quantworks.tail6f0fc3.ts.net/',
+  )
+  let cachedDshUrl = null
+
+  function fallbackDshUrl() {
+    const host = window.location.hostname
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1'
+      ? dshUrl
+      : remoteDshUrl
+  }
+
+  async function resolveRuntimeDshUrl() {
+    if (cachedDshUrl) return cachedDshUrl
+    try {
+      const body = await request.get('/system/dsh-url')
+      cachedDshUrl = resolveDshUrl(body?.dsh_url)
+    } catch {
+      cachedDshUrl = fallbackDshUrl()
+    }
+    return cachedDshUrl
+  }
 
   async function openDsh(symbol, mode = 'deep') {
     const value = String(symbol || '').trim()
@@ -36,10 +58,11 @@ export function useDshHandoff() {
     }
 
     try {
+      const dshBase = await resolveRuntimeDshUrl()
       const body = await request.post('/sso/dsh-code')
       const code = body?.code
       if (!code) throw new Error('no sso code')
-      const target = `${dshUrl}sso?code=${encodeURIComponent(code)}`
+      const target = `${dshBase}sso?code=${encodeURIComponent(code)}`
       if (win && !win.closed) win.location.href = target
       else window.open(target, '_blank', 'noopener')
 
@@ -51,7 +74,7 @@ export function useDshHandoff() {
       }
     } catch {
       if (win && !win.closed) win.close()
-      window.open(dshUrl, '_blank', 'noopener')
+      window.open(fallbackDshUrl(), '_blank', 'noopener')
       dshHint.value = 'DSH 自动登录失败；如未开通权限请联系管理员。'
     }
   }
