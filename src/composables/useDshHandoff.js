@@ -25,6 +25,11 @@ export function useDshHandoff() {
     // Open synchronously so the click gesture survives the async code request.
     const win = window.open('', '_blank')
     if (win) {
+      // Sever the opener before the cross-origin SSO navigation; otherwise
+      // strict cookie policies may treat the gateway session as third-party.
+      try {
+        win.opener = null
+      } catch {}
       win.document.write(
         '<p style="font-family:system-ui;padding:24px;color:#475569">正在打开 DSH 研究台…</p>',
       )
