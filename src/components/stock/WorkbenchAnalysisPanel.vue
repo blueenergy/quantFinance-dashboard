@@ -131,9 +131,17 @@
             variant="text"
             size="small"
             :disabled="!stockSymbol || stockSymbol === '-'"
-            @click="openDshAnalysis"
+            @click="openDshAnalysis('brief')"
           >
-            在 DSH 中继续分析
+            今日简报
+          </v-btn>
+          <v-btn
+            variant="text"
+            size="small"
+            :disabled="!stockSymbol || stockSymbol === '-'"
+            @click="openDshAnalysis('deep')"
+          >
+            新一轮深析
           </v-btn>
         </div>
       </div>
@@ -252,7 +260,11 @@
 import { ref, watch } from 'vue'
 import AnalysisDetailContent from '../AnalysisDetailContent.vue'
 import { fmtNumber, fmtPctPlain } from '../../utils/workbenchFormat'
-import { buildDshDeepAnalysisPrompt, resolveDshUrl } from '../../utils/dshDeepLink'
+import {
+  buildDshDailyBriefPrompt,
+  buildDshDeepAnalysisPrompt,
+  resolveDshUrl,
+} from '../../utils/dshDeepLink'
 import request from '../../utils/request'
 
 const props = defineProps({
@@ -315,13 +327,15 @@ async function selectAnalysisSession(item) {
 
 watch(() => props.stockSymbol, loadAnalysisSessions, { immediate: true })
 
-async function openDshAnalysis() {
-  const prompt = buildDshDeepAnalysisPrompt(props.stockSymbol)
+async function openDshAnalysis(mode = 'deep') {
+  const prompt = mode === 'brief'
+    ? buildDshDailyBriefPrompt(props.stockSymbol)
+    : buildDshDeepAnalysisPrompt(props.stockSymbol)
   if (!prompt) return
   window.open(dshUrl, '_blank', 'noopener')
   try {
     await navigator.clipboard.writeText(prompt)
-    dshHint.value = '分析 prompt 已复制；请在 DSH 新建会话后粘贴。'
+    dshHint.value = `${mode === 'brief' ? '今日简报' : '深析'} prompt 已复制；请在 DSH 新建/继续会话后粘贴。`
   } catch {
     dshHint.value = `已打开 DSH；请粘贴：${prompt}`
   }

@@ -9,8 +9,11 @@
         <span v-for="code in indexCodes" :key="code">{{ code }}</span>
       </div>
       <div class="hero-dsh">
-        <button type="button" class="dsh-action" @click="openDshAnalysis">
-          在 DSH 中继续分析
+        <button type="button" class="dsh-action" @click="openDshAnalysis('brief')">
+          今日简报
+        </button>
+        <button type="button" class="dsh-action" @click="openDshAnalysis('deep')">
+          新一轮深析
         </button>
         <small v-if="dshHint" class="dsh-hint">{{ dshHint }}</small>
       </div>
@@ -61,7 +64,11 @@
 <script setup>
 import { ref } from 'vue'
 import { fmtNumber, fmtPct } from '../../utils/workbenchFormat'
-import { buildDshDeepAnalysisPrompt, resolveDshUrl } from '../../utils/dshDeepLink'
+import {
+  buildDshDailyBriefPrompt,
+  buildDshDeepAnalysisPrompt,
+  resolveDshUrl,
+} from '../../utils/dshDeepLink'
 
 const props = defineProps({
   name: { type: String, default: '' },
@@ -88,14 +95,16 @@ defineEmits(['select-panel'])
 const dshUrl = resolveDshUrl(import.meta.env.VITE_DSH_URL)
 const dshHint = ref('')
 
-async function openDshAnalysis() {
+async function openDshAnalysis(mode = 'deep') {
   const symbol = props.symbol && props.symbol !== '-' ? props.symbol : props.fallbackSymbol
-  const prompt = buildDshDeepAnalysisPrompt(symbol)
+  const prompt = mode === 'brief'
+    ? buildDshDailyBriefPrompt(symbol)
+    : buildDshDeepAnalysisPrompt(symbol)
   if (!prompt) return
   window.open(dshUrl, '_blank', 'noopener')
   try {
     await navigator.clipboard.writeText(prompt)
-    dshHint.value = 'prompt 已复制；去 DSH 新建/继续会话粘贴。'
+    dshHint.value = `${mode === 'brief' ? '今日简报' : '深析'} prompt 已复制；去 DSH 新建/继续会话粘贴。`
   } catch {
     dshHint.value = `请粘贴：${prompt}`
   }
@@ -235,8 +244,9 @@ async function openDshAnalysis() {
 }
 .hero-dsh {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 10px;
 }
 
@@ -257,6 +267,7 @@ async function openDshAnalysis() {
 }
 
 .dsh-hint {
+  flex-basis: 100%;
   color: var(--text-muted, #667085);
   font-size: 12px;
 }

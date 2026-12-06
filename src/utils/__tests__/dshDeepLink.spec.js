@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_DSH_URL,
+  buildDshDailyBriefPrompt,
   buildDshDeepAnalysisPrompt,
   resolveDshUrl,
 } from '../dshDeepLink'
@@ -12,9 +13,18 @@ describe('dshDeepLink', () => {
     expect(prompt).toContain('stock-deep-analysis')
   })
 
+  it('builds a daily-brief prompt that reads the latest memo', () => {
+    const prompt = buildDshDailyBriefPrompt('600114.SH')
+    expect(prompt).toContain('600114.SH')
+    expect(prompt).toContain('analysis-memos')
+    expect(prompt).toContain('每日 brief')
+  })
+
   it('returns an empty prompt for empty or placeholder symbols', () => {
     expect(buildDshDeepAnalysisPrompt('')).toBe('')
     expect(buildDshDeepAnalysisPrompt('-')).toBe('')
+    expect(buildDshDailyBriefPrompt('')).toBe('')
+    expect(buildDshDailyBriefPrompt('-')).toBe('')
   })
 
   it('normalizes the DSH URL', () => {
