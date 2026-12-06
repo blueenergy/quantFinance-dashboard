@@ -62,7 +62,7 @@ export function useDshHandoff() {
       const body = await request.post('/sso/dsh-code')
       const code = body?.code
       if (!code) throw new Error('no sso code')
-      const target = `${dshBase}sso?code=${encodeURIComponent(code)}`
+      const target = `${dshBase}sso?code=${encodeURIComponent(code)}&prompt=${encodeURIComponent(prompt)}`
       if (win && !win.closed) win.location.href = target
       else window.open(target, '_blank', 'noopener')
 
