@@ -75,6 +75,17 @@ describe('LandingPage', () => {
     expect(text).toContain('不提供证券投资咨询或荐股服务')
   })
 
+  it('offers the QQ community group without turning the page into a stock-tip channel', () => {
+    const wrapper = mountLanding()
+
+    const text = wrapper.text()
+    expect(text).toContain('1094178091')
+    expect(text).toContain('不荐股')
+
+    const joinLinks = wrapper.findAll('a').filter((a) => a.attributes('href')?.includes('qun.qq.com'))
+    expect(joinLinks.length).toBeGreaterThan(0)
+  })
+
   it('re-emits login-success so the app shell can take over', async () => {
     const wrapper = mountLanding()
 

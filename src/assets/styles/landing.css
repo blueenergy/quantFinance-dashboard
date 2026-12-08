@@ -592,6 +592,17 @@
   opacity: 0.75;
 }
 
+.landing-story__link {
+  color: var(--lp-blueviolet);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.landing-story__link:hover {
+  color: var(--lp-orchid);
+}
+
 /* ============ 卡片网格 ============ */
 
 .landing-card-grid {
@@ -1026,7 +1037,7 @@
   max-width: 1200px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
   gap: 40px;
 }
 
@@ -1073,6 +1084,30 @@
 .landing-footer a:hover {
   color: #fff;
   text-decoration: underline;
+}
+
+.landing-footer__qr {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 8px;
+  background: #fff;
+  border-radius: 12px;
+  line-height: 0;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.landing-footer__qr:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.8);
+}
+
+.landing-footer__qr img {
+  width: 132px;
+  height: 132px;
+  display: block;
+  border-radius: 6px;
+  object-fit: cover;
+  object-position: center 58%;
 }
 
 .landing-footer__bottom {

@@ -138,7 +138,9 @@
             它只是一套工具，帮我把时间和情绪从盘面里拿回来。
           </p>
           <p>
-            我先用它帮自己。如果它也能帮到和我有类似问题的人，那这件事就值得一起做下去。
+            我先用它帮自己。如果它也能帮到和我有类似问题的人，欢迎来交流群聊聊：
+            <a class="landing-story__link" :href="QQ_GROUP_URL" target="_blank" rel="noopener">QQ 群 {{ QQ_GROUP_NUMBER }}</a>。
+            那里只聊工具、数据和研究方法，不荐股。
           </p>
           <p class="landing-story__sign">—— 悟空量化作者</p>
         </div>
@@ -331,6 +333,22 @@
             <li><a href="#belief" @click.prevent="scrollTo('belief')">研究到实盘同链</a></li>
           </ul>
         </div>
+        <div>
+          <h5>交流</h5>
+          <ul>
+            <li><a :href="QQ_GROUP_URL" target="_blank" rel="noopener">QQ 群：{{ QQ_GROUP_NUMBER }}</a></li>
+            <li>只聊工具、数据和研究方法，不荐股</li>
+          </ul>
+          <a
+            class="landing-footer__qr"
+            :href="QQ_GROUP_URL"
+            target="_blank"
+            rel="noopener"
+            aria-label="加入悟空量化用户交流 QQ 群"
+          >
+            <img src="/qq-group-1094178091.jpg" alt="悟空量化用户交流 QQ 群二维码" />
+          </a>
+        </div>
       </div>
       <div class="landing-footer__bottom">
         <span>© 2026 悟空量化 · 保留所有权利</span>
@@ -371,6 +389,9 @@ const NAV_LINKS = [
 ]
 
 const HERO_FACTS = ['不用一直盯盘', '规则先于情绪', '研究到实盘同链']
+
+const QQ_GROUP_NUMBER = '1094178091'
+const QQ_GROUP_URL = 'https://qun.qq.com/universal-share/share?ac=1&authKey=jmkqEvG5P1aBa%2B4x15gD62hiBjFykSBdu99coyYxw3iAvDiem2FPiX6YeikyyPEg&busi_data=eyJncm91cENvZGUiOiIxMDk0MTc4MDkxIiwidG9rZW4iOiJ2a1BkUjFTSVI0ajMzb01KZGxuQlFrdmtlM3E3ZzlTaG1tQ0JwNTZrUFUvbWprcXZrOWhVcWxFV0dDOXk2OWFNIiwidWluIjoiMjQ2MDY4NiJ9&data=qyWHq2z--gnyK_iVS1uuhaGixfoIw9o7xDRDDUYFDb92vlhWzPSHVQwQL2uPSJs2mg4zTmZHFyYWLfO-6pfpWg&svctype=4&tempid=h5_group_info'
 
 const PROBLEMS = [
   {
