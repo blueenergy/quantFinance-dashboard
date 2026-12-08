@@ -4,11 +4,13 @@ import { mount, flushPromises } from '@vue/test-utils'
 const fetchMarketEvents = vi.fn()
 const fetchMarketEventsStatus = vi.fn()
 const enqueueMarketEventBriefs = vi.fn()
+const fetchMarketEventOutcomeAudit = vi.fn()
 
 vi.mock('../src/api/marketEvents.js', () => ({
   fetchMarketEvents: (...args) => fetchMarketEvents(...args),
   fetchMarketEventsStatus: (...args) => fetchMarketEventsStatus(...args),
   enqueueMarketEventBriefs: (...args) => enqueueMarketEventBriefs(...args),
+  fetchMarketEventOutcomeAudit: (...args) => fetchMarketEventOutcomeAudit(...args),
 }))
 
 import MarketEvents from '../src/components/MarketEvents.vue'
@@ -49,6 +51,7 @@ describe('MarketEvents 事后动态展示', () => {
     fetchMarketEvents.mockReset()
     fetchMarketEventsStatus.mockReset().mockResolvedValue({})
     enqueueMarketEventBriefs.mockReset().mockResolvedValue({})
+    fetchMarketEventOutcomeAudit.mockReset().mockResolvedValue({})
   })
 
   it('宏观数据已有 actual 时不显示“未匹配事后报道”', async () => {

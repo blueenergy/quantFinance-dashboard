@@ -4,11 +4,13 @@ import { mount, flushPromises } from '@vue/test-utils'
 const fetchMarketEvents = vi.fn()
 const fetchMarketEventsStatus = vi.fn()
 const enqueueMarketEventBriefs = vi.fn()
+const fetchMarketEventOutcomeAudit = vi.fn()
 
 vi.mock('../src/api/marketEvents.js', () => ({
   fetchMarketEvents: (...args) => fetchMarketEvents(...args),
   fetchMarketEventsStatus: (...args) => fetchMarketEventsStatus(...args),
   enqueueMarketEventBriefs: (...args) => enqueueMarketEventBriefs(...args),
+  fetchMarketEventOutcomeAudit: (...args) => fetchMarketEventOutcomeAudit(...args),
 }))
 
 import MarketEvents from '../src/components/MarketEvents.vue'
@@ -70,6 +72,7 @@ describe('MarketEvents 同批发布折叠', () => {
     fetchMarketEvents.mockReset().mockResolvedValue({ events: EVENTS })
     fetchMarketEventsStatus.mockReset().mockResolvedValue({})
     enqueueMarketEventBriefs.mockReset().mockResolvedValue({})
+    fetchMarketEventOutcomeAudit.mockReset().mockResolvedValue({})
   })
 
   it('同地区/同分钟/同期间的宏观事件折叠成一行，公司事件与无期间事件不合并', async () => {

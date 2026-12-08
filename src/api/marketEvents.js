@@ -17,6 +17,14 @@ export async function fetchMarketEventsStatus() {
   })
 }
 
+export async function fetchMarketEventOutcomeAudit(params = {}) {
+  return request({
+    url: '/market/events/outcome-audit',
+    method: 'get',
+    params,
+  })
+}
+
 export async function enqueueMarketEventBriefs(body = {}) {
   return request({
     url: '/market/events/enqueue-briefs',

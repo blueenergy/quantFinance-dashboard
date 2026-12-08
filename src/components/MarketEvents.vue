@@ -36,6 +36,71 @@
         单次最多约 20 条；针对事件字段与事后新闻，不编造结果。
       </div>
 
+      <div class="audit-panel">
+        <button type="button" class="audit-toggle" @click="toggleAudit">
+          <span>事后新闻诊断（只读）</span>
+          <span class="audit-toggle-hint">{{ auditOpen ? '收起' : '展开' }}</span>
+        </button>
+        <div v-if="auditOpen" class="audit-body">
+          <div v-if="auditLoading" class="audit-loading">正在加载诊断数据...</div>
+          <div v-else-if="auditError" class="audit-error">{{ auditError }}</div>
+          <div v-else-if="audit" class="audit-content">
+            <div class="audit-summary">
+              <span>
+                新闻库 {{ audit.news_articles.total }} 条 ·
+                近 {{ audit.window.news_days }} 天 {{ audit.news_articles.recent }} 条
+              </span>
+              <span>
+                matched {{ auditOutcomeCounts.matched || 0 }} ·
+                no_match {{ auditOutcomeCounts.no_match || 0 }} ·
+                result_available {{ auditOutcomeCounts.result_available || 0 }}
+              </span>
+            </div>
+            <div class="audit-sources">
+              <span
+                v-for="[source, counts] in auditSources"
+                :key="source"
+                class="audit-source-chip"
+              >
+                {{ source }} {{ counts.total }}
+              </span>
+            </div>
+            <div class="audit-sample-columns">
+              <div>
+                <div class="audit-sample-title">matched 样本</div>
+                <div
+                  v-for="sample in audit.market_events.matched_samples"
+                  :key="sample.identity_key"
+                  class="audit-sample"
+                >
+                  <span class="audit-sample-event">{{ sample.title }}</span>
+                  <span class="audit-sample-news">{{ sample.outcome_titles?.join(' / ') }}</span>
+                </div>
+                <div v-if="!audit.market_events.matched_samples?.length" class="audit-empty">
+                  暂无事后样本
+                </div>
+              </div>
+              <div>
+                <div class="audit-sample-title">no_match 样本</div>
+                <div
+                  v-for="sample in audit.market_events.no_match_samples"
+                  :key="sample.identity_key"
+                  class="audit-sample"
+                >
+                  <span class="audit-sample-event">{{ sample.title }}</span>
+                  <span class="audit-sample-news">
+                    已尝试 {{ sample.outcome_attempt_count || 0 }} 次
+                  </span>
+                </div>
+                <div v-if="!audit.market_events.no_match_samples?.length" class="audit-empty">
+                  暂无 no_match 样本
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="range-bar">
         <div class="range-presets">
           <button
@@ -285,13 +350,22 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { enqueueMarketEventBriefs, fetchMarketEvents, fetchMarketEventsStatus } from '../api/marketEvents.js'
+import {
+  enqueueMarketEventBriefs,
+  fetchMarketEventOutcomeAudit,
+  fetchMarketEvents,
+  fetchMarketEventsStatus,
+} from '../api/marketEvents.js'
 
 const loading = ref(false)
 const briefLoading = ref(false)
+const auditLoading = ref(false)
 const error = ref('')
+const auditError = ref('')
 const events = ref([])
 const status = ref(null)
+const audit = ref(null)
+const auditOpen = ref(false)
 const expandedClusters = ref({})
 const rangeMode = ref('upcoming14')
 const customFrom = ref('')
@@ -319,6 +393,12 @@ const statusText = computed(() => {
 
 const displayFrom = computed(() => formatYmdDisplay(activeFrom.value))
 const displayTo = computed(() => formatYmdDisplay(activeTo.value))
+const auditSources = computed(() =>
+  Object.entries(audit.value?.news_articles?.by_source || {}),
+)
+const auditOutcomeCounts = computed(
+  () => audit.value?.market_events?.by_outcome_status || {},
+)
 const emptyText = computed(() => {
   if (rangeMode.value === 'upcoming14') return '该区间暂无高重要性事件'
   return '该区间暂无高重要性事件（更早记录可能已按保留策略清理）'
@@ -719,6 +799,30 @@ async function enqueueBriefs() {
   }
 }
 
+async function loadAudit() {
+  auditLoading.value = true
+  auditError.value = ''
+  try {
+    const res = await fetchMarketEventOutcomeAudit({
+      days: 1,
+      event_window_days: 3,
+      sample_limit: 3,
+    })
+    audit.value = res?.data || res
+  } catch (e) {
+    auditError.value = e?.message || '加载诊断数据失败'
+  } finally {
+    auditLoading.value = false
+  }
+}
+
+function toggleAudit() {
+  auditOpen.value = !auditOpen.value
+  if (auditOpen.value && !audit.value) {
+    loadAudit()
+  }
+}
+
 onMounted(() => {
   const today = shanghaiNowParts()
   customFrom.value = shiftYmd(today, -7)
@@ -789,6 +893,101 @@ onMounted(() => {
 .brief-rule-hint strong {
   color: #c53030;
   font-weight: 700;
+}
+
+.audit-panel {
+  margin-bottom: 14px;
+  border: 1px solid #dbe4ee;
+  border-radius: 8px;
+  background: #fbfdff;
+  overflow: hidden;
+}
+
+.audit-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 0;
+  background: #eef4fa;
+  color: #2d3748;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.audit-toggle-hint {
+  color: #718096;
+  font-weight: 400;
+}
+
+.audit-body {
+  padding: 12px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #4a5568;
+}
+
+.audit-loading,
+.audit-error,
+.audit-empty {
+  color: #718096;
+}
+
+.audit-error {
+  color: #c53030;
+}
+
+.audit-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+
+.audit-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.audit-source-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #edf2f7;
+  color: #4a5568;
+}
+
+.audit-sample-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.audit-sample-title {
+  margin-bottom: 5px;
+  color: #2d3748;
+  font-weight: 600;
+}
+
+.audit-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 6px;
+}
+
+.audit-sample-event {
+  color: #2d3748;
+}
+
+.audit-sample-news {
+  color: #718096;
+  word-break: break-word;
 }
 
 .range-bar {
