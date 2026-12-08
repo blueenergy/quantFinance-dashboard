@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  FACTOR_SET_OPTIONS,
   buildCoverageCards,
   buildIcRows,
   buildNetReturnRows,
@@ -10,6 +11,7 @@ import {
   buildYearlyIcRows,
   filterCatalogFactors,
   findFactorMeta,
+  factorSetLabel,
   groupFactorsByFamily,
   jobArtifactSummary,
   jobFactorScopeLabel,
@@ -275,5 +277,16 @@ describe('buildFactorParamRows', () => {
 
   it('has no rows without a job', () => {
     expect(buildFactorParamRows(null)).toEqual([])
+  })
+})
+
+describe('factor set options', () => {
+  it('offers the Alpha101 set next to the existing two', () => {
+    expect(FACTOR_SET_OPTIONS.map((option) => option.value)).toEqual([
+      'alpha8',
+      'alpha158',
+      'alpha101',
+    ])
+    expect(factorSetLabel('alpha101')).toContain('Formulaic Alphas')
   })
 })

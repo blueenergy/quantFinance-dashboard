@@ -14,7 +14,7 @@
       <header class="drawer-head">
         <div>
           <h3>{{ title }}</h3>
-          <p class="muted">用生产行情跑 IC / 分位 / TopK 净收益诊断，alpha158 全集通常需要几十分钟。</p>
+          <p class="muted">用生产行情跑 IC / 分位 / TopK 净收益诊断，alpha101 / alpha158 全集通常需要几十分钟。</p>
         </div>
         <button type="button" class="link-btn" @click="$emit('close')">关闭 ✕</button>
       </header>
@@ -108,7 +108,7 @@
                     @change="$emit('toggle-factor', factor.name)"
                   />
                   <span class="factor-text">
-                    <span class="factor-name">{{ factor.name }}</span>
+                    <span class="factor-name">{{ factor.display_name || factor.name }}</span>
                     <span class="factor-desc">{{ factor.description || factor.expression || '-' }}</span>
                   </span>
                 </label>

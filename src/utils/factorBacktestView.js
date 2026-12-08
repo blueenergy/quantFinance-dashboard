@@ -15,6 +15,7 @@ export const INDEX_OPTIONS = [
 export const FACTOR_SET_OPTIONS = [
   { value: 'alpha8', label: 'alpha8 - 8 个 K线/量价基础因子' },
   { value: 'alpha158', label: 'alpha158 - Qlib Alpha158 全集' },
+  { value: 'alpha101', label: 'alpha101 - WorldQuant 101 Formulaic Alphas' },
 ]
 
 export const PROGRESS_STAGE_LABELS = {
@@ -237,8 +238,8 @@ export function buildCoverageCards(report) {
 /**
  * Factors the run asked for but could not evaluate, with the engine's reason.
  *
- * A full alpha158 run only evaluates 157: the price panel carries no $vwap, so
- * VWAP0 is dropped. Without showing it, the missing factor reads as a bug.
+ * A plain OHLCV panel cannot supply $vwap, so an alpha158 run drops VWAP0.
+ * Without showing it, the missing factor reads as a bug.
  */
 export function buildSkippedFactorRows(report) {
   const skipped = report?.skipped_factors
