@@ -245,7 +245,7 @@
             </div>
 
             <div
-              v-if="ev.outcome_news?.length || ev.status === 'happened'"
+              v-if="showOutcomeBox(ev)"
               class="related-box outcome-box"
             >
               <span class="related-label">事后动态</span>
@@ -273,7 +273,7 @@
                 </div>
               </template>
               <div v-else class="related-summary">
-                事件已过，暂未匹配到事后报道；上方「相关新闻（事前）」仅为会前信息，请勿当作结果。
+                {{ outcomeHint(ev) }}
               </div>
             </div>
           </div>
@@ -506,6 +506,37 @@ function metricLine(ev) {
     parts.push(`解禁市值 ${Number.isFinite(yi) ? yi.toFixed(2) + '亿' : m.release_mktcap}`)
   }
   return parts.join(' · ')
+}
+
+function hasActualResult(ev) {
+  const actual = (ev?.metrics || {}).actual
+  return actual != null && actual !== ''
+}
+
+function expectsOutcomeNews(ev) {
+  const subtype = String(ev?.event_subtype || '')
+  return !['restricted_release', 'shareholder_meeting', 'dividend'].includes(subtype)
+}
+
+/**
+ * 事后新闻不是所有事件的必要产物：
+ * - 宏观数据有 actual 时，结果已经展示在 metrics-line；
+ * - 解禁 / 股东大会 / 分红实施通常没有“事后报道”。
+ * 只有确实存在事后新闻，或仍需要检索新闻的事件才显示该区块。
+ */
+function showOutcomeBox(ev) {
+  if (ev?.outcome_news?.length) return true
+  if (ev?.status !== 'happened') return false
+  if (hasActualResult(ev)) return false
+  return expectsOutcomeNews(ev)
+}
+
+function outcomeHint(ev) {
+  const attempts = Number(ev?.outcome_attempt_count || 0)
+  if (attempts > 0) {
+    return `暂未检索到事后报道（已尝试 ${attempts} 次）；上方「相关新闻（事前）」仅为会前信息，请勿当作结果。`
+  }
+  return '暂未检索到事后报道；上方「相关新闻（事前）」仅为会前信息，请勿当作结果。'
 }
 
 function detailLine(ev) {
