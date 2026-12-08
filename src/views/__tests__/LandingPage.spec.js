@@ -64,6 +64,17 @@ describe('LandingPage', () => {
     expect(text).toContain('可证伪')
   })
 
+  it('tells the founder story and states the no-recommendation boundary', () => {
+    const wrapper = mountLanding()
+
+    const text = wrapper.text()
+    expect(text).toContain('这套系统，最初是写给我自己的')
+    expect(text).toContain('研发工作')
+    expect(text).toContain('它不是荐股平台')
+    expect(text).toContain('不荐股 · 不承诺收益')
+    expect(text).toContain('不提供证券投资咨询或荐股服务')
+  })
+
   it('re-emits login-success so the app shell can take over', async () => {
     const wrapper = mountLanding()
 

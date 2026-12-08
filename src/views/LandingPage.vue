@@ -69,6 +69,7 @@
             注册后需通过邮箱开通。登录即进入完整工作台：选股、因子回测、组合计划、AI 投研助手。
           </p>
           <LoginForm @login-success="onLoginSuccess" />
+          <p class="landing-login-card__note">不荐股 · 不承诺收益</p>
         </aside>
       </div>
     </section>
@@ -99,6 +100,47 @@
             <h3>{{ item.title }}</h3>
             <p>{{ item.body }}</p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 为什么做这个 ============ -->
+    <section id="story" class="landing-section landing-section--alt">
+      <div class="landing-section__inner">
+        <span class="landing-kicker" data-reveal>为什么做这个</span>
+        <h2 class="landing-heading" data-reveal style="--lp-reveal-delay: 60ms">
+          这套系统，最初是写给我自己的
+        </h2>
+        <div class="landing-story" data-reveal style="--lp-reveal-delay: 120ms">
+          <p>
+            我在大学时就接触了股市，2007 年那轮牛市赚过一些，后来又都亏了回去。那时候我才明白，
+            看懂几根 K 线不难，难的是在波动里保持判断——尤其是在你没有时间、又被情绪推着走的时候。
+          </p>
+          <p>
+            后来做了研发工作，需要非常专注的思考，其实也不适合盯盘。上班已经要动很多脑子、学很多东西，
+            很难再留出精力关注股市。这也让我意识到：适合别人的炒股方式，也许并不适合我。
+            我要么找到一种和自己生活节奏相容的办法，要么就远离股市。有很长一段时间，我选择了后者——
+            精力和时间都不允许，我就没有碰股市。
+          </p>
+          <p>
+            但问题不只是「没时间」。偶尔有时间盯盘，心情会跟着 K 线起起伏伏，一天下来头昏脑涨；
+            行情不好时，整个人都是灰的。而行情不等你开完会——一个机会在会议里错过，一次犹豫在忙碌里变成亏损；
+            等你回到屏幕前，价格已经不是那个价格。
+          </p>
+          <p>
+            我不觉得这是投资该有的样子。人也该有意识地离市场远一点——我和一些专业做股票投资的朋友聊过，
+            他们也有类似的感受：保持一点疏离，心里才静得下来，静能生慧，静下来才看得清。
+            人不应该整天盯着 K 线。
+          </p>
+          <p>
+            所以我做了这套系统：它替我盯数据、盯规则、盯纪律，把该看的整理好，把该提醒的提醒到；
+            但它不替我决定买什么、卖什么、什么时候动手——决定仍然由我做。它不是荐股平台，不承诺收益。
+            它只是一套工具，帮我把时间和情绪从盘面里拿回来。
+          </p>
+          <p>
+            我先用它帮自己。如果它也能帮到和我有类似问题的人，那这件事就值得一起做下去。
+          </p>
+          <p class="landing-story__sign">—— 悟空量化作者</p>
         </div>
       </div>
     </section>
@@ -293,6 +335,9 @@
       <div class="landing-footer__bottom">
         <span>© 2026 悟空量化 · 保留所有权利</span>
         <span>本页数据实时来自平台自身数据管道</span>
+        <p class="landing-footer__disclaimer">
+          本平台为量化研究工具，不提供证券投资咨询或荐股服务；所有数据、评分与分析仅供研究参考，不构成投资建议。投资有风险，决策需谨慎。
+        </p>
       </div>
     </footer>
   </div>
@@ -319,6 +364,7 @@ const ICON = {
 
 const NAV_LINKS = [
   { id: 'problem', label: '我们解决什么' },
+  { id: 'story', label: '为什么做这个' },
   { id: 'belief', label: '我们的主张' },
   { id: 'value', label: '能带来什么' },
   { id: 'capability', label: '能力一览' },

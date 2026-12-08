@@ -430,6 +430,14 @@
   color: var(--lp-text-muted);
 }
 
+.landing-login-card__note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--lp-text-muted);
+  text-align: center;
+}
+
 /* LoginForm 复用：把它的满屏容器拉平成卡内表单 */
 .landing-login-card .login-container {
   min-height: 0;
@@ -558,6 +566,30 @@
 
 .landing-section--dark .landing-subheading {
   color: #c3b8e2;
+}
+
+/* ============ 初心（作者的话） ============ */
+
+.landing-story {
+  max-width: 760px;
+  margin-top: 32px;
+}
+
+.landing-story p {
+  margin: 0 0 18px;
+  font-size: 16px;
+  line-height: 1.95;
+  color: var(--lp-text-muted);
+}
+
+.landing-story p:last-child {
+  margin-bottom: 0;
+}
+
+.landing-story__sign {
+  margin-top: 6px;
+  font-size: 14px;
+  opacity: 0.75;
 }
 
 /* ============ 卡片网格 ============ */
@@ -1053,6 +1085,15 @@
   flex-wrap: wrap;
   gap: 12px;
   justify-content: space-between;
+}
+
+.landing-footer__disclaimer {
+  flex-basis: 100%;
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--lp-ink-muted);
+  opacity: 0.8;
 }
 
 /* ============ 滚动入场 ============ */
