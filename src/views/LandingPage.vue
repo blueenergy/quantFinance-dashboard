@@ -39,13 +39,14 @@
           <span class="landing-eyebrow">A 股 AI 量化投研平台</span>
 
           <h1 class="landing-title">
-            <span class="landing-title__line">量化不该是</span>
-            <span class="landing-title__line landing-title__line--accent">少数人的专利</span>
+            <span class="landing-title__line">人不该整天</span>
+            <span class="landing-title__line landing-title__line--accent">盯着 K 线</span>
           </h1>
 
           <p class="landing-lead">
-            从数据到因子，从回测到实盘——我们把一条完整、可复现、能被证伪的策略生产线，
-            交给每一个认真做投资的人。你不必先成为工程师，才配开始研究。
+            悟空量化替你盯数据、盯规则、盯纪律。你上班、开会、陪家人，收盘后看一份说人话的复盘；
+            规则触发的时候，系统会提醒你。从数据、因子、回测到实盘，一条完整、可复现、能被证伪的链路，
+            已经替你搭好。
           </p>
 
           <div class="landing-hero__actions">
@@ -80,8 +81,8 @@
           不是工具不够强，是没人能把它用起来
         </h2>
         <p class="landing-subheading" data-reveal style="--lp-reveal-delay: 120ms">
-          量化门槛这几年一直在涨。研究者被挡在数据清洗和框架调试里，真正有洞察的人，
-          却拿不到一个能跑通的系统。
+          AI 把写代码的门槛打下来了，但端到端仍然不容易：数据口径、回测可信度、实盘执行，
+          每一段都能让结论失真。更麻烦的是，大多数工具默认你随时有空——而你要上班、开会、陪家人。
         </p>
 
         <div class="landing-card-grid landing-card-grid--4">
@@ -253,10 +254,10 @@
     <!-- ============ CTA ============ -->
     <section class="landing-cta">
       <div class="landing-cta__inner" data-reveal>
-        <h2>研究不该以「能不能写代码」为门槛</h2>
+        <h2>投资不该以「有没有时间盯盘」为门槛</h2>
         <p>
-          你的问题值得被认真回答——哪怕你现在还不会写一行策略代码。
-          先注册，看看我们是怎么把一条研究链路走通的。
+          你的问题值得被认真回答——哪怕你每天只有十分钟。
+          先注册，看看我们是怎么把一条研究链路走通的；至于要不要每天盯盘，你可以自己决定。
         </p>
         <div class="landing-cta__actions">
           <a class="landing-btn landing-btn--primary" href="#login" @click.prevent="scrollTo('login')">免费注册</a>
@@ -270,7 +271,7 @@
       <div class="landing-footer__inner">
         <div class="landing-footer__brand">
           <strong>🔥 悟空量化金融智能助手</strong>
-          <p>面向 A 股的 AI 量化投研平台：从数据、因子、回测到组合与实盘，用同一套口径走完一条链。</p>
+          <p>面向 A 股的 AI 量化投研平台：替没有时间盯盘的人，把数据、因子、回测、组合与实盘用同一套口径串成一条链。</p>
         </div>
         <div>
           <h5>产品</h5>
@@ -323,18 +324,18 @@ const NAV_LINKS = [
   { id: 'capability', label: '能力一览' },
 ]
 
-const HERO_FACTS = ['口径统一', '先证伪再相信', '回测与实盘同链']
+const HERO_FACTS = ['不用一直盯盘', '规则先于情绪', '研究到实盘同链']
 
 const PROBLEMS = [
   {
     icon: ICON.stairs,
-    title: '门槛越堆越高',
-    body: '研究平台越来越重，会用的人越来越少。复杂度和洞察力从来不是一回事。',
+    title: '你缺的不是工具，是时间',
+    body: '行情不等你开完会。一个机会在会议里错过，一次犹豫在忙碌里变成亏损；等你回到屏幕前，价格已经不是那个价格。',
   },
   {
     icon: ICON.fault,
-    title: '纸上赚钱，实盘亏钱',
-    body: '从「回测曲线漂亮」到「真金白银不亏」，中间隔着一整条没人愿意补的断层。',
+    title: '拿得住回测，拿不住实盘',
+    body: '不是策略不行，是人扛不住。回测里能拿住的仓位，实盘里一个波动就卖了；一天下来，头昏脑涨，行情不好时心情跟着灰暗。',
   },
   {
     icon: ICON.mismatch,
@@ -362,16 +363,16 @@ const BELIEFS = [
   {
     num: '03',
     title: '从研究到实盘，是同一条链',
-    body: '回测用的口径、实盘用的口径、账本记的口径，必须是同一个。不换口径，不换逻辑，不换账本。这条原则很费劲，但它决定了一个策略能不能被相信、能不能被长期执行。',
+    body: '回测用的口径、实盘用的口径、账本记的口径，必须是同一个。不换口径，不换逻辑，不换账本。这条原则很费劲，但它决定了一个策略能不能被相信、能不能被长期执行——也决定了你不用把同一条研究重做一遍。',
   },
 ]
 
 const ROLES = [
   {
     who: '个人投资者',
-    title: '不用再拼装十几套工具',
-    body: '选股、回测、组合、盯盘、复盘，在一套系统里跑完。最费时间的不是写策略，而是把数据接上、把口径对齐。',
-    points: ['打开就是选股榜，不用自己攒数据源', '回测和实盘共用一份数据，一份口径', '持仓有评分、有风险标记、有每日复盘'],
+    title: '不用再被行情绑在屏幕前',
+    body: '选股、回测、组合、复盘，在一套系统里跑完。你上班、开会、陪家人，每天收盘后十分钟，足够你看清今天发生了什么、明天要不要动手。',
+    points: ['打开就是选股榜，不用自己攒数据源', '持仓有评分、有风险标记、有每日复盘', '规则触发才提醒，不用全天候在线'],
   },
   {
     who: '策略开发者',
@@ -393,7 +394,7 @@ const CAPABILITIES = [
   { title: '组合优化与交易计划', body: '从目标权重到逐笔可执行的交易计划，规则先于冲动。' },
   { title: '模拟与实盘执行', body: '同一套策略代码，从模拟盘走到券商柜台，中间不换逻辑。' },
   { title: '行情与资金流数据管道', body: '日线、分钟线、ETF 实时行情、筹码分布，每日自动校验新鲜度。' },
-  { title: 'AI 投研助手', body: '用自然语言问市场、问持仓、问策略，回答同样落在数据上。' },
+  { title: 'AI 投研助手', body: '用自然语言问市场、问持仓、问策略，回答同样落在数据上；它不替你下注，只帮你看清。' },
 ]
 
 const root = ref(null)

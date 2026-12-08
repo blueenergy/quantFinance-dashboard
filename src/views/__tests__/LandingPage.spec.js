@@ -59,7 +59,7 @@ describe('LandingPage', () => {
     expect(wrapper.find('[data-testid="login-submit"]').exists()).toBe(true)
 
     const text = wrapper.text()
-    expect(text).toContain('少数人的专利')
+    expect(text).toContain('人不该整天')
     expect(text).toContain('我们看到的问题')
     expect(text).toContain('可证伪')
   })
