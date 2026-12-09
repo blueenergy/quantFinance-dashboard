@@ -86,6 +86,40 @@
           <div class="form-actions">
             <button @click="saveProfile" class="save-btn">保存资料</button>
           </div>
+
+          <div class="notify-section">
+            <h4>📣 通知渠道</h4>
+            <div v-if="notifyLoading" class="notify-hint">加载中…</div>
+            <div v-else-if="notifyBindings.length === 0" class="notify-hint">
+              未绑定。请联系管理员在后台绑定飞书通知。
+            </div>
+            <div v-else class="notify-list">
+              <div
+                v-for="binding in notifyBindings"
+                :key="binding.channel + ':' + binding.app_key"
+                class="notify-item"
+              >
+                <div>
+                  <strong>
+                    {{ binding.channel === 'feishu' ? '飞书' : binding.channel }}
+                    · {{ binding.app_name || binding.app_key }}
+                  </strong>
+                  <span class="notify-status" :class="{ active: binding.status === 'active' }">
+                    {{ binding.status === 'active' ? '已绑定' : '已解绑' }}
+                  </span>
+                  <div class="notify-meta">
+                    {{ binding.external_id }}
+                    <span v-if="binding.bound_at"> · {{ formatNotifyTime(binding.bound_at) }}</span>
+                  </div>
+                </div>
+                <button
+                  v-if="binding.status === 'active'"
+                  class="notify-revoke"
+                  @click="revokeNotifyBinding(binding)"
+                >解绑</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- 安全设置标签页 -->
@@ -588,6 +622,10 @@ export default {
     // 邮箱编辑状态
     const isEditingEmail = ref(false)
     const emailVerificationRequired = ref(false)
+
+    // 通知渠道（用户侧只读，解绑由用户自己操作）
+    const notifyBindings = ref([])
+    const notifyLoading = ref(false)
     
     // 密码修改
     const passwordChange = reactive({
@@ -747,6 +785,39 @@ export default {
       }
     }
     
+    const loadNotifyBindings = async () => {
+      notifyLoading.value = true
+      try {
+        const body = await request({ method: 'get', url: '/user/notify-bindings' })
+        notifyBindings.value = body?.bindings || []
+      } catch (error) {
+        console.error('加载通知渠道失败:', error)
+      } finally {
+        notifyLoading.value = false
+      }
+    }
+
+    const revokeNotifyBinding = async (binding) => {
+      const label = `${binding.channel === 'feishu' ? '飞书' : binding.channel} · ${binding.app_name || binding.app_key}`
+      if (!confirm(`确定解绑「${label}」？解绑后将收不到该渠道的通知。`)) return
+      try {
+        await request({
+          method: 'delete',
+          url: `/user/notify-bindings/${binding.channel}/${binding.app_key}`,
+        })
+        await loadNotifyBindings()
+      } catch (error) {
+        alert('解绑失败: ' + (error.response?.data?.detail || error.message))
+      }
+    }
+
+    const formatNotifyTime = (value) => {
+      if (!value) return ''
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return value
+      return date.toLocaleString('zh-CN', { hour12: false })
+    }
+
     // 保存用户资料
     const saveProfile = async () => {
       try {
@@ -1450,6 +1521,7 @@ export default {
     // 初始化加载个人资料
     onMounted(async () => {
       loadProfile()
+      loadNotifyBindings()
       loadBrokerOptions()
 
       // 同时加载AI配置信息（获取激活配置ID和所有配置）
@@ -1472,6 +1544,10 @@ export default {
       activeTab,
       tabs,
       switchTab,
+      notifyBindings,
+      notifyLoading,
+      revokeNotifyBinding,
+      formatNotifyTime,
       
       // 个人资料
       profile,
@@ -2307,4 +2383,43 @@ export default {
   font-size: 12px;
   margin-top: 8px;
 }
+</style>
+
+<style scoped>
+.notify-section {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+.notify-section h4 { margin: 0 0 10px; font-size: 14px; }
+.notify-hint { color: var(--color-muted, #888); font-size: 13px; }
+.notify-list { display: flex; flex-direction: column; gap: 8px; }
+.notify-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.03);
+  border-radius: 8px;
+}
+.notify-status {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: #f0f0f0;
+  color: #888;
+}
+.notify-status.active { background: #e6f7ec; color: #1a7f37; }
+.notify-meta { margin-top: 4px; font-size: 12px; color: #888; }
+.notify-revoke {
+  padding: 4px 10px;
+  border: 1px solid #f0c0c0;
+  background: #fff;
+  color: #c62828;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.notify-revoke:hover { background: #fff5f5; }
 </style>
