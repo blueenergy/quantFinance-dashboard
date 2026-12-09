@@ -101,8 +101,10 @@
               >
                 <div>
                   <strong>
-                    {{ binding.channel === 'feishu' ? '飞书' : binding.channel }}
-                    · {{ binding.app_name || binding.app_key }}
+                    {{ channelLabel(binding.channel) }}
+                    <template v-if="binding.app_name && binding.app_name !== channelLabel(binding.channel)">
+                      · {{ binding.app_name }}
+                    </template>
                   </strong>
                   <span class="notify-status" :class="{ active: binding.status === 'active' }">
                     {{ binding.status === 'active' ? '已绑定' : '已解绑' }}
@@ -797,8 +799,16 @@ export default {
       }
     }
 
+    const channelLabel = (channel) => {
+      if (channel === 'feishu') return '飞书'
+      if (channel === 'email') return '邮件'
+      return channel
+    }
+
     const revokeNotifyBinding = async (binding) => {
-      const label = `${binding.channel === 'feishu' ? '飞书' : binding.channel} · ${binding.app_name || binding.app_key}`
+      const name = channelLabel(binding.channel)
+      const app = binding.app_name && binding.app_name !== name ? ` · ${binding.app_name}` : ''
+      const label = `${name}${app}`
       if (!confirm(`确定解绑「${label}」？解绑后将收不到该渠道的通知。`)) return
       try {
         await request({
@@ -1548,6 +1558,7 @@ export default {
       notifyLoading,
       revokeNotifyBinding,
       formatNotifyTime,
+      channelLabel,
       
       // 个人资料
       profile,

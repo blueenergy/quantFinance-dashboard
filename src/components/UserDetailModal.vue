@@ -42,6 +42,32 @@
           </template>
         </div>
 
+        <div class="notify-section">
+          <h4>📧 邮件通知</h4>
+          <p v-if="loading" class="notify-hint">加载中…</p>
+          <template v-else>
+            <p v-if="emailBinding && emailBinding.status === 'active'">
+              已绑定：<code>{{ emailBinding.external_id }}</code>
+              <span class="notify-meta">邮件 · {{ formatDate(emailBinding.bound_at) }}</span>
+            </p>
+            <p v-else class="notify-hint">未绑定</p>
+            <div class="notify-form">
+              <input v-model="emailAddress" type="email" placeholder="name@example.com" class="notify-input" />
+              <button @click="saveEmailBinding" :disabled="saving" class="btn-save">
+                {{ saving ? '保存中…' : (emailBinding && emailBinding.status === 'active' ? '更新绑定' : '绑定') }}
+              </button>
+              <button
+                v-if="emailBinding && emailBinding.status === 'active'"
+                @click="revokeEmailBinding"
+                class="btn-revoke"
+                :disabled="saving"
+              >解绑</button>
+            </div>
+            <p v-if="error" class="notify-error">{{ error }}</p>
+            <p class="notify-tip">飞书发送失败时自动降级到邮件；没有飞书绑定时直接用邮件。</p>
+          </template>
+        </div>
+
         <div v-if="stats" class="user-stats">
           <h4>📊 用户统计</h4>
           <p><strong>自选股数量:</strong> {{ stats.watchlist_count }}</p>
@@ -73,11 +99,17 @@ const emitClose = () => emit('close')
 const bindings = ref([])
 const loading = ref(false)
 const openId = ref('')
+const emailAddress = ref('')
 const saving = ref(false)
 const error = ref('')
 
 const feishuBinding = computed(() => {
   const rows = bindings.value.filter((item) => item.channel === 'feishu' && item.app_key === 'advisor')
+  return rows.find((item) => item.status === 'active') || rows[0] || null
+})
+
+const emailBinding = computed(() => {
+  const rows = bindings.value.filter((item) => item.channel === 'email' && item.app_key === 'smtp')
   return rows.find((item) => item.status === 'active') || rows[0] || null
 })
 
@@ -92,6 +124,7 @@ const loadBindings = async () => {
     })
     bindings.value = body?.bindings || []
     openId.value = feishuBinding.value?.external_id || ''
+    emailAddress.value = emailBinding.value?.external_id || ''
   } catch (e) {
     error.value = '加载绑定失败: ' + (e.response?.data?.detail || e.message)
   } finally {
@@ -131,6 +164,45 @@ const revokeBinding = async () => {
     await request({
       method: 'delete',
       url: `/admin/users/${props.user.id}/notify-bindings/feishu/advisor`,
+    })
+    await loadBindings()
+  } catch (e) {
+    error.value = '撤销失败: ' + (e.response?.data?.detail || e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+const saveEmailBinding = async () => {
+  const value = (emailAddress.value || '').trim()
+  if (!value) {
+    error.value = '请输入邮箱地址'
+    return
+  }
+  saving.value = true
+  error.value = ''
+  try {
+    await request({
+      method: 'put',
+      url: `/admin/users/${props.user.id}/notify-bindings/email`,
+      data: { app_key: 'smtp', external_id: value },
+    })
+    await loadBindings()
+  } catch (e) {
+    error.value = '保存失败: ' + (e.response?.data?.detail || e.message)
+  } finally {
+    saving.value = false
+  }
+}
+
+const revokeEmailBinding = async () => {
+  if (!confirm('确定撤销该用户的邮件通知绑定？')) return
+  saving.value = true
+  error.value = ''
+  try {
+    await request({
+      method: 'delete',
+      url: `/admin/users/${props.user.id}/notify-bindings/email/smtp`,
     })
     await loadBindings()
   } catch (e) {
