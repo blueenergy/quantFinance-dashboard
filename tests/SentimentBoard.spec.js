@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 
 const fetchSentimentBoard = vi.fn()
 const fetchSentimentNarrative = vi.fn()
+const fetchIrmQaSummary = vi.fn()
 const fakeChart = {
   setOption: vi.fn(),
   dispose: vi.fn(),
@@ -17,6 +18,7 @@ const loadEcharts = vi.fn(async () => ({
 vi.mock('../src/api/sentiment.js', () => ({
   fetchSentimentBoard: (...args) => fetchSentimentBoard(...args),
   fetchSentimentNarrative: (...args) => fetchSentimentNarrative(...args),
+  fetchIrmQaSummary: (...args) => fetchIrmQaSummary(...args),
 }))
 
 vi.mock('../src/utils/echarts/loadEcharts.js', () => ({
@@ -77,6 +79,22 @@ const NARRATIVE = {
   created_at: '2026-12-11T08:00:00+00:00',
 }
 
+const IRM = {
+  success: true,
+  date: '20261210',
+  count: 1,
+  summaries: [{
+    ts_code: '000066.SZ',
+    name: '中国长城',
+    qa_count: 12,
+    in_holdings: true,
+    concerns: ['股东户数变化'],
+    management_tone: ['公司口径：以定期报告为准'],
+    evidence_quote: '公司将持续做好经营管理。',
+    themes: ['信创'],
+  }],
+}
+
 function mountBoard() {
   return mount(SentimentBoard, {
     global: {
@@ -96,6 +114,7 @@ describe('SentimentBoard', () => {
   beforeEach(() => {
     fetchSentimentBoard.mockReset().mockResolvedValue(BOARD)
     fetchSentimentNarrative.mockReset().mockResolvedValue(NARRATIVE)
+    fetchIrmQaSummary.mockReset().mockResolvedValue(IRM)
     loadEcharts.mockClear()
     Object.values(fakeChart).forEach((fn) => fn.mockClear?.())
   })
@@ -114,6 +133,9 @@ describe('SentimentBoard', () => {
     expect(wrapper.text()).toContain('AI 解读')
     expect(wrapper.text()).toContain('人气集中在 AI 方向，但机构参与偏低')
     expect(wrapper.text()).toContain('仅为数据解读，不构成投资建议。')
+    expect(wrapper.text()).toContain('投资者问答')
+    expect(wrapper.text()).toContain('股东户数变化')
+    expect(wrapper.text()).toContain('公司口径：以定期报告为准')
     await wrapper.find('.help-toggle').trigger('click')
     expect(wrapper.text()).toContain('四象限怎么读')
     expect(wrapper.text()).toContain('关注指数（0–100）')

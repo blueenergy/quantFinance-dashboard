@@ -152,6 +152,31 @@
           </div>
         </div>
 
+        <div class="irm-card">
+          <div class="irm-head">
+            <span class="irm-label">💬 投资者问答</span>
+            <span class="irm-note">近 7 日 · Q&A Top {{ irmSummary?.count || 0 }}</span>
+          </div>
+          <template v-if="irmSummary?.success">
+            <div v-for="item in irmSummary.summaries.slice(0, 6)" :key="item.ts_code" class="irm-item">
+              <div class="irm-title">
+                <b>{{ item.name }}</b>
+                <span class="irm-code">{{ item.ts_code }}</span>
+                <span v-if="item.in_holdings" class="irm-badge">持仓</span>
+                <span class="irm-count">Q&A {{ item.qa_count }}</span>
+              </div>
+              <div class="irm-concerns">
+                <span v-for="(c, j) in item.concerns" :key="j" class="irm-concern">{{ c }}</span>
+              </div>
+              <div class="irm-tone">公司口径：{{ (item.management_tone || []).join('；') }}</div>
+              <div v-if="item.evidence_quote" class="irm-quote">“{{ item.evidence_quote }}”</div>
+            </div>
+          </template>
+          <div v-else class="irm-placeholder">
+            {{ irmLoading ? '问答摘要加载中...' : (irmSummary?.message || '暂无问答摘要') }}
+          </div>
+        </div>
+
         <!-- Main board: scatter + top table -->
         <div class="board-grid">
           <div class="section-card">
@@ -298,7 +323,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { fetchSentimentBoard, fetchSentimentNarrative } from '../api/sentiment.js'
+import { fetchIrmQaSummary, fetchSentimentBoard, fetchSentimentNarrative } from '../api/sentiment.js'
 import { loadEcharts } from '../utils/echarts/loadEcharts.js'
 
 const data = ref(null)
@@ -313,6 +338,8 @@ const selectedHistory = ref([])
 const showHelp = ref(false)
 const narrative = ref(null)
 const narrativeLoading = ref(false)
+const irmSummary = ref(null)
+const irmLoading = ref(false)
 
 const todayReading = computed(() => {
   const d = data.value
@@ -400,15 +427,19 @@ function resizeCharts() {
 async function loadData() {
   loading.value = true
   narrativeLoading.value = true
+  irmLoading.value = true
   error.value = ''
   narrative.value = null
+  irmSummary.value = null
   try {
     const dateParam = selectedDate.value ? toApiDate(selectedDate.value) : undefined
-    const [res, narrativeRes] = await Promise.all([
+    const [res, narrativeRes, irmRes] = await Promise.all([
       fetchSentimentBoard({ date: dateParam, top: 20 }),
       fetchSentimentNarrative({ date: dateParam }).catch(() => null),
+      fetchIrmQaSummary({ date: dateParam, scope: 'all', limit: 50 }).catch(() => null),
     ])
     narrative.value = narrativeRes
+    irmSummary.value = irmRes
     if (!res?.success) {
       data.value = null
       error.value = res?.error || '加载舆情数据失败'
@@ -425,6 +456,7 @@ async function loadData() {
   } finally {
     loading.value = false
     narrativeLoading.value = false
+    irmLoading.value = false
   }
 }
 
@@ -847,6 +879,103 @@ onBeforeUnmount(() => {
   padding: 4px 0;
 }
 
+.irm-card {
+  margin: 12px 18px 4px;
+  border: 1px solid #e9d8fd;
+  background: #faf5ff;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.irm-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.irm-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b46c1;
+}
+
+.irm-note {
+  font-size: 10px;
+  color: #a0aec0;
+}
+
+.irm-item {
+  padding: 6px 0;
+  border-top: 1px dashed #e9d8fd;
+}
+
+.irm-item:first-of-type {
+  border-top: none;
+}
+
+.irm-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: #2d3748;
+}
+
+.irm-code {
+  font-size: 10px;
+  color: #a0aec0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.irm-badge {
+  font-size: 9px;
+  color: #6b46c1;
+  background: #e9d8fd;
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.irm-count {
+  margin-left: auto;
+  font-size: 10px;
+  color: #718096;
+}
+
+.irm-concerns {
+  margin: 3px 0 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.irm-concern {
+  font-size: 11px;
+  color: #4a5568;
+  background: #fff;
+  border: 1px solid #e9d8fd;
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.irm-tone {
+  font-size: 11px;
+  color: #553c9a;
+  line-height: 1.6;
+}
+
+.irm-quote {
+  font-size: 10px;
+  color: #a0aec0;
+  margin-top: 2px;
+}
+
+.irm-placeholder {
+  font-size: 12px;
+  color: #718096;
+  padding: 4px 0;
+}
+
 .state-box {
   display: flex;
   align-items: center;
@@ -1099,6 +1228,6 @@ onBeforeUnmount(() => {
   .kpi-grid, .help-grid { grid-template-columns: minmax(0, 1fr); }
   .scatter-chart { height: 320px; }
   .quadrant-table .q-name { width: auto; white-space: normal; }
-  .reading-strip, .ai-card { margin-left: 12px; margin-right: 12px; }
+  .reading-strip, .ai-card, .irm-card { margin-left: 12px; margin-right: 12px; }
 }
 </style>

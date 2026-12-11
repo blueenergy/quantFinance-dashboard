@@ -17,3 +17,11 @@ export async function fetchSentimentNarrative(params = {}) {
     params,
   })
 }
+
+export async function fetchIrmQaSummary(params = {}) {
+  return request({
+    url: '/market/irm-qa-summary',
+    method: 'get',
+    params,
+  })
+}
