@@ -52,6 +52,7 @@
         <v-tab value="nine-turn">神奇九转</v-tab>
         <v-tab value="scores">量化评分</v-tab>
         <v-tab value="financial">财务业绩</v-tab>
+        <v-tab value="supply-chain">供应链</v-tab>
         <v-tab value="valuation">估值模型</v-tab>
         <v-tab value="shareholders">股东筹码</v-tab>
         <v-tab value="fund-inventory">公募库存</v-tab>
@@ -136,6 +137,16 @@
             :earnings-events="earningsEvents"
             :report-rc-rows="reportRcRows"
             :loading="sectionLoading.financials"
+          />
+        </v-window-item>
+
+        <v-window-item value="supply-chain">
+          <WorkbenchSupplyChainPanel
+            v-model:year="supplyChainYear"
+            :data="supplyChainData"
+            :loading="sectionLoading.supply_chain"
+            :active="activePanel === 'supply-chain'"
+            :symbol="stockSymbol"
           />
         </v-window-item>
 
@@ -281,6 +292,7 @@ const WorkbenchOverviewPanel = defineAsyncComponent(() => import('../components/
 const WorkbenchQuotePanel = defineAsyncComponent(() => import('../components/stock/WorkbenchQuotePanel.vue'))
 const WorkbenchScoresPanel = defineAsyncComponent(() => import('../components/stock/WorkbenchScoresPanel.vue'))
 const WorkbenchShareholdersPanel = defineAsyncComponent(() => import('../components/stock/WorkbenchShareholdersPanel.vue'))
+const WorkbenchSupplyChainPanel = defineAsyncComponent(() => import('../components/stock/WorkbenchSupplyChainPanel.vue'))
 const WorkbenchFundInventoryPanel = defineAsyncComponent(() => import('../components/stock/WorkbenchFundInventoryPanel.vue'))
 const WorkbenchValuationPanel = defineAsyncComponent(() => import('../components/stock/WorkbenchValuationPanel.vue'))
 
@@ -320,6 +332,8 @@ const {
   tradingContext,
   valuationData,
   shareholderData,
+  supplyChainData,
+  supplyChainYear,
   fundInventoryData,
   fundInventoryError,
   swotData,
@@ -600,6 +614,7 @@ const sectionStatusItems = computed(() => {
     { key: 'nine_turn', label: '神奇九转', panel: 'nine-turn' },
     { key: 'scores', label: '量化评分', panel: 'scores' },
     { key: 'financials', label: '财务业绩', panel: 'financial' },
+    { key: 'supply_chain', label: '供应链', panel: 'supply-chain' },
     { key: 'valuation', label: '估值模型', panel: 'valuation' },
     { key: 'shareholders', label: '股东筹码', panel: 'shareholders' },
     { key: 'fund_inventory', label: '公募库存', panel: 'fund-inventory' },
@@ -616,6 +631,7 @@ const sectionStatusItems = computed(() => {
       financials: Boolean(incomeRows.value.length || indicatorRows.value.length),
       valuation: Boolean(valuationData.value?.data_status?.found),
       shareholders: Boolean(shHolderNumbers.value.length || shHkHold.value.length),
+      supply_chain: Boolean(supplyChainData.value?.has_data),
       fund_inventory: Boolean(fundInventorySnapshot.value),
       signals: Boolean(swotPayload.value?.data_status?.found),
       ai: dataStatus.value.deep_analysis_found,

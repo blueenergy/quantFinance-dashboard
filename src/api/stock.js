@@ -163,6 +163,19 @@ export async function getStockWorkbenchShareholders(symbol) {
 }
 
 /**
+ * 获取股票工作台供应链分区
+ * @param {string} symbol - 股票代码
+ * @param {number} [year] - 报告年度；不传取最新
+ */
+export async function getStockWorkbenchSupplyChain(symbol, year) {
+    return unwrapData({
+        url: `/stock/${encodeURIComponent(symbol)}/workbench/supply-chain`,
+        method: 'get',
+        params: year ? { year } : undefined,
+    })
+}
+
+/**
  * 获取股票工作台公募库存分区
  * @param {string} symbol - 股票代码
  */

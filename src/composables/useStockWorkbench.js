@@ -19,6 +19,7 @@ import {
   getStockWorkbenchScores,
   getStockWorkbenchShareholders,
   getStockWorkbenchSignals,
+  getStockWorkbenchSupplyChain,
   getStockWorkbenchTrading,
   getStockWorkbenchValuation,
 } from '../api/stock'
@@ -36,6 +37,7 @@ const EMPTY_SECTION_STATE = {
   shareholders: false,
   fund_inventory: false,
   signals: false,
+  supply_chain: false,
 }
 
 export function useStockWorkbench(options = {}) {
@@ -68,6 +70,8 @@ export function useStockWorkbench(options = {}) {
   const sectionLoaded = ref({ ...EMPTY_SECTION_STATE })
   const shareholderData = ref({})
   const fundInventoryData = ref({})
+  const supplyChainData = ref({})
+  const supplyChainYear = ref(null)
   const fundInventoryError = ref('')
   const swotData = ref({})
   const swotError = ref('')
@@ -299,6 +303,7 @@ export function useStockWorkbench(options = {}) {
         shareholders: false,
         fund_inventory: false,
         signals: false,
+        supply_chain: false,
       }
       incomeRows.value = []
       indicatorRows.value = []
@@ -308,6 +313,8 @@ export function useStockWorkbench(options = {}) {
       tradingContext.value = {}
       valuationData.value = {}
       shareholderData.value = {}
+      supplyChainData.value = {}
+      supplyChainYear.value = null
       swotData.value = {}
       onDisposeShareholderCharts()
       queueInitialSectionLoads({ deferQuote: true })
@@ -406,6 +413,11 @@ export function useStockWorkbench(options = {}) {
         shareholderData.value = data || {}
         mergeWorkbenchSection('shareholders', data, {})
         await onShareholdersLoaded()
+      } else if (section === 'supply_chain') {
+        const data = await getStockWorkbenchSupplyChain(symbol, supplyChainYear.value)
+        if (!isCurrentWorkbenchSymbol(symbol)) return
+        supplyChainData.value = data || {}
+        mergeWorkbenchSection('supply_chain', data, {})
       } else if (section === 'fund_inventory') {
         fundInventoryError.value = ''
         const data = await getStockWorkbenchFundInventory(symbol)
@@ -590,6 +602,8 @@ export function useStockWorkbench(options = {}) {
       await loadWorkbenchSection('valuation')
     } else if (panel === 'shareholders') {
       await loadWorkbenchSection('shareholders')
+    } else if (panel === 'supply-chain') {
+      await loadWorkbenchSection('supply_chain')
     } else if (panel === 'fund-inventory') {
       await loadWorkbenchSection('fund_inventory')
     } else if (panel === 'swot') {
@@ -607,6 +621,11 @@ export function useStockWorkbench(options = {}) {
       ensureQuoteKline(tf),
       ensureQuoteMoneyFlow(tf),
     ])
+  })
+
+  watch(supplyChainYear, () => {
+    if (!payload.value || activePanel.value !== 'supply-chain') return
+    void loadWorkbenchSection('supply_chain', { force: true })
   })
 
   watch(
@@ -659,6 +678,8 @@ export function useStockWorkbench(options = {}) {
     tradingContext,
     valuationData,
     shareholderData,
+    supplyChainData,
+    supplyChainYear,
     fundInventoryData,
     fundInventoryError,
     swotData,
