@@ -2,16 +2,26 @@
   <v-card>
     <v-card-title class="d-flex justify-space-between align-center">
       <span>💼 账户工作台</span>
-      <v-btn
-        v-if="securitiesAccounts.length > 0 && !isObservationMode"
-        color="primary"
-        variant="flat"
-        size="small"
-        :disabled="!isMiniQmtConnected"
-        @click="openTradeDialog(null, 'buy')"
-      >
-        💹 交易
-      </v-btn>
+      <div v-if="securitiesAccounts.length > 0 && !isObservationMode" class="d-flex ga-2">
+        <v-btn
+          color="secondary"
+          variant="tonal"
+          size="small"
+          :disabled="!selectedAccountId"
+          @click="openManualExecutionDialog"
+        >
+          📝 登记成交
+        </v-btn>
+        <v-btn
+          color="primary"
+          variant="flat"
+          size="small"
+          :disabled="!isMiniQmtConnected"
+          @click="openTradeDialog(null, 'buy')"
+        >
+          💹 交易
+        </v-btn>
+      </div>
     </v-card-title>
     
     <!-- 账户切换器 -->
@@ -64,7 +74,7 @@
         <div class="d-flex align-center">
           <span>⚠️</span>
           <div class="ml-2">
-            <strong>miniQMT 未连接或心跳已过期</strong>：下方金额和持仓来自本地数据库最近一次同步快照，仅供参考，具体金额以 miniQMT 客户端为准。<br>
+            <strong>miniQMT 未连接或心跳已过期</strong>：持仓价格按最近可得行情重算，现金与持仓数量来自本地数据库最近一次同步快照，仅供参考，具体金额以 miniQMT 客户端为准。<br>
             <small>{{ traderConnectionText }}；{{ accountSnapshotText }}</small>
           </div>
         </div>
@@ -91,7 +101,8 @@
             <v-card color="blue-lighten-5" class="pa-4">
               <div class="text-subtitle-2">总资产</div>
               <div class="text-h5 font-weight-bold">{{ displayAccountCurrency(overview.total_assets) }}</div>
-              <div v-if="!accountDataReliable" class="stale-data-note">本地库快照，以 miniQMT 为准</div>
+              <div v-if="overview.valuation_source === 'market_quote'" class="stale-data-note">持仓按最近行情重算；现金为最近快照</div>
+              <div v-else-if="!accountDataReliable" class="stale-data-note">本地库快照，以 miniQMT 为准</div>
             </v-card>
           </v-col>
           <v-col cols="12" md="4">
@@ -105,7 +116,8 @@
             <v-card color="orange-lighten-5" class="pa-4">
               <div class="text-subtitle-2">持仓市值</div>
               <div class="text-h5 font-weight-bold">{{ displayAccountCurrency(overview.market_value) }}</div>
-              <div v-if="!accountDataReliable" class="stale-data-note">本地库快照，以 miniQMT 为准</div>
+              <div v-if="overview.valuation_source === 'market_quote'" class="stale-data-note">按最近行情重算；现金为最近快照</div>
+              <div v-else-if="!accountDataReliable" class="stale-data-note">本地库快照，以 miniQMT 为准</div>
             </v-card>
           </v-col>
           <!--
@@ -319,7 +331,16 @@
             {{ formatPositionPrice(item.raw.cost_price, item.raw) }}
           </template>
           <template #item.current_price="{ item }">
-            {{ formatPositionPrice(item.raw.current_price, item.raw) }}
+            <div class="current-price-cell">
+              <span>{{ formatPositionPrice(item.raw.current_price, item.raw) }}</span>
+              <small
+                v-if="item.raw.price_source && item.raw.price_source !== 'qmt'"
+                class="price-source-note"
+                :class="{ 'is-stale': item.raw.price_is_stale }"
+              >
+                {{ formatPriceSource(item.raw) }}
+              </small>
+            </div>
           </template>
           <template #item.daily_pnl_ratio="{ item }">
             <span v-if="hasPnl(item.raw.daily_pnl_ratio)" :class="pnlClass(item.raw.daily_pnl_ratio)">
@@ -426,6 +447,15 @@
       @success="onTradeSuccess"
     />
     
+    <!-- 手工成交登记（只记账，不下单） -->
+    <ManualExecutionDialog
+      v-model="manualExecutionDialogVisible"
+      :securities-account-id="selectedAccountId || ''"
+      :account-label="currentAccountLabel"
+      :positions="enrichedPositions"
+      @success="onManualExecutionSuccess"
+    />
+
     <!-- 交易历史对话框 -->
     <v-dialog v-model="historyDialogVisible" max-width="800px" scrollable>
       <v-card>
@@ -572,6 +602,7 @@ import { getTradeExecutionsBySymbol } from '../api/trading'
 import { useVisibilityAwarePolling } from '../composables/useVisibilityAwarePolling.js'
 import { assetTypeForPosition, priceDigitsForAsset } from '../utils/assetPriceFormat.js'
 import TradeDialog from './TradeDialog.vue'
+import ManualExecutionDialog from './ManualExecutionDialog.vue'
 
 // 证券账户列表
 const securitiesAccounts = ref([])
@@ -637,6 +668,12 @@ const accountOptions = computed(() => {
 // 当前选中的账户
 const currentAccount = computed(() => {
   return securitiesAccounts.value.find(acc => acc.id === selectedAccountId.value)
+})
+
+const currentAccountLabel = computed(() => {
+  const account = currentAccount.value
+  if (!account) return ''
+  return `${account.broker || ''} - ${account.account_id || ''}`.trim()
 })
 
 // 是否为观察模式
@@ -964,6 +1001,30 @@ function formatPositionPrice(value, row) {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits
   })
+}
+
+const PRICE_SOURCE_LABELS = {
+  qmt: 'QMT',
+  realtime: '实时',
+  minute_bars: '分钟',
+  daily_close: '日线',
+  etf_daily: 'ETF日线',
+  hk_daily: '港股日线',
+  us_daily: '美股日线',
+  snapshot: '快照',
+}
+
+// 当前价的小字来源标注：让"快照价"和"今日实时价"一眼分得清。
+function formatPriceSource(pos) {
+  const label = PRICE_SOURCE_LABELS[pos.price_source] || pos.price_source
+  const stamp = String(pos.price_as_of || '')
+  let timeText = ''
+  if (/^\d{14}$/.test(stamp)) {
+    timeText = `${stamp.slice(8, 10)}:${stamp.slice(10, 12)}`
+  } else if (/^\d{8}$/.test(stamp)) {
+    timeText = `${stamp.slice(4, 6)}-${stamp.slice(6, 8)}`
+  }
+  return `${label}${timeText ? ' ' + timeText : ''}`
 }
 
 // 交易明细成交价：按当前查看的标的识别 ETF / 股票
@@ -1434,6 +1495,20 @@ function onTradeSuccess(result) {
   refreshData()
 }
 
+// ========== 手工成交登记 ==========
+const manualExecutionDialogVisible = ref(false)
+
+function openManualExecutionDialog() {
+  if (!selectedAccountId.value) return
+  manualExecutionDialogVisible.value = true
+}
+
+function onManualExecutionSuccess(result) {
+  snackbarMessage.value = `已登记手工成交: ${result.order_id}`
+  snackbar.value = true
+  refreshData()
+}
+
 // ========== 交易历史对话框相关 ==========
 const historyDialogVisible = ref(false)
 const historyDialogStock = ref('')
@@ -1720,5 +1795,19 @@ async function openHistoryDialog(position) {
 }
 .position-table :deep(tr.pnl-row-flat > td:first-child) {
   box-shadow: inset 3px 0 0 rgba(var(--v-theme-on-surface), 0.25);
+}
+
+/* 当前价下方的小字行情来源：快照价用橙色提醒，今日实时价用灰色 */
+.current-price-cell {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.price-source-note {
+  font-size: 11px;
+  color: rgba(var(--v-theme-on-surface), 0.55);
+}
+.price-source-note.is-stale {
+  color: #c77700;
 }
 </style>

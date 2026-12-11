@@ -71,3 +71,15 @@ export async function getTradeExecutionsBySymbol(symbol, limit = 50) {
         params: { limit },
     })
 }
+
+/**
+ * 登记一笔已经在券商侧成交的手工交易。
+ * 只记账，不向券商下单；后端会同步持仓与账户现金。
+ */
+export async function createManualExecution(payload) {
+    return request({
+        url: '/trade-executions/manual-entry',
+        method: 'post',
+        data: payload,
+    })
+}

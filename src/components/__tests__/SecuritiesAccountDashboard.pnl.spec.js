@@ -49,6 +49,7 @@ vi.mock('../../api/trader', () => ({
 
 vi.mock('../../api/trading', () => ({
   getTradeExecutionsBySymbol: vi.fn(async () => []),
+  createManualExecution: vi.fn(async () => ({ success: true, order_id: 'manual-test' })),
 }))
 
 vi.mock('../../composables/useVisibilityAwarePolling.js', () => ({
