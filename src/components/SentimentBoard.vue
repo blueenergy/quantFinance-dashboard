@@ -9,6 +9,9 @@
           </p>
         </div>
         <div class="header-actions">
+          <button type="button" class="help-toggle" @click="showHelp = !showHelp">
+            📖 {{ showHelp ? '收起解读' : '如何解读' }}
+          </button>
           <input
             v-model="selectedDate"
             type="date"
@@ -29,6 +32,59 @@
       <div class="caveat-strip">
         <span>聚合指标，不是原始帖子；论坛正文未采集；历史从采集日开始积累。</span>
         <span v-if="data?.meta?.signal_note">· {{ data.meta.signal_note }}</span>
+      </div>
+
+      <div v-if="showHelp" class="help-panel">
+        <div class="help-grid">
+          <div class="help-card">
+            <h4>关注指数（0–100）</h4>
+            <p>东财基于用户行为的关注度聚合。越高 = 当日人气越集中；它衡量「关注」，不等于「看多」。</p>
+          </div>
+          <div class="help-card">
+            <h4>机构参与度（0–1）</h4>
+            <p>东财对机构/大单参与度的估算。越高 = 机构参与越多；越低 = 散户主导。</p>
+          </div>
+          <div class="help-card">
+            <h4>综合得分 / 排名 / 上升</h4>
+            <p>东财综合评分与排名；<code>上升</code> 语义未在源端文档化，本页只原样展示，不解释。</p>
+          </div>
+          <div class="help-card">
+            <h4>散点与分位线</h4>
+            <p>X = 机构参与度，Y = 关注指数；虚线是当日 80/20 分位。点大小 = 换手率，红涨绿跌。</p>
+          </div>
+        </div>
+
+        <div class="quadrant-guide">
+          <h4>四象限怎么读</h4>
+          <table class="quadrant-table">
+            <tbody>
+              <tr>
+                <td class="q-name">右上 · 高关注 + 高机构</td>
+                <td>人气与机构共振，通常伴随更高波动；<b>不代表一定涨</b>。</td>
+              </tr>
+              <tr>
+                <td class="q-name">左上 · 高关注 + 低机构</td>
+                <td>散户关注高、机构参与低，容易出现情绪脉冲/回落；<b>是观察池，不是看空信号</b>。</td>
+              </tr>
+              <tr>
+                <td class="q-name">右下 · 低关注 + 高机构</td>
+                <td>机构参与但人气不高；信息不足，<b>不要单独使用</b>。</td>
+              </tr>
+              <tr>
+                <td class="q-name">左下 · 低关注 + 低机构</td>
+                <td>无信号。</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="help-note">
+            怎么用：先用 Top 20 看人气方向；用四象限过滤；点行看 30 日 detail 区分持续关注与单日脉冲；
+            最后回到公告、价格、资金流验证。所有指标只描述「谁在关注、谁在参与」，<b>不预测方向</b>。
+          </p>
+          <p class="help-note">
+            不能做什么：不覆盖长尾（只采集 Top 10 detail）；没有论坛正文；历史从采集日开始；
+            不能替代新闻/公告/基本面；不是交易信号。
+          </p>
+        </div>
       </div>
 
       <div v-if="loading" class="state-box">
@@ -69,6 +125,13 @@
             <b class="kpi-value">{{ formatNum(data.summary.inst_p20, 2) }}</b>
             <span class="kpi-note">越低 = 机构参与越弱</span>
           </div>
+        </div>
+
+        <div class="reading-strip">
+          <div class="reading-label">今日读法</div>
+          <ul class="reading-list">
+            <li v-for="(line, i) in todayReading" :key="i">{{ line }}</li>
+          </ul>
         </div>
 
         <!-- Main board: scatter + top table -->
@@ -216,7 +279,7 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { fetchSentimentBoard } from '../api/sentiment.js'
 import { loadEcharts } from '../utils/echarts/loadEcharts.js'
 
@@ -229,6 +292,43 @@ const historyRef = ref(null)
 const detailDialog = ref(false)
 const selectedStock = ref(null)
 const selectedHistory = ref([])
+const showHelp = ref(false)
+
+const todayReading = computed(() => {
+  const d = data.value
+  if (!d?.summary) return []
+  const s = d.summary
+  const top = d.top || []
+  const upTop = top.filter((x) => Number(x.pct_chg) > 0).length
+  const downTop = top.filter((x) => Number(x.pct_chg) < 0).length
+  const flatTop = top.length - upTop - downTop
+  const div = d.divergence?.length || 0
+  const kw = Object.entries(d.keywords || {})
+    .slice(0, 3)
+    .map(([k, v]) => `${k} ${v}`)
+    .join('、')
+
+  const median = Number(s.median_pct_chg)
+  const tone = median > 0.3 ? '偏暖' : median < -0.3 ? '偏冷' : '中性'
+  const lines = [
+    `全市场 ${formatInt(s.total)} 只，涨/跌/平 ${formatInt(s.up)}/${formatInt(s.down)}/${formatInt(s.flat)}，`
+    + `中位数 ${formatPct(s.median_pct_chg)}，整体${tone}。`,
+  ]
+  if (top.length) {
+    const dir = upTop > downTop ? '偏上涨' : downTop > upTop ? '偏下跌' : '涨跌互现'
+    lines.push(
+      `关注度 Top ${top.length} 中 ${upTop} 涨 / ${downTop} 跌 / ${flatTop} 平，人气头部${dir}。`,
+    )
+  }
+  if (div) {
+    lines.push(
+      `高关注 / 低机构 ${div} 只，属于观察池；只说明「人气高、机构参与低」，不是看空信号。`,
+    )
+  }
+  if (kw) lines.push(`新闻关键词：${kw}。`)
+  lines.push('以上是规则生成的描述，不构成交易信号。')
+  return lines
+})
 
 let echarts = null
 let scatterChart = null
@@ -524,6 +624,130 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid #fbd38d;
 }
 
+.help-toggle {
+  border: 1px solid #4a5568;
+  background: #2d3748;
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.help-toggle:hover {
+  background: #4a5568;
+}
+
+.help-panel {
+  padding: 14px 18px;
+  background: #f8fafc;
+  border-bottom: 1px solid #edf2f7;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.help-card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.help-card h4 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: #2d3748;
+}
+
+.help-card p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #4a5568;
+}
+
+.help-card code {
+  background: #edf2f7;
+  border-radius: 3px;
+  padding: 0 3px;
+  font-size: 10px;
+}
+
+.quadrant-guide {
+  margin-top: 12px;
+}
+
+.quadrant-guide h4 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #2d3748;
+}
+
+.quadrant-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.quadrant-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #edf2f7;
+  color: #4a5568;
+}
+
+.quadrant-table tr:last-child td {
+  border-bottom: none;
+}
+
+.quadrant-table .q-name {
+  width: 210px;
+  color: #2d3748;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.help-note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #718096;
+}
+
+.reading-strip {
+  margin: 0 18px 4px;
+  padding: 10px 14px;
+  background: #ebf8ff;
+  border: 1px solid #bee3f8;
+  border-radius: 10px;
+}
+
+.reading-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #2b6cb0;
+  margin-bottom: 4px;
+}
+
+.reading-list {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #2d3748;
+}
+
+.reading-list li::marker {
+  color: #90cdf4;
+}
+
 .state-box {
   display: flex;
   align-items: center;
@@ -768,11 +992,13 @@ onBeforeUnmount(() => {
 @media (max-width: 1180px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board-grid, .bottom-grid { grid-template-columns: minmax(0, 1fr); }
+  .help-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
   .page-header { align-items: flex-start; flex-direction: column; }
-  .kpi-grid { grid-template-columns: minmax(0, 1fr); }
+  .kpi-grid, .help-grid { grid-template-columns: minmax(0, 1fr); }
   .scatter-chart { height: 320px; }
+  .quadrant-table .q-name { width: auto; white-space: normal; }
 }
 </style>
