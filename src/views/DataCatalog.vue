@@ -95,7 +95,9 @@
       <section class="catalog-card card">
         <div class="table-head">
           <h3>数据集合</h3>
-          <span class="muted">共 {{ total }} 个，当前显示 {{ items.length }} 个</span>
+          <span class="muted">
+            共 {{ total }} 个，当前显示 {{ items.length }} 个 · 运行态 {{ runtimeLabel }}
+          </span>
         </div>
         <div class="table-wrap">
           <table>
@@ -106,6 +108,10 @@
                 <th>状态</th>
                 <th>层</th>
                 <th>字段</th>
+                <th>文档数</th>
+                <th>大小</th>
+                <th>最新日期</th>
+                <th>校验</th>
                 <th>所有者</th>
                 <th>审阅</th>
               </tr>
@@ -130,6 +136,15 @@
                 <td><span class="pill" :class="statusClass(row.status)">{{ statusLabel(row.status) }}</span></td>
                 <td>{{ layerLabel(row.layer) }}</td>
                 <td>{{ row.field_count || '—' }}</td>
+                <td>{{ row.runtime ? formatNumber(row.runtime.doc_count) : '—' }}</td>
+                <td>{{ row.runtime ? formatBytes(row.runtime.data_size_bytes) : '—' }}</td>
+                <td>{{ row.runtime?.latest_date || '—' }}</td>
+                <td>
+                  <span v-if="row.runtime" class="pill drift" :class="driftClass(row.runtime.drift_status)">
+                    {{ driftLabel(row.runtime.drift_status) }}
+                  </span>
+                  <span v-else class="muted">—</span>
+                </td>
                 <td>{{ ownerRepo(row) }}</td>
                 <td>
                   <span class="review-tag" :class="row.reviewed?.by">{{ reviewLabel(row.reviewed) }}</span>
@@ -226,7 +241,11 @@
             <div><span class="meta-label">数据大小</span><span>{{ formatBytes(detail.runtime.data_size_bytes) }}</span></div>
             <div><span class="meta-label">索引数</span><span>{{ detail.runtime.index_count ?? '—' }}</span></div>
             <div><span class="meta-label">最新日期</span><span>{{ detail.runtime.latest_date || '—' }}</span></div>
+            <div><span class="meta-label">校验</span><span>{{ driftLabel(detail.runtime.drift_status) }}</span></div>
           </div>
+          <p v-if="detail.runtime.drift_reasons?.length" class="muted">
+            校验提示：{{ detail.runtime.drift_reasons.join(' / ') }}
+          </p>
         </div>
         <p v-else class="muted runtime-note">{{ detail.runtime_note || 'P1 夜间快照尚未生成。' }}</p>
       </section>
@@ -361,7 +380,10 @@ const isAdmin = computed(() => props.currentUser?.is_admin === true)
 const domainOptions = DOMAIN_OPTIONS
 const layerOptions = LAYER_OPTIONS
 const statusOptions = STATUS_OPTIONS
-const runtimeLabel = computed(() => 'P1 待接入')
+const runtimeCapturedAt = ref(null)
+const runtimeLabel = computed(() =>
+  runtimeCapturedAt.value ? formatSnapshotTime(runtimeCapturedAt.value) : 'P1 待接入',
+)
 const consumerRepos = computed(() => selectedEntry.value?.consumers?.repos || [])
 
 const labels = {
@@ -397,6 +419,19 @@ function retentionLabel(retention) {
     latest_only: '仅最新', undecided: '待定',
   }[retention.kind] || retention.kind
   return retention.note ? `${kind}（${retention.note}）` : kind
+}
+function driftLabel(status) {
+  return { ok: '正常', warn: '提示', error: '异常' }[status] || status || '—'
+}
+function driftClass(status) {
+  return { ok: status === 'ok', warning: status === 'warn', error: status === 'error' }
+}
+function formatSnapshotTime(value) {
+  if (!value) return '未生成'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  const pad = (part) => String(part).padStart(2, '0')
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 function statusClass(status) {
   return { active: status === 'active', frozen: status === 'frozen', deprecated: status === 'deprecated',
@@ -445,6 +480,7 @@ async function loadList() {
     items.value = body?.items || []
     total.value = body?.total || 0
     catalogSize.value = body?.meta?.catalog_size || 0
+    runtimeCapturedAt.value = body?.meta?.runtime_captured_at || null
   } catch (error) {
     errorMessage.value = errorDetail(error)
   } finally {
@@ -657,6 +693,9 @@ tbody tr.selected {
 .pill.unreviewed { background: #f8fafc; color: #64748b; }
 .pill.expired { background: #fef2f2; color: #b91c1c; }
 .pill.soon { background: #fffbeb; color: #b45309; }
+.pill.drift.ok { background: #ecfdf5; color: #047857; }
+.pill.drift.warning { background: #fffbeb; color: #b45309; }
+.pill.drift.error { background: #fef2f2; color: #b91c1c; }
 .review-tag {
   font-size: 12px;
   color: #64748b;
