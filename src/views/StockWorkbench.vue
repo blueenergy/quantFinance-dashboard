@@ -46,6 +46,18 @@
         @select-panel="activePanel = $event"
       />
 
+      <div v-if="irmSummary" class="workbench-irm-card">
+        <div class="workbench-irm-head">
+          <span>💬 投资者问答</span>
+          <span class="workbench-irm-count">近 7 日 Q&A {{ irmSummary.qa_count }}</span>
+        </div>
+        <div class="workbench-irm-concerns">
+          <span v-for="(c, i) in irmSummary.concerns" :key="i">· {{ c }}</span>
+        </div>
+        <div class="workbench-irm-tone">公司口径：{{ (irmSummary.management_tone || []).join('；') }}</div>
+        <div v-if="irmSummary.evidence_quote" class="workbench-irm-quote">“{{ irmSummary.evidence_quote }}”</div>
+      </div>
+
       <v-tabs v-model="activePanel" class="workbench-tabs" color="primary">
         <v-tab value="overview">总览</v-tab>
         <v-tab value="quote">行情资金</v-tab>
@@ -267,9 +279,10 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import WorkbenchHero from '../components/stock/WorkbenchHero.vue'
 import WorkbenchSearchBar from '../components/stock/WorkbenchSearchBar.vue'
+import { fetchIrmQaSummary } from '../api/sentiment.js'
 import { useStockWorkbench } from '../composables/useStockWorkbench'
 import { useWorkbenchDeepAnalysis } from '../composables/useWorkbenchDeepAnalysis'
 import { useWorkbenchFinancials } from '../composables/useWorkbenchFinancials'
@@ -369,6 +382,36 @@ const {
     shareholdersUiResetKey.value += 1
   },
 })
+
+const irmSummary = ref(null)
+
+function toTsCode(value) {
+  const code = String(value || '').trim().toUpperCase()
+  if (!code) return ''
+  if (code.includes('.')) return code
+  if (code.startsWith('6')) return `${code}.SH`
+  if (code.startsWith('0') || code.startsWith('3')) return `${code}.SZ`
+  if (code.startsWith('4') || code.startsWith('8') || code.startsWith('9')) return `${code}.BJ`
+  return code
+}
+
+watch(
+  stockSymbol,
+  async (symbol) => {
+    irmSummary.value = null
+    const code = toTsCode(symbol)
+    if (!code || code === '-') return
+    try {
+      const res = await fetchIrmQaSummary({ symbol: code, limit: 1 })
+      if (res?.success && (res.summaries || []).length) {
+        irmSummary.value = res.summaries[0]
+      }
+    } catch {
+      irmSummary.value = null
+    }
+  },
+  { immediate: true },
+)
 
 const score = computed(() => payload.value?.score || {})
 const stock = computed(() => payload.value?.stock || {})
@@ -665,3 +708,53 @@ const analysisPoints = computed(() => {
 </script>
 
 <style src="../assets/styles/stock-workbench.css"></style>
+
+<style scoped>
+.workbench-irm-card {
+  margin: 0 0 12px;
+  border: 1px solid #e9d8fd;
+  background: #faf5ff;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.workbench-irm-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.workbench-irm-head > span:first-child {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b46c1;
+}
+
+.workbench-irm-count {
+  margin-left: auto;
+  font-size: 10px;
+  color: #a0aec0;
+}
+
+.workbench-irm-concerns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: #4a5568;
+  margin: 4px 0;
+}
+
+.workbench-irm-tone {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #553c9a;
+}
+
+.workbench-irm-quote {
+  margin-top: 2px;
+  font-size: 10px;
+  color: #a0aec0;
+}
+</style>

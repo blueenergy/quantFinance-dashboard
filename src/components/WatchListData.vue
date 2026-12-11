@@ -141,6 +141,7 @@
                 </span>
               </th>
               <th v-if="useRealtimeData">更新时间</th>
+              <th>问答</th>
               <th style="min-width: 280px;">操作</th>
             </tr>
           </thead>
@@ -169,6 +170,16 @@
                 <span :title="volumeRatioTooltip(stock)">{{ formatVolumeRatio(stock) }}</span>
               </td>
               <td v-if="useRealtimeData" class="update-time">{{ formatUpdateTime(stock.update_time) }}</td>
+              <td class="irm-cell">
+                <span
+                  v-if="irmQaMap[toTsCode(stock.symbol)]"
+                  class="irm-chip"
+                  :title="(irmQaMap[toTsCode(stock.symbol)].concerns || []).join('；')"
+                >
+                  💬 {{ irmQaMap[toTsCode(stock.symbol)].qa_count }}
+                </span>
+                <span v-else class="irm-empty">—</span>
+              </td>
               <td style="white-space: nowrap;">
                   <div class="action-btn-group" style="white-space: nowrap;">
                     <button @click="selectChart(stock.symbol)" class="chart-btn">📈 K线</button>
@@ -196,6 +207,16 @@
               <td colspan="7" class="no-data">暂无数据</td>
               <td v-if="useRealtimeData" class="no-data"></td>
               <td v-if="useRealtimeData" class="no-data"></td>
+              <td class="irm-cell">
+                <span
+                  v-if="irmQaMap[toTsCode(symbol)]"
+                  class="irm-chip"
+                  :title="(irmQaMap[toTsCode(symbol)].concerns || []).join('；')"
+                >
+                  💬 {{ irmQaMap[toTsCode(symbol)].qa_count }}
+                </span>
+                <span v-else class="irm-empty">—</span>
+              </td>
               <td>
                 <button @click="selectChart(symbol)" class="chart-btn">📈 K线</button>
                 <button @click="deepAnalyzeStock({ symbol })" class="deep-analyze-btn" :disabled="deepAnalyzingStock === symbol">
@@ -261,6 +282,7 @@ import { useAnalysisHistory } from '../composables/useAnalysisHistory'
 import HistoryAnalysis from './HistoryAnalysis.vue'
 import StockSearchInput from './StockSearchInput.vue'
 import { searchStocks } from '../api/stock'
+import { fetchIrmQaSummary } from '../api/sentiment.js'
 import { formatAssetChange, formatAssetPrice } from '../utils/assetPriceFormat.js'
 import { useVisibilityAwarePolling } from '../composables/useVisibilityAwarePolling.js'
 
@@ -277,7 +299,32 @@ const isWatchlistTabActive = computed(() => (
 const inputSymbol = ref('')
 const watchList = ref([])
 const stocksData = ref([])
+const irmQaMap = ref({})
 const loading = ref(true)
+
+function toTsCode(value) {
+  const code = String(value || '').trim().toUpperCase()
+  if (!code) return ''
+  if (code.includes('.')) return code
+  if (code.startsWith('6')) return `${code}.SH`
+  if (code.startsWith('0') || code.startsWith('3')) return `${code}.SZ`
+  if (code.startsWith('4') || code.startsWith('8') || code.startsWith('9')) return `${code}.BJ`
+  return code
+}
+
+async function loadIrmQa() {
+  try {
+    const res = await fetchIrmQaSummary({ scope: 'all', limit: 200 })
+    if (!res?.success) return
+    const map = {}
+    for (const item of res.summaries || []) {
+      if (item?.ts_code) map[item.ts_code] = item
+    }
+    irmQaMap.value = map
+  } catch {
+    irmQaMap.value = {}
+  }
+}
 
 function currentUsername() {
   return user?.value?.username || user?.value?.id || ''
@@ -1202,6 +1249,7 @@ onMounted(async () => {
   } else {
     await loadLocalWatchlist()
   }
+  await loadIrmQa()
 })
 
 const AUTO_REFRESH_INTERVAL_MS = 60 * 1000
@@ -1966,6 +2014,27 @@ useVisibilityAwarePolling(autoRefreshWatchlist, AUTO_REFRESH_INTERVAL_MS, isWatc
   min-width: 300px;
   position: relative;
   z-index: 10;
+}
+
+.irm-cell {
+  white-space: nowrap;
+  text-align: center;
+}
+
+.irm-chip {
+  display: inline-block;
+  font-size: 11px;
+  color: #6b46c1;
+  background: #faf5ff;
+  border: 1px solid #e9d8fd;
+  border-radius: 999px;
+  padding: 1px 6px;
+  cursor: default;
+}
+
+.irm-empty {
+  color: #cbd5e0;
+  font-size: 11px;
 }
 
 </style>
