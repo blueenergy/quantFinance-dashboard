@@ -134,6 +134,24 @@
           </ul>
         </div>
 
+        <div class="ai-card" :class="{ 'ai-card--pending': !narrative?.success }">
+          <div class="ai-head">
+            <span class="ai-label">🤖 AI 解读</span>
+            <span v-if="narrative?.model" class="ai-model">{{ narrative.model }}</span>
+            <span v-if="narrative?.created_at" class="ai-time">{{ formatAiTime(narrative.created_at) }}</span>
+          </div>
+          <template v-if="narrative?.success">
+            <div v-if="narrative.headline" class="ai-headline">{{ narrative.headline }}</div>
+            <ul class="ai-bullets">
+              <li v-for="(b, i) in narrative.bullets" :key="i">{{ b }}</li>
+            </ul>
+            <div class="ai-caveat">{{ narrative.caveat }}</div>
+          </template>
+          <div v-else class="ai-placeholder">
+            {{ narrativeLoading ? 'AI 解读加载中...' : (narrative?.message || '暂无 AI 解读；16:15 采集后自动生成') }}
+          </div>
+        </div>
+
         <!-- Main board: scatter + top table -->
         <div class="board-grid">
           <div class="section-card">
@@ -280,7 +298,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { fetchSentimentBoard } from '../api/sentiment.js'
+import { fetchSentimentBoard, fetchSentimentNarrative } from '../api/sentiment.js'
 import { loadEcharts } from '../utils/echarts/loadEcharts.js'
 
 const data = ref(null)
@@ -293,6 +311,8 @@ const detailDialog = ref(false)
 const selectedStock = ref(null)
 const selectedHistory = ref([])
 const showHelp = ref(false)
+const narrative = ref(null)
+const narrativeLoading = ref(false)
 
 const todayReading = computed(() => {
   const d = data.value
@@ -365,6 +385,13 @@ function formatNewsTime(value) {
   return s.length >= 16 ? s.slice(5, 16) : s
 }
 
+function formatAiTime(value) {
+  const s = String(value || '')
+  if (!s) return ''
+  if (s.includes('T')) return s.slice(5, 16).replace('T', ' ')
+  return formatNewsTime(s)
+}
+
 function resizeCharts() {
   scatterChart?.resize()
   historyChart?.resize()
@@ -372,12 +399,16 @@ function resizeCharts() {
 
 async function loadData() {
   loading.value = true
+  narrativeLoading.value = true
   error.value = ''
+  narrative.value = null
   try {
-    const res = await fetchSentimentBoard({
-      date: selectedDate.value ? toApiDate(selectedDate.value) : undefined,
-      top: 20,
-    })
+    const dateParam = selectedDate.value ? toApiDate(selectedDate.value) : undefined
+    const [res, narrativeRes] = await Promise.all([
+      fetchSentimentBoard({ date: dateParam, top: 20 }),
+      fetchSentimentNarrative({ date: dateParam }).catch(() => null),
+    ])
+    narrative.value = narrativeRes
     if (!res?.success) {
       data.value = null
       error.value = res?.error || '加载舆情数据失败'
@@ -393,6 +424,7 @@ async function loadData() {
     error.value = `加载舆情数据失败：${e?.message || e}`
   } finally {
     loading.value = false
+    narrativeLoading.value = false
   }
 }
 
@@ -748,6 +780,73 @@ onBeforeUnmount(() => {
   color: #90cdf4;
 }
 
+.ai-card {
+  margin: 12px 18px 4px;
+  border: 1px solid #c6f6d5;
+  background: #f0fff4;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.ai-card--pending {
+  border-color: #e2e8f0;
+  background: #f8fafc;
+}
+
+.ai-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.ai-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #276749;
+}
+
+.ai-card--pending .ai-label {
+  color: #718096;
+}
+
+.ai-model,
+.ai-time {
+  font-size: 10px;
+  color: #a0aec0;
+}
+
+.ai-headline {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a202c;
+  margin: 2px 0 6px;
+}
+
+.ai-bullets {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #2d3748;
+}
+
+.ai-bullets li::marker {
+  color: #68d391;
+}
+
+.ai-caveat {
+  margin-top: 6px;
+  font-size: 10px;
+  color: #a0aec0;
+}
+
+.ai-placeholder {
+  font-size: 12px;
+  color: #718096;
+  padding: 4px 0;
+}
+
 .state-box {
   display: flex;
   align-items: center;
@@ -1000,5 +1099,6 @@ onBeforeUnmount(() => {
   .kpi-grid, .help-grid { grid-template-columns: minmax(0, 1fr); }
   .scatter-chart { height: 320px; }
   .quadrant-table .q-name { width: auto; white-space: normal; }
+  .reading-strip, .ai-card { margin-left: 12px; margin-right: 12px; }
 }
 </style>

@@ -9,3 +9,11 @@ export async function fetchSentimentBoard(params = {}) {
     params,
   })
 }
+
+export async function fetchSentimentNarrative(params = {}) {
+  return request({
+    url: '/market/sentiment-board/narrative',
+    method: 'get',
+    params,
+  })
+}

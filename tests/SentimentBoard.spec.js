@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
 const fetchSentimentBoard = vi.fn()
+const fetchSentimentNarrative = vi.fn()
 const fakeChart = {
   setOption: vi.fn(),
   dispose: vi.fn(),
@@ -15,6 +16,7 @@ const loadEcharts = vi.fn(async () => ({
 
 vi.mock('../src/api/sentiment.js', () => ({
   fetchSentimentBoard: (...args) => fetchSentimentBoard(...args),
+  fetchSentimentNarrative: (...args) => fetchSentimentNarrative(...args),
 }))
 
 vi.mock('../src/utils/echarts/loadEcharts.js', () => ({
@@ -60,6 +62,21 @@ const BOARD = {
   meta: { signal_note: '聚合情绪指标，仅作描述，不构成交易信号' },
 }
 
+const NARRATIVE = {
+  success: true,
+  date: '20261210',
+  headline: '人气集中在 AI 方向，但机构参与偏低',
+  bullets: [
+    '全市场涨跌互现。',
+    'Top20 多数下跌。',
+    '高关注/低机构 10 只。',
+    '无昨日对比数据。',
+  ],
+  caveat: '仅为数据解读，不构成投资建议。',
+  model: 'deepseek-chat',
+  created_at: '2026-12-11T08:00:00+00:00',
+}
+
 function mountBoard() {
   return mount(SentimentBoard, {
     global: {
@@ -78,6 +95,7 @@ function mountBoard() {
 describe('SentimentBoard', () => {
   beforeEach(() => {
     fetchSentimentBoard.mockReset().mockResolvedValue(BOARD)
+    fetchSentimentNarrative.mockReset().mockResolvedValue(NARRATIVE)
     loadEcharts.mockClear()
     Object.values(fakeChart).forEach((fn) => fn.mockClear?.())
   })
@@ -93,6 +111,9 @@ describe('SentimentBoard', () => {
     expect(wrapper.text()).toContain('AI 4')
     expect(wrapper.text()).toContain('今日读法')
     expect(wrapper.text()).toContain('人气头部偏下跌')
+    expect(wrapper.text()).toContain('AI 解读')
+    expect(wrapper.text()).toContain('人气集中在 AI 方向，但机构参与偏低')
+    expect(wrapper.text()).toContain('仅为数据解读，不构成投资建议。')
     await wrapper.find('.help-toggle').trigger('click')
     expect(wrapper.text()).toContain('四象限怎么读')
     expect(wrapper.text()).toContain('关注指数（0–100）')
