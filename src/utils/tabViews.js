@@ -60,6 +60,7 @@ const MarketRegimePanel = defineAsyncComponent(() => import('../views/MarketRegi
 const MarketTrendPanorama = defineAsyncComponent(() => import('../views/MarketTrendPanorama.vue'))
 const MarketIntradayStrength = defineAsyncComponent(() => import('../views/MarketIntradayStrength.vue'))
 const NationalTeamView = defineAsyncComponent(() => import('../views/NationalTeamView.vue'))
+const SentimentBoard = defineAsyncComponent(() => import('../components/SentimentBoard.vue'))
 const MarketStatsPanel = defineAsyncComponent(() => import('../views/MarketStatsPanel.vue'))
 const MarketVolumePanel = defineAsyncComponent(() => import('../views/MarketVolumePanel.vue'))
 const ChinaMacroPanel = defineAsyncComponent(() => import('../views/ChinaMacroPanel.vue'))
@@ -359,6 +360,12 @@ export const tabViewDefinitions = [
     component: NationalTeamView,
     fallbackClass: 'skeleton-table',
     fallbackText: '国家队动向加载中...',
+  },
+  {
+    id: 'sentiment-board',
+    component: SentimentBoard,
+    fallbackClass: 'skeleton-chart',
+    fallbackText: '舆情面板加载中...',
   },
   {
     id: 'china-macro',

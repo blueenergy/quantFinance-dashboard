@@ -44,6 +44,7 @@ export const NAV_TABS = [
   { id: 'market-trend', name: '🧭 趋势全景', group: 'market' },
   { id: 'market-intraday', name: '⚡ 盘中强弱', group: 'market' },
   { id: 'national-team', name: '🏛️ 国家队动向', group: 'market' },
+  { id: 'sentiment-board', name: '🌡️ 舆情面板', group: 'market' },
   { id: 'market-insights', name: '👀 火眼金睛', group: 'market' },
   { id: 'spectrum', name: '☯️ 阴阳谱', group: 'market' },
   { id: 'realtime-spectrum', name: '⏱️ 实时阴阳谱', group: 'market' },

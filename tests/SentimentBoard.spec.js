@@ -1,0 +1,106 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+
+const fetchSentimentBoard = vi.fn()
+const fakeChart = {
+  setOption: vi.fn(),
+  dispose: vi.fn(),
+  resize: vi.fn(),
+  on: vi.fn(),
+  off: vi.fn(),
+}
+const loadEcharts = vi.fn(async () => ({
+  init: () => fakeChart,
+}))
+
+vi.mock('../src/api/sentiment.js', () => ({
+  fetchSentimentBoard: (...args) => fetchSentimentBoard(...args),
+}))
+
+vi.mock('../src/utils/echarts/loadEcharts.js', () => ({
+  loadEcharts: (...args) => loadEcharts(...args),
+}))
+
+import SentimentBoard from '../src/components/SentimentBoard.vue'
+
+const BOARD = {
+  success: true,
+  date: '20261210',
+  latest_date: '20261210',
+  summary: {
+    total: 5212,
+    up: 2577,
+    down: 2490,
+    flat: 145,
+    median_pct_chg: 0,
+    attention_p80: 80,
+    inst_p20: 0.1354,
+  },
+  top: [{
+    ts_code: '000066.SZ',
+    name: '中国长城',
+    attention_index: 96,
+    inst_participation: 0.3213,
+    pct_chg: -1.32,
+    turnover_rate: 9.23,
+    composite_score: 63.37,
+  }],
+  divergence: [],
+  scatter: [{
+    ts_code: '000066.SZ',
+    name: '中国长城',
+    attention_index: 96,
+    inst_participation: 0.3213,
+    pct_chg: -1.32,
+    turnover_rate: 9.23,
+  }],
+  news: [],
+  keywords: { AI: 4, 涨停: 2 },
+  history: [],
+  meta: { signal_note: '聚合情绪指标，仅作描述，不构成交易信号' },
+}
+
+function mountBoard() {
+  return mount(SentimentBoard, {
+    global: {
+      stubs: {
+        'v-btn': true,
+        'v-progress-circular': true,
+        'v-dialog': true,
+        'v-card': true,
+        'v-card-title': true,
+        'v-card-text': true,
+      },
+    },
+  })
+}
+
+describe('SentimentBoard', () => {
+  beforeEach(() => {
+    fetchSentimentBoard.mockReset().mockResolvedValue(BOARD)
+    loadEcharts.mockClear()
+    Object.values(fakeChart).forEach((fn) => fn.mockClear?.())
+  })
+
+  it('renders KPI, top table and news keywords from the API payload', async () => {
+    const wrapper = mountBoard()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('舆情面板')
+    expect(wrapper.text()).toContain('覆盖股票')
+    expect(wrapper.text()).toContain('5,212')
+    expect(wrapper.text()).toContain('中国长城')
+    expect(wrapper.text()).toContain('AI 4')
+    expect(wrapper.find('.scatter-chart').exists()).toBe(true)
+    expect(fakeChart.setOption).toHaveBeenCalled()
+  })
+
+  it('shows the API error instead of an empty board', async () => {
+    fetchSentimentBoard.mockResolvedValueOnce({ success: false, error: '暂无数据' })
+    const wrapper = mountBoard()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('暂无数据')
+    expect(wrapper.find('.kpi-grid').exists()).toBe(false)
+  })
+})
