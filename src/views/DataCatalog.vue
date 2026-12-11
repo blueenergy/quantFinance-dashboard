@@ -274,6 +274,10 @@
           <span class="summary-value">{{ governance.catalog_errors?.length || 0 }}</span>
           <span class="summary-label">目录校验错误</span>
         </div>
+        <div class="summary-card">
+          <span class="summary-value">{{ governance.cleanup_candidates?.total || 0 }}</span>
+          <span class="summary-label">清理/复查候选</span>
+        </div>
       </section>
 
       <p v-if="governance.database_error" class="error">{{ governance.database_error }}</p>
@@ -297,6 +301,30 @@
           </ul>
           <p v-if="!governance.missing_collections?.length" class="muted">无。</p>
         </div>
+      </div>
+
+      <div class="detail-block">
+        <h4>清理/复查候选（只提案，不自动删除）</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>集合</th><th>文档数</th><th>大小</th><th>原因</th><th>置信</th><th>最后写入</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in governance.cleanup_candidates?.candidates" :key="row.key">
+                <td><code>{{ row.key }}</code></td>
+                <td>{{ formatNumber(row.estimated_docs) }}</td>
+                <td>{{ formatBytes(row.size_bytes) }}</td>
+                <td>{{ (row.reasons || []).join(' / ') }}</td>
+                <td><span class="pill" :class="row.confidence">{{ row.confidence }}</span></td>
+                <td>{{ row.last_write_at || '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="!governance.cleanup_candidates?.candidates?.length" class="muted">
+          暂无高置信清理候选。
+        </p>
       </div>
 
       <div class="detail-block">
@@ -551,7 +579,7 @@ onMounted(() => {
 }
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
   margin: 16px 0;
 }
@@ -696,6 +724,9 @@ tbody tr.selected {
 .pill.drift.ok { background: #ecfdf5; color: #047857; }
 .pill.drift.warning { background: #fffbeb; color: #b45309; }
 .pill.drift.error { background: #fef2f2; color: #b91c1c; }
+.pill.high { background: #fef2f2; color: #b91c1c; }
+.pill.medium { background: #fffbeb; color: #b45309; }
+.pill.low { background: #f8fafc; color: #64748b; }
 .review-tag {
   font-size: 12px;
   color: #64748b;
