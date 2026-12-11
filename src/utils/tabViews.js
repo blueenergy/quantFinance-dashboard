@@ -53,6 +53,7 @@ const ModelTraining = defineAsyncComponent(() => import('../views/ModelTraining.
 const ModelScores = defineAsyncComponent(() => import('../views/ModelScores.vue'))
 const FactorBacktest = defineAsyncComponent(() => import('../views/FactorBacktest.vue'))
 const FactorRegistry = defineAsyncComponent(() => import('../views/FactorRegistry.vue'))
+const DataCatalog = defineAsyncComponent(() => import('../views/DataCatalog.vue'))
 const StrategyStockPool = defineAsyncComponent(() => import('../components/StrategyStockPool.vue'))
 const LimitUpLadder = defineAsyncComponent(() => import('../views/LimitUpLadder.vue'))
 const MarketRiskPanel = defineAsyncComponent(() => import('../views/MarketRiskPanel.vue'))
@@ -427,6 +428,12 @@ export const tabViewDefinitions = [
     fallbackClass: 'skeleton-chart',
     fallbackText: '期货K线加载中...',
   },
+  {
+    id: 'data-catalog',
+    component: DataCatalog,
+    fallbackClass: 'skeleton-table',
+    fallbackText: '数据目录加载中...',
+  },
 ]
 
 export function getRenderableTabViews(visibleTabs) {
@@ -466,6 +473,12 @@ export function getTabProps(tabId, context) {
   if (tabId === 'user-profile') {
     return {
       user: context.user,
+    }
+  }
+
+  if (tabId === 'data-catalog') {
+    return {
+      currentUser: context.user,
     }
   }
 

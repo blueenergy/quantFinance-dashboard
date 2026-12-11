@@ -97,6 +97,7 @@ export const NAV_TABS = [
   // 系统
   { id: 'user-profile', name: '👤 用户配置', group: 'system' },
   { id: 'analysis-task-queue', name: '🗂️ 分析任务队列', group: 'system' },
+  { id: 'data-catalog', name: '🗂️ 数据目录', group: 'system' },
   { id: 'admin', name: '🛠️ 管理后台', group: 'system', adminOnly: true },
 ]
 
