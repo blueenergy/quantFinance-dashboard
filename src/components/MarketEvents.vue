@@ -241,6 +241,31 @@
               </div>
             </div>
 
+            <div v-if="ev.variants?.length" class="cluster-box">
+              <button
+                type="button"
+                class="cluster-toggle"
+                :aria-expanded="isClusterOpen('variants:' + ev._key) ? 'true' : 'false'"
+                @click="toggleCluster('variants:' + ev._key)"
+              >
+                <span class="cluster-badge">另存 {{ ev.variants.length }} 条同键记录</span>
+                <span class="cluster-hint">
+                  {{ isClusterOpen('variants:' + ev._key) ? '收起' : `展开 ${ev.variants.length} 条` }}
+                </span>
+                <span class="cluster-chevron" :class="{ open: isClusterOpen('variants:' + ev._key) }">▾</span>
+              </button>
+              <div v-if="isClusterOpen('variants:' + ev._key)" class="cluster-members">
+                <div
+                  v-for="(v, vi) in ev.variants"
+                  :key="'variant-' + vi"
+                  class="cluster-member"
+                >
+                  <span class="cluster-member-title">{{ v.title }}</span>
+                  <span v-if="metricLine(v)" class="cluster-member-metrics">{{ metricLine(v) }}</span>
+                </div>
+              </div>
+            </div>
+
             <div v-if="sourceLine(ev)" class="source-line">
               来源：{{ sourceLine(ev) }}
               <template v-if="eventArticleHref(ev)">
