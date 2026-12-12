@@ -1,5 +1,5 @@
 <template>
-  <section class="chain-page">
+  <section class="chain-page" ref="pageRef" :class="{ 'is-fullscreen': isFullscreen }">
     <header class="chain-header">
       <div class="titles">
         <h2>{{ title }}</h2>
@@ -17,6 +17,9 @@
         </select>
         <input v-model="query" type="search" placeholder="搜索节点 / 公司 / 代码" />
         <label><input v-model="onlyCovered" type="checkbox" /> 只看有公司的节点</label>
+        <button class="ghost-btn" type="button" @click="toggleFullscreen">
+          {{ isFullscreen ? '退出全屏' : '全屏' }}
+        </button>
       </div>
       <div class="legend">
         <span v-for="(color, layer) in layerColors" :key="layer">
@@ -143,8 +146,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getChain, getChainList } from '../api/chain'
+
+const pageRef = ref(null)
+const isFullscreen = ref(false)
 
 const NODE_W = 210
 const NODE_H = 48
@@ -327,6 +333,26 @@ function formatIo(value) {
   return value == null ? '-' : Number(value).toFixed(4)
 }
 
+function syncFullscreen() {
+  isFullscreen.value = Boolean(document.fullscreenElement)
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+      return
+    }
+    if (pageRef.value?.requestFullscreen) {
+      await pageRef.value.requestFullscreen()
+      return
+    }
+  } catch {
+    // Fall through to the CSS overlay when the API is unavailable/denied.
+  }
+  isFullscreen.value = !isFullscreen.value
+}
+
 async function load() {
   loading.value = true
   error.value = ''
@@ -362,7 +388,17 @@ async function onChainChange() {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  document.addEventListener('fullscreenchange', syncFullscreen)
+  load()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', syncFullscreen)
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {})
+  }
+})
 </script>
 
 <style scoped>
@@ -408,6 +444,40 @@ onMounted(load)
   font-size: 13px;
   background: #ffffff;
   color: #0f172a;
+}
+.ghost-btn {
+  padding: 6px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ghost-btn:hover {
+  border-color: #94a3b8;
+}
+.chain-page:fullscreen {
+  background: #f8fafc;
+  overflow: auto;
+}
+.chain-page.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow: auto;
+}
+.chain-page:fullscreen .chain-body,
+.chain-page.is-fullscreen .chain-body {
+  min-height: calc(100vh - 150px);
+}
+.chain-page:fullscreen .canvas-wrap,
+.chain-page.is-fullscreen .canvas-wrap {
+  min-height: calc(100vh - 190px);
+}
+.chain-page:fullscreen .detail-panel,
+.chain-page.is-fullscreen .detail-panel {
+  max-height: calc(100vh - 190px);
 }
 .controls label {
   font-size: 13px;
