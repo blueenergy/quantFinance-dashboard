@@ -6,6 +6,15 @@
         <p class="muted">{{ summaryText }}</p>
       </div>
       <div class="controls">
+        <select v-model="chainKey" class="chain-select" @change="onChainChange">
+          <option
+            v-for="chain in chains"
+            :key="`${chain.chain}|${chain.version}`"
+            :value="`${chain.chain}|${chain.version}`"
+          >
+            {{ chain.chain }} {{ chain.version }}
+          </option>
+        </select>
         <input v-model="query" type="search" placeholder="搜索节点 / 公司 / 代码" />
         <label><input v-model="onlyCovered" type="checkbox" /> 只看有公司的节点</label>
       </div>
@@ -152,6 +161,8 @@ const LAYER_COLORS = {
 }
 
 const payload = ref(null)
+const chains = ref([])
+const chainKey = ref('')
 const loading = ref(false)
 const error = ref('')
 const query = ref('')
@@ -320,13 +331,30 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const chains = await getChainList()
-    const target = Array.isArray(chains) ? chains[0] : null
-    if (!target) {
+    const list = await getChainList()
+    chains.value = Array.isArray(list) ? list : []
+    if (!chains.value.length) {
       payload.value = null
       return
     }
-    payload.value = await getChain(target.chain, target.version)
+    const first = chains.value[0]
+    chainKey.value = `${first.chain}|${first.version}`
+    payload.value = await getChain(first.chain, first.version)
+  } catch (loadError) {
+    error.value = loadError?.message || '产业链数据加载失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function onChainChange() {
+  const [chain, version] = chainKey.value.split('|')
+  if (!chain || !version) return
+  loading.value = true
+  error.value = ''
+  selectedId.value = null
+  try {
+    payload.value = await getChain(chain, version)
   } catch (loadError) {
     error.value = loadError?.message || '产业链数据加载失败'
   } finally {
@@ -372,6 +400,14 @@ onMounted(load)
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   font-size: 13px;
+}
+.chain-select {
+  padding: 6px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 13px;
+  background: #ffffff;
+  color: #0f172a;
 }
 .controls label {
   font-size: 13px;
