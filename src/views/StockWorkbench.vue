@@ -57,6 +57,18 @@
         <div class="workbench-irm-tone">公司口径：{{ (irmSummary.management_tone || []).join('；') }}</div>
         <div v-if="irmSummary.evidence_quote" class="workbench-irm-quote">“{{ irmSummary.evidence_quote }}”</div>
       </div>
+      <div v-else-if="irmRaw" class="workbench-irm-card workbench-irm-card--raw">
+        <div class="workbench-irm-head">
+          <span>💬 投资者问答</span>
+          <span class="workbench-irm-count">近 7 日 {{ irmRaw.qa_count }} 条 · 暂无 AI 摘要</span>
+        </div>
+        <div class="workbench-irm-concerns">最新提问：{{ irmRaw.latest_q }}</div>
+        <div class="workbench-irm-tone">最新回答：{{ irmRaw.latest_a }}</div>
+        <a v-if="irmRaw.url" :href="irmRaw.url" target="_blank" rel="noopener noreferrer" class="workbench-irm-link">查看原文</a>
+      </div>
+      <div v-else class="workbench-irm-card workbench-irm-card--empty">
+        💬 投资者问答：近 7 日暂无语料
+      </div>
 
       <v-tabs v-model="activePanel" class="workbench-tabs" color="primary">
         <v-tab value="overview">总览</v-tab>
@@ -384,6 +396,7 @@ const {
 })
 
 const irmSummary = ref(null)
+const irmRaw = ref(null)
 
 function toTsCode(value) {
   const code = String(value || '').trim().toUpperCase()
@@ -399,15 +412,19 @@ watch(
   stockSymbol,
   async (symbol) => {
     irmSummary.value = null
+    irmRaw.value = null
     const code = toTsCode(symbol)
     if (!code || code === '-') return
     try {
       const res = await fetchIrmQaSummary({ symbol: code, limit: 1 })
       if (res?.success && (res.summaries || []).length) {
         irmSummary.value = res.summaries[0]
+      } else if (res?.raw) {
+        irmRaw.value = res.raw
       }
     } catch {
       irmSummary.value = null
+      irmRaw.value = null
     }
   },
   { immediate: true },
@@ -756,5 +773,29 @@ const analysisPoints = computed(() => {
   margin-top: 2px;
   font-size: 10px;
   color: #a0aec0;
+}
+
+.workbench-irm-card--raw {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.workbench-irm-card--empty {
+  background: #fff;
+  border-color: #edf2f7;
+  color: #a0aec0;
+  font-size: 12px;
+}
+
+.workbench-irm-link {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #6b46c1;
+  text-decoration: none;
+}
+
+.workbench-irm-link:hover {
+  text-decoration: underline;
 }
 </style>
