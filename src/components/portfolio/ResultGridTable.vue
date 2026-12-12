@@ -71,7 +71,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { rowMatchesAxis } from '../../utils/sweepResultView'
+import { sameResultRow } from '../../utils/sweepResultView'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -97,15 +97,7 @@ function rowKey(row, idx) {
 }
 
 function isSelectedRow(row) {
-  if (!row || !props.selectedRow) return false
-  return row === props.selectedRow
-    || (row.combo_key && row.combo_key === props.selectedRow.combo_key)
-    || (
-      row.top_n === props.selectedRow.top_n
-      && row.variant === props.selectedRow.variant
-      && row.score_variant === props.selectedRow.score_variant
-      && rowMatchesAxis(row, 'trailing_stop_pct', props.selectedRow.trailing_stop_pct)
-    )
+  return sameResultRow(row, props.selectedRow)
 }
 
 function signClass(value) {

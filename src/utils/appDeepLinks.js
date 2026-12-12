@@ -10,7 +10,7 @@ export const DEEP_LINK_TABS = {
   'fund-inventory': [],
   'fund-copywork': ['period', 'view', 'symbol', 'fundKey'],
   'portfolio-overview': ['strategy', 'params_hash', 'panel', 'plan_id'],
-  'portfolio-research': ['job_id', 'result_id'],
+  'portfolio-research': ['job_id', 'result_id', 'combo_key', 'row_metric'],
 }
 
 function normalizeBasePath() {

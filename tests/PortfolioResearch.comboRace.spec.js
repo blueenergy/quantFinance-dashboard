@@ -88,7 +88,23 @@ describe('PortfolioResearch combo detail requests', () => {
     expect(wrapper.vm.comboLoading).toBe(false)
   })
 
-  it('selects the deep-linked research job after mount', async () => {
+  it('selects the deep-linked research job and its preset row', async () => {
+    const bestRow = {
+      combo_key: 'best-combo',
+      score_variant: 'model_score',
+      variant: 'growth_cycle_neutral',
+      top_n: 10,
+      trailing_stop_pct: null,
+      cumulative_return: 0.779,
+    }
+    const presetRow = {
+      combo_key: null,
+      score_variant: 'model_score',
+      variant: 'growth_cycle_neutral',
+      top_n: 20,
+      trailing_stop_pct: null,
+      cumulative_return: 0.3684,
+    }
     apiMocks.listPortfolioResearchJobs.mockResolvedValue({
       data: [{ job_id: 'job-1', name: 'Job 1' }],
     })
@@ -100,16 +116,24 @@ describe('PortfolioResearch combo detail requests', () => {
         result_id: 'result-1',
       },
     })
-    apiMocks.getPortfolioResearchResults.mockResolvedValue({ data: null })
+    apiMocks.getPortfolioResearchResults.mockResolvedValue({
+      data: { result_id: 'result-1', rows: [bestRow, presetRow], best_row: bestRow },
+    })
+    apiMocks.getPortfolioResearchResultRows.mockResolvedValue({
+      data: { rows: [bestRow, presetRow], total: 2 },
+    })
 
     const wrapper = shallowMount(PortfolioResearch, {
-      props: { pendingNavigation: { job_id: 'job-1', requestId: 1 } },
+      props: {
+        pendingNavigation: { job_id: 'job-1', requestId: 1, row_metric: '0.3684' },
+      },
     })
     await flushPromises()
     await flushPromises()
 
     expect(wrapper.vm.selectedJobId).toBe('job-1')
     expect(wrapper.vm.selectedJob?.job_id).toBe('job-1')
+    expect(wrapper.vm.selectedResultRow?.cumulative_return).toBe(0.3684)
     expect(apiMocks.getPortfolioResearchJob).toHaveBeenCalledWith('job-1')
   })
 

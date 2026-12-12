@@ -7,9 +7,11 @@ import {
   filterRowsByFacet,
   formatAxisValue,
   inferSweepAxes,
+  matchResearchRow,
   paginateRows,
   parseTrailingStopFromComboKey,
   resolveComboTrailingStopPct,
+  sameResultRow,
   scoreColumnLabel,
 } from '../sweepResultView'
 
@@ -20,6 +22,56 @@ const sampleRows = [
 ]
 
 describe('sweepResultView', () => {
+  it('matches the preset row by combo key or exact cumulative return', () => {
+    const rows = [
+      {
+        combo_key: 'best-combo',
+        top_n: 10,
+        variant: 'growth_cycle_neutral',
+        score_variant: 'model_score',
+        trailing_stop_pct: null,
+        cumulative_return: 0.779,
+      },
+      {
+        combo_key: null,
+        top_n: 20,
+        variant: 'growth_cycle_neutral',
+        score_variant: 'model_score',
+        trailing_stop_pct: null,
+        cumulative_return: 0.3684,
+      },
+    ]
+
+    expect(matchResearchRow(rows, { comboKey: 'best-combo' })).toBe(rows[0])
+    expect(matchResearchRow(rows, { rowMetric: '0.3684' })).toBe(rows[1])
+    expect(matchResearchRow(rows, { rowMetric: 0.4 })).toBeNull()
+    expect(matchResearchRow(rows, {})).toBeNull()
+  })
+
+  it('identifies the same result row across preview and full-artifact copies', () => {
+    const selected = {
+      combo_key: 'combo-a',
+      top_n: 20,
+      variant: 'growth_cycle_neutral',
+      score_variant: 'model_score',
+      trailing_stop_pct: null,
+    }
+
+    expect(sameResultRow({ ...selected, cumulative_return: 0.1 }, selected)).toBe(true)
+    expect(
+      sameResultRow(
+        { ...selected, combo_key: null, top_n: 10 },
+        { ...selected, combo_key: null },
+      ),
+    ).toBe(false)
+    expect(
+      sameResultRow(
+        { ...selected, combo_key: null, top_n: 20 },
+        { ...selected, combo_key: null },
+      ),
+    ).toBe(true)
+  })
+
   it('infers trailing stop axis from params', () => {
     const axes = inferSweepAxes({ trailing_stop_pcts: [0, 0.1, 0.15] }, sampleRows)
     expect(axes[0].key).toBe('trailing_stop_pct')

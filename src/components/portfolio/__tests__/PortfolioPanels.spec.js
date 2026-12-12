@@ -367,7 +367,7 @@ describe('PortfolioIdentityCard', () => {
     expect(line.text()).toContain('-18.59%')
     expect(line.text()).toContain('指数超额')
     expect(wrapper.get('a.bt-link').attributes('href'))
-      .toBe('/?tab=portfolio-research&job_id=job-1&result_id=result-1')
+      .toBe('/?tab=portfolio-research&job_id=job-1&result_id=result-1&row_metric=0.3684')
   })
 
   it('hides the research line when the portfolio has no research record', () => {

@@ -223,6 +223,7 @@
               :result-detail="resultDetail"
               :job="selectedJob"
               :selected-row="selectedResultRow"
+              :focus-selected-token="focusSelectedToken"
               :pct="pct"
               :num="num"
               @select-row="onSelectResultRow"
@@ -415,6 +416,7 @@ const mountedPromise = new Promise((resolve) => {
   mountedResolve = resolve
 })
 let appliedNavigationRequestId = null
+const focusSelectedToken = ref(0)
 
 async function applyPendingNavigation(nav) {
   if (!nav?.job_id) return
@@ -425,7 +427,14 @@ async function applyPendingNavigation(nav) {
   universeFilter.value = ''
   growthCycleWeightFilter.value = ''
   await loadJobs()
-  await selectJob(nav.job_id, { scrollDetail: true })
+  const selectedRow = await selectJob(nav.job_id, {
+    scrollDetail: true,
+    comboKey: nav.combo_key || '',
+    rowMetric: nav.row_metric ?? null,
+  })
+  if (selectedRow && (nav.combo_key || nav.row_metric != null)) {
+    focusSelectedToken.value += 1
+  }
 }
 
 watch(

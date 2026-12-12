@@ -11,7 +11,7 @@ import {
   buildResearchParamRows,
 } from '../utils/portfolioResearchView'
 import { isRequestCanceled } from '../utils/request'
-import { buildCandidateConfigFromRow } from '../utils/sweepResultView'
+import { buildCandidateConfigFromRow, matchResearchRow } from '../utils/sweepResultView'
 
 const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE || '/api'
 
@@ -112,8 +112,9 @@ export function usePortfolioResearchDetail({
     selectedResultRow.value = row
   }
 
-  function syncSelectedResultRow() {
-    selectedResultRow.value = resultDetail.value?.best_row
+  function syncSelectedResultRow(preferredRow = null) {
+    selectedResultRow.value = preferredRow
+      || resultDetail.value?.best_row
       || resultDetail.value?.rows?.[0]
       || null
   }
@@ -181,7 +182,7 @@ export function usePortfolioResearchDetail({
     return detail
   }
 
-  async function selectJob(jobId, { scrollDetail = false } = {}) {
+  async function selectJob(jobId, { scrollDetail = false, comboKey = '', rowMetric = null } = {}) {
     if (!jobId) return
     const seq = ++selectSeq
     const isCurrent = () => seq === selectSeq && selectedJobId.value === jobId
@@ -199,7 +200,9 @@ export function usePortfolioResearchDetail({
           const detail = await loadResearchResultDetail(jobId, isCurrent)
           if (!isCurrent()) return
           resultDetail.value = detail
-          syncSelectedResultRow()
+          syncSelectedResultRow(
+            matchResearchRow(detail?.rows, { comboKey, rowMetric }),
+          )
         } catch (err) {
           if (!isCurrent() || isRequestCanceled(err)) return
           if (selectedJob.value?.status === 'completed') {
@@ -218,6 +221,7 @@ export function usePortfolioResearchDetail({
       if (!isCurrent() || isRequestCanceled(err)) return
       setErrorMessage(formatResearchApiError(err, '加载研究任务失败'))
     }
+    return selectedResultRow.value
   }
 
   async function deleteJob() {

@@ -66,20 +66,29 @@ describe('app deep links', () => {
     )
   })
 
-  it('builds and parses portfolio research links', () => {
+  it('builds and parses portfolio research links with a row hint', () => {
     expect(
       buildDeepLinkHref('portfolio-research', {
         job_id: 'job-1',
         result_id: 'result-1',
+        combo_key: 'combo-1',
+        row_metric: 0.3684,
         ignored: 'x',
       }),
-    ).toBe('/?tab=portfolio-research&job_id=job-1&result_id=result-1')
+    ).toBe('/?tab=portfolio-research&job_id=job-1&result_id=result-1&combo_key=combo-1&row_metric=0.3684')
 
     expect(
-      parseDeepLinkFromUrl('?tab=portfolio-research&job_id=job-1&result_id=result-1'),
+      parseDeepLinkFromUrl(
+        '?tab=portfolio-research&job_id=job-1&result_id=result-1&combo_key=combo-1&row_metric=0.3684',
+      ),
     ).toEqual({
       tab: 'portfolio-research',
-      params: { job_id: 'job-1', result_id: 'result-1' },
+      params: {
+        job_id: 'job-1',
+        result_id: 'result-1',
+        combo_key: 'combo-1',
+        row_metric: '0.3684',
+      },
     })
   })
 

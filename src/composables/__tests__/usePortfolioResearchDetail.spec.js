@@ -89,6 +89,41 @@ describe('usePortfolioResearchDetail', () => {
     host.wrapper.unmount()
   })
 
+  it('selects the preset row by cumulative return instead of best_row', async () => {
+    const bestRow = {
+      combo_key: 'best-combo',
+      top_n: 10,
+      variant: 'growth_cycle_neutral',
+      score_variant: 'model_score',
+      trailing_stop_pct: null,
+      cumulative_return: 0.779,
+    }
+    const presetRow = {
+      combo_key: null,
+      top_n: 20,
+      variant: 'growth_cycle_neutral',
+      score_variant: 'model_score',
+      trailing_stop_pct: null,
+      cumulative_return: 0.3684,
+    }
+    api.getPortfolioResearchJob.mockResolvedValue({
+      data: { job_id: 'job-1', status: 'completed', result_id: 'result-1' },
+    })
+    api.getPortfolioResearchResults.mockResolvedValue({
+      data: { result_id: 'result-1', rows: [bestRow, presetRow], best_row: bestRow },
+    })
+    api.getPortfolioResearchResultRows.mockResolvedValue({
+      data: { rows: [bestRow, presetRow], total: 2 },
+    })
+    const host = mountDetail()
+
+    const selected = await host.detailApi.selectJob('job-1', { rowMetric: '0.3684' })
+
+    expect(selected?.cumulative_return).toBe(0.3684)
+    expect(host.detailApi.selectedResultRow.value?.cumulative_return).toBe(0.3684)
+    host.wrapper.unmount()
+  })
+
   it('discards a result response after shared selection is cleared externally', async () => {
     const slowRows = deferred()
     api.getPortfolioResearchJob.mockResolvedValue({

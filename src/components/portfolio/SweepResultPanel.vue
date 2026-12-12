@@ -1,5 +1,5 @@
 <template>
-  <section class="sweep-result-panel card">
+  <section ref="rootRef" class="sweep-result-panel card">
     <header class="section-header">
       <div>
         <h4>结果排行</h4>
@@ -192,7 +192,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import {
   buildSweepResultView,
   experimentSummary,
@@ -202,6 +202,7 @@ import {
   normalizeAxisValue,
   paginateRows,
   rowMatchesAxis,
+  sameResultRow,
 } from '../../utils/sweepResultView'
 import {
   formatRegimeRules,
@@ -215,12 +216,14 @@ const props = defineProps({
   resultDetail: { type: Object, default: null },
   job: { type: Object, default: null },
   selectedRow: { type: Object, default: null },
+  focusSelectedToken: { type: Number, default: 0 },
   pct: { type: Function, required: true },
   num: { type: Function, required: true },
 })
 
 const emit = defineEmits(['select-row', 'open-combo', 'live-preview'])
 
+const rootRef = ref(null)
 const activeTab = ref('facet')
 const facetAxisKey = ref('')
 // undefined = no facet selected; null is a valid value (trailing stop off).
@@ -330,6 +333,20 @@ const pageState = computed(() => paginateRows(filteredGridRows.value, page.value
 watch(gridFilters, () => {
   page.value = 1
 }, { deep: true })
+
+// A deep link from 组合总览 selects the exact row that produced the preset.
+// Show the full table, clear filters, jump to that row's page, and scroll it
+// into view so the orange candidate highlight is visible without hunting.
+watch(() => props.focusSelectedToken, async (token) => {
+  if (!token || !props.selectedRow) return
+  activeTab.value = 'grid'
+  Object.keys(gridFilters).forEach((key) => { delete gridFilters[key] })
+  await nextTick()
+  const index = filteredGridRows.value.findIndex((row) => sameResultRow(row, props.selectedRow))
+  if (index >= 0) page.value = Math.floor(index / pageSize) + 1
+  await nextTick()
+  rootRef.value?.querySelector('.selected-result-row')?.scrollIntoView?.({ block: 'center' })
+})
 
 function selectRow(row) {
   emit('select-row', row)

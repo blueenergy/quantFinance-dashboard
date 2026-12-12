@@ -41,7 +41,7 @@
         v-if="research.job_id"
         class="bt-link"
         tab="portfolio-research"
-        :params="{ job_id: research.job_id, result_id: research.result_id }"
+        :params="researchLinkParams"
         :title="research.job_name || research.job_id"
       >查看回测记录 →</AppLink>
       <span v-else-if="research.job_missing" class="bt-missing">回测报告已删除</span>
@@ -167,6 +167,13 @@ const backtestMetrics = computed(() => {
       tone: def.tone ? def.tone(metrics[def.key]) : '',
     }))
 })
+
+const researchLinkParams = computed(() => ({
+  job_id: research.value?.job_id,
+  result_id: research.value?.result_id,
+  combo_key: research.value?.combo_key,
+  row_metric: research.value?.metrics?.cumulative_return,
+}))
 
 function paperExecutionModeLabel(mode) {
   if (mode === 'auto_shadow') return '自动跟跑'

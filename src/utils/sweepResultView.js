@@ -301,6 +301,53 @@ export function rowMatchesAxis(row, axisKey, axisValue) {
   return axisValuesEqual(axisKey, row?.[axisRowKey(axisKey)], axisValue)
 }
 
+/** Same research result row, tolerant of the preview/full-artifact copies. */
+export function sameResultRow(row, selected) {
+  if (!row || !selected) return false
+  if (row === selected) return true
+  const rowKey = String(row.combo_key || '')
+  const selectedKey = String(selected.combo_key || '')
+  // When both sides carry combo keys, trust them: the field fallback below is
+  // intentionally loose (variant/top_n/trailing) and would match the first
+  // row sharing those fields, not necessarily the same combo.
+  if (rowKey && selectedKey) return rowKey === selectedKey
+  const fieldMatch = row.top_n === selected.top_n
+    && row.variant === selected.variant
+    && row.score_variant === selected.score_variant
+    && rowMatchesAxis(row, 'trailing_stop_pct', selected.trailing_stop_pct)
+  if (!fieldMatch) return false
+  const rowReturn = Number(row.cumulative_return)
+  const selectedReturn = Number(selected.cumulative_return)
+  if (Number.isFinite(rowReturn) && Number.isFinite(selectedReturn)) {
+    return Math.abs(rowReturn - selectedReturn) < 1e-9
+  }
+  return true
+}
+
+/**
+ * Locate the research row that produced a portfolio preset.
+ * Prefer combo_key; activation presets often have no combo_key, so fall back to
+ * the exact cumulative_return recorded in their backtest_summary snapshot.
+ */
+export function matchResearchRow(rows, { comboKey = '', rowMetric = null } = {}) {
+  const list = Array.isArray(rows) ? rows : []
+  const key = String(comboKey || '').trim()
+  if (key) {
+    const byKey = list.find((row) => String(row?.combo_key || '') === key)
+    if (byKey) return byKey
+  }
+  if (rowMetric != null && String(rowMetric).trim() !== '') {
+    const target = Number(rowMetric)
+    if (Number.isFinite(target)) {
+      return list.find((row) => {
+        const value = Number(row?.cumulative_return)
+        return Number.isFinite(value) && Math.abs(value - target) < 1e-9
+      }) || null
+    }
+  }
+  return null
+}
+
 export function filterRowsByFacet(rows, axisKey, axisValue) {
   if (axisKey == null || axisValue === undefined) return rows
   return sortRowsByRiskScore(rows.filter((row) => rowMatchesAxis(row, axisKey, axisValue)))
