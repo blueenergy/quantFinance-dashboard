@@ -66,6 +66,23 @@ describe('app deep links', () => {
     )
   })
 
+  it('builds and parses portfolio research links', () => {
+    expect(
+      buildDeepLinkHref('portfolio-research', {
+        job_id: 'job-1',
+        result_id: 'result-1',
+        ignored: 'x',
+      }),
+    ).toBe('/?tab=portfolio-research&job_id=job-1&result_id=result-1')
+
+    expect(
+      parseDeepLinkFromUrl('?tab=portfolio-research&job_id=job-1&result_id=result-1'),
+    ).toEqual({
+      tab: 'portfolio-research',
+      params: { job_id: 'job-1', result_id: 'result-1' },
+    })
+  })
+
   it('parses portfolio overview links without requiring strategy or hash', () => {
     expect(parseDeepLinkFromUrl('?tab=portfolio-overview')).toEqual({
       tab: 'portfolio-overview',

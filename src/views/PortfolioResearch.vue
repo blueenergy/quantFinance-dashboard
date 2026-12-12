@@ -302,6 +302,10 @@ import {
 import ResearchJobList from '../components/portfolio/ResearchJobList.vue'
 import SweepResultPanel from '../components/portfolio/SweepResultPanel.vue'
 
+const props = defineProps({
+  pendingNavigation: { type: Object, default: null },
+})
+
 const ResearchComboModal = defineAsyncComponent(
   () => import('../components/portfolio/ResearchComboModal.vue'),
 )
@@ -405,6 +409,31 @@ const {
   loadJobs,
   selectJob,
 })
+
+let mountedResolve = null
+const mountedPromise = new Promise((resolve) => {
+  mountedResolve = resolve
+})
+let appliedNavigationRequestId = null
+
+async function applyPendingNavigation(nav) {
+  if (!nav?.job_id) return
+  if (nav.requestId && nav.requestId === appliedNavigationRequestId) return
+  appliedNavigationRequestId = nav.requestId
+  await mountedPromise
+  statusFilter.value = ''
+  universeFilter.value = ''
+  growthCycleWeightFilter.value = ''
+  await loadJobs()
+  await selectJob(nav.job_id, { scrollDetail: true })
+}
+
+watch(
+  () => props.pendingNavigation,
+  (nav) => { void applyPendingNavigation(nav) },
+  { immediate: true },
+)
+
 const isNarrow = ref(typeof window !== 'undefined' ? window.matchMedia(NARROW_MQ).matches : false)
 const newJobBtnRef = ref(null)
 const loadParamsBtnRef = ref(null)
@@ -549,8 +578,12 @@ onMounted(async () => {
   isNarrow.value = narrowMql.matches
   narrowMql.addEventListener('change', onNarrowChange)
   window.addEventListener('keydown', onDrawerEscape, true)
-  await Promise.all([loadIndustryOptions(), loadModelOptions()])
-  await refreshAll()
+  try {
+    await Promise.all([loadIndustryOptions(), loadModelOptions()])
+    await refreshAll()
+  } finally {
+    mountedResolve?.()
+  }
 })
 
 onUnmounted(() => {

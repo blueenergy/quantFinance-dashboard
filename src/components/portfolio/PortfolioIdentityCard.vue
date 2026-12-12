@@ -28,6 +28,24 @@
       </button>
     </div>
     <p v-if="paperLine" class="paper-line">{{ paperLine }}</p>
+    <div v-if="research" class="backtest-line">
+      <span class="bt-label">回测</span>
+      <span v-if="backtestWindow" class="bt-window">{{ backtestWindow }}</span>
+      <span v-if="backtestMetrics.length" class="bt-metrics">
+        <span v-for="metric in backtestMetrics" :key="metric.label" class="bt-metric">
+          <em>{{ metric.label }}</em>
+          <strong :class="metric.tone">{{ metric.value }}</strong>
+        </span>
+      </span>
+      <AppLink
+        v-if="research.job_id"
+        class="bt-link"
+        tab="portfolio-research"
+        :params="{ job_id: research.job_id, result_id: research.result_id }"
+        :title="research.job_name || research.job_id"
+      >查看回测记录 →</AppLink>
+      <span v-else-if="research.job_missing" class="bt-missing">回测报告已删除</span>
+    </div>
     <div v-if="portfolio.paused" class="paused-banner">
       <span>该组合已暂停自动调仓（上次手动清仓或主动暂停）。</span>
       <button type="button" :disabled="resumeSubmitting" @click="$emit('resume-lineage')">
@@ -39,9 +57,11 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
+import AppLink from '../common/AppLink.vue'
 import { money } from '../../composables/usePortfolioPlanFormat'
 import { copyTextToClipboard } from '../../utils/clipboard'
 import { executionVenueLabel } from '../../utils/portfolioOverviewFormat'
+import { num, pct } from '../../utils/portfolioResearchView'
 
 const props = defineProps({
   portfolio: { type: Object, required: true },
@@ -99,6 +119,53 @@ const paperLine = computed(() => {
   const mode = paperExecutionModeLabel(props.portfolio.paper_execution_mode)
   if (mode) parts.push(mode)
   return parts.join(' · ')
+})
+
+const research = computed(() => props.portfolio.research || null)
+
+function formatDate(value) {
+  const text = String(value || '').trim()
+  if (/^\d{8}$/.test(text)) {
+    return `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`
+  }
+  return text
+}
+
+function signedPct(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return '-'
+  return `${number > 0 ? '+' : ''}${pct(number)}`
+}
+
+function metricTone(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number) || number === 0) return ''
+  return number > 0 ? 'up' : 'down'
+}
+
+const backtestWindow = computed(() => {
+  const start = formatDate(research.value?.start_date)
+  const end = formatDate(research.value?.end_date)
+  if (start && end) return `${start} → ${end}`
+  return start || end || ''
+})
+
+const backtestMetrics = computed(() => {
+  const metrics = research.value?.metrics || {}
+  const defs = [
+    { key: 'cumulative_return', label: '累计', format: signedPct, tone: metricTone },
+    { key: 'annualized_return', label: '年化', format: signedPct, tone: metricTone },
+    { key: 'max_drawdown', label: '最大回撤', format: signedPct, tone: metricTone },
+    { key: 'sharpe', label: 'Sharpe', format: (value) => num(value) },
+    { key: 'index_excess_cumulative_return', label: '指数超额', format: signedPct, tone: metricTone },
+  ]
+  return defs
+    .filter((def) => metrics[def.key] != null)
+    .map((def) => ({
+      label: def.label,
+      value: def.format(metrics[def.key]),
+      tone: def.tone ? def.tone(metrics[def.key]) : '',
+    }))
 })
 
 function paperExecutionModeLabel(mode) {
@@ -183,6 +250,104 @@ onBeforeUnmount(() => {
   color: #64748b;
   font-size: 12px;
   margin: 6px 0 0;
+}
+
+.backtest-line {
+  align-items: center;
+  border-top: 1px dashed #e5e7eb;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 9px;
+  padding-top: 9px;
+}
+
+.bt-label {
+  background: #eef2ff;
+  border-radius: 3px;
+  color: #3730a3;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+}
+
+.bt-window {
+  color: #64748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-metrics {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  min-width: 0;
+}
+
+.bt-metric {
+  align-items: baseline;
+  display: inline-flex;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.bt-metric em {
+  color: #94a3b8;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.bt-metric strong {
+  color: #334155;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.bt-metric strong.up {
+  color: #dc2626;
+}
+
+.bt-metric strong.down {
+  color: #16a34a;
+}
+
+.bt-link,
+.bt-missing {
+  font-size: 12px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.bt-link {
+  color: #4f46e5;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+.bt-link:hover,
+.bt-link:focus-visible {
+  text-decoration-style: solid;
+}
+
+.bt-link:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 3px;
+}
+
+.bt-missing {
+  color: #94a3b8;
+}
+
+@media (max-width: 640px) {
+  .bt-link,
+  .bt-missing {
+    margin-left: 0;
+  }
 }
 
 .copy-hash {

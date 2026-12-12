@@ -88,6 +88,31 @@ describe('PortfolioResearch combo detail requests', () => {
     expect(wrapper.vm.comboLoading).toBe(false)
   })
 
+  it('selects the deep-linked research job after mount', async () => {
+    apiMocks.listPortfolioResearchJobs.mockResolvedValue({
+      data: [{ job_id: 'job-1', name: 'Job 1' }],
+    })
+    apiMocks.getPortfolioResearchJob.mockResolvedValue({
+      data: {
+        job_id: 'job-1',
+        name: 'Job 1',
+        status: 'completed',
+        result_id: 'result-1',
+      },
+    })
+    apiMocks.getPortfolioResearchResults.mockResolvedValue({ data: null })
+
+    const wrapper = shallowMount(PortfolioResearch, {
+      props: { pendingNavigation: { job_id: 'job-1', requestId: 1 } },
+    })
+    await flushPromises()
+    await flushPromises()
+
+    expect(wrapper.vm.selectedJobId).toBe('job-1')
+    expect(wrapper.vm.selectedJob?.job_id).toBe('job-1')
+    expect(apiMocks.getPortfolioResearchJob).toHaveBeenCalledWith('job-1')
+  })
+
   it('invalidates an in-flight request when the modal closes', async () => {
     const wrapper = shallowMount(PortfolioResearch)
     await flushPromises()

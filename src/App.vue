@@ -357,6 +357,7 @@ watch(
 const pendingEtfNavigation = ref(null)
 const pendingStockWorkbenchNavigation = ref(null)
 const pendingPortfolioOverviewNavigation = ref(null)
+const pendingPortfolioResearchNavigation = ref(null)
 const sidebarOpen = ref(false)
 
 /**
@@ -394,6 +395,13 @@ function applyDeepLink({ tab, params = {} }) {
 
   if (tab === 'portfolio-overview') {
     pendingPortfolioOverviewNavigation.value = {
+      ...params,
+      requestId: Date.now(),
+    }
+  }
+
+  if (tab === 'portfolio-research' && params.job_id) {
+    pendingPortfolioResearchNavigation.value = {
       ...params,
       requestId: Date.now(),
     }
@@ -504,6 +512,7 @@ function getTabProps(tabId) {
     pendingEtfNavigation: pendingEtfNavigation.value,
     pendingStockWorkbenchNavigation: pendingStockWorkbenchNavigation.value,
     pendingPortfolioOverviewNavigation: pendingPortfolioOverviewNavigation.value,
+    pendingPortfolioResearchNavigation: pendingPortfolioResearchNavigation.value,
   })
 }
 

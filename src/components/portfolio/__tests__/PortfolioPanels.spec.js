@@ -332,6 +332,82 @@ describe('PortfolioIdentityCard', () => {
     await wrapper.get('.paused-banner button').trigger('click')
     expect(wrapper.emitted('resume-lineage')).toHaveLength(1)
   })
+
+  it('renders a linked research backtest summary', () => {
+    const wrapper = mount(PortfolioIdentityCard, {
+      props: {
+        portfolio: {
+          strategy_name: '研究组合',
+          execution_venue: 'live',
+          params_hash: 'hash-1',
+          params_hash_short: 'hash-1',
+          research: {
+            job_id: 'job-1',
+            result_id: 'result-1',
+            job_name: 'csi1000 model research',
+            start_date: '20230101',
+            end_date: '20261108',
+            job_missing: false,
+            metrics: {
+              cumulative_return: 0.3684,
+              annualized_return: 0.0907,
+              max_drawdown: -0.1859,
+              sharpe: 0.5431,
+              index_excess_cumulative_return: 0.4108,
+            },
+          },
+        },
+      },
+    })
+
+    const line = wrapper.get('.backtest-line')
+    expect(line.text()).toContain('回测')
+    expect(line.text()).toContain('2023-01-01 → 2026-11-08')
+    expect(line.text()).toContain('+36.84%')
+    expect(line.text()).toContain('-18.59%')
+    expect(line.text()).toContain('指数超额')
+    expect(wrapper.get('a.bt-link').attributes('href'))
+      .toBe('/?tab=portfolio-research&job_id=job-1&result_id=result-1')
+  })
+
+  it('hides the research line when the portfolio has no research record', () => {
+    const wrapper = mount(PortfolioIdentityCard, {
+      props: {
+        portfolio: {
+          strategy_name: '种子组合',
+          execution_venue: 'live',
+          params_hash: 'hash-2',
+          params_hash_short: 'hash-2',
+        },
+      },
+    })
+
+    expect(wrapper.find('.backtest-line').exists()).toBe(false)
+  })
+
+  it('shows expired research metrics without a dead link', () => {
+    const wrapper = mount(PortfolioIdentityCard, {
+      props: {
+        portfolio: {
+          strategy_name: '已删除报告组合',
+          execution_venue: 'live',
+          params_hash: 'hash-3',
+          params_hash_short: 'hash-3',
+          research: {
+            job_id: null,
+            job_missing: true,
+            start_date: '20240101',
+            end_date: '20250101',
+            metrics: { cumulative_return: 0.5 },
+          },
+        },
+      },
+    })
+
+    expect(wrapper.get('.backtest-line').text()).toContain('+50.00%')
+    expect(wrapper.find('a.bt-link').exists()).toBe(false)
+    expect(wrapper.get('.backtest-line').text()).toContain('回测报告已删除')
+  })
 })
 
 describe('PortfolioPlanDetailHeader', () => {

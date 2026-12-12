@@ -508,6 +508,12 @@ export function getTabProps(tabId, context) {
     }
   }
 
+  if (tabId === 'portfolio-research') {
+    return {
+      pendingNavigation: context.pendingPortfolioResearchNavigation,
+    }
+  }
+
   if (tabId === 'spectrum') {
     return {
       defaultMode: 'daily',
