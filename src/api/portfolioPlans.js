@@ -136,6 +136,10 @@ export function listPortfolios() {
   return request({ url: '/portfolio-plans/portfolios', method: 'get' })
 }
 
+export function listPortfolioCards() {
+  return request({ url: '/portfolio-plans/portfolio-cards', method: 'get' })
+}
+
 export function getPortfolioPlanSummary(planId) {
   return request({ url: `/portfolio-plans/plans/${planId}/portfolio-summary`, method: 'get' })
 }

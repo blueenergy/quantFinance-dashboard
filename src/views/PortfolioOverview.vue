@@ -7,7 +7,21 @@
       </p>
     </header>
 
+    <p v-if="message" class="message" :class="{ error: messageIsError }">{{ message }}</p>
+
+    <PortfolioBoard
+      v-if="overviewMode === 'board'"
+      :cards="boardCards"
+      :loading="boardLoading"
+      :error="boardError"
+      :loaded-at="boardLoadedAt"
+      @refresh="loadBoardCards"
+      @select="selectPortfolioFromBoard"
+    />
+
+    <template v-else>
     <section class="toolbar">
+      <button type="button" class="back-button" @click="backToBoard">← 全部组合</button>
       <label class="field">
         <span>选择组合</span>
         <select v-model="selectedPortfolioKey" :disabled="loadingList || !portfolios.length">
@@ -27,8 +41,6 @@
         {{ loadingDetail ? '加载中…' : '刷新' }}
       </button>
     </section>
-
-    <p v-if="message" class="message" :class="{ error: messageIsError }">{{ message }}</p>
 
     <template v-if="selectedPortfolioKey && selectedPortfolioDisplay">
       <PortfolioIdentityCard
@@ -348,6 +360,7 @@
         @update-row="updateExternalManualRow"
       />
     </template>
+    </template>
   </div>
 </template>
 
@@ -364,6 +377,8 @@ import PlanReviewPanel from '../components/portfolio/PlanReviewPanel.vue'
 import PlanOpsPanel from '../components/portfolio/PlanOpsPanel.vue'
 import PlanPublishPreviewModal from '../components/portfolio/PlanPublishPreviewModal.vue'
 import { usePortfolioCatchUp } from '../composables/usePortfolioCatchUp'
+import { usePortfolioBoard } from '../composables/usePortfolioBoard'
+import PortfolioBoard from '../components/portfolio/PortfolioBoard.vue'
 import LineageTimeline from '../components/portfolio/LineageTimeline.vue'
 import PortfolioEquityChart from '../components/portfolio/PortfolioEquityChart.vue'
 import PortfolioReconcileBanner from '../components/portfolio/PortfolioReconcileBanner.vue'
@@ -390,6 +405,7 @@ import {
   executionVenueLabel,
   foldedTimeline as foldTimeline,
   overviewPanelFromPending,
+  overviewPortfolioKeyFromParams,
   planCompletionIncompleteCount,
   portfolioKey,
   portfolioOptionLabel,
@@ -420,10 +436,27 @@ const overviewPanelTabs = [
 const activeOverviewPanel = ref('holdings')
 let appliedPanelRequestId = null
 
+// Board is the landing view; a deep link that names a lineage opens the detail
+// workbench directly. The switch is local state only (selection never writes
+// the URL), so the existing deep-link contract stays untouched.
+function initialOverviewMode(pending) {
+  return pending && overviewPortfolioKeyFromParams(pending) ? 'detail' : 'board'
+}
+const overviewMode = ref(initialOverviewMode(props.pendingNavigation))
+
+const {
+  cards: boardCards,
+  loading: boardLoading,
+  error: boardError,
+  loadedAt: boardLoadedAt,
+  loadCards: loadBoardCards,
+} = usePortfolioBoard()
+
 watch(
   () => props.pendingNavigation,
   (detail) => {
     if (!detail || detail.requestId == null) return
+    if (overviewPortfolioKeyFromParams(detail)) overviewMode.value = 'detail'
     if (appliedPanelRequestId === detail.requestId) return
     appliedPanelRequestId = detail.requestId
     const nextPanel = overviewPanelFromPending(detail)
@@ -431,6 +464,10 @@ watch(
   },
   { immediate: true },
 )
+
+watch(overviewMode, (mode) => {
+  if (mode === 'board') loadBoardCards()
+}, { immediate: true })
 
 const {
   portfolios,
@@ -492,6 +529,40 @@ const {
   },
   getForceRebalanceBlockReason: () => forceRebalanceBlockReason.value,
 })
+
+async function selectPortfolioFromBoard(card) {
+  const key = portfolioKey(card)
+  if (!key) return
+  if (!portfolios.value.length || loadingList.value) {
+    await loadPortfolios()
+  }
+  let found = portfolios.value.some((row) => portfolioKey(row) === key)
+  if (!found) {
+    // The board can be newer than the list (a lineage created in another tab),
+    // so retry once before reporting a mismatch.
+    await loadPortfolios()
+    found = portfolios.value.some((row) => portfolioKey(row) === key)
+  }
+  if (!found) {
+    if (!message.value) {
+      message.value = '该组合不在当前列表中，请刷新后重试。'
+      messageIsError.value = true
+    }
+    return
+  }
+  overviewMode.value = 'detail'
+  if (selectedPortfolioKey.value === key) {
+    await refreshDetail()
+  } else {
+    selectedPortfolioKey.value = key
+  }
+}
+
+function backToBoard() {
+  overviewMode.value = 'board'
+  message.value = ''
+  messageIsError.value = false
+}
 
 const {
   loading: catchUpLoading,
