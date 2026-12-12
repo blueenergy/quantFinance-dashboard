@@ -22,6 +22,37 @@
     </div>
   </section>
 
+  <section v-if="performance.observations" class="summary-cards" aria-label="绩效指标">
+    <div class="card">
+      <div class="label">累计收益</div>
+      <div class="value" :class="signClass(performance.cumulativeReturn)">{{ signedPct(performance.cumulativeReturn) }}</div>
+    </div>
+    <div class="card">
+      <div class="label">年化收益</div>
+      <div class="value" :class="signClass(performance.annualizedReturn)">{{ signedPct(performance.annualizedReturn) }}</div>
+    </div>
+    <div class="card">
+      <div class="label">最大回撤</div>
+      <div class="value" :class="signClass(performance.maxDrawdown)">{{ signedPct(performance.maxDrawdown) }}</div>
+    </div>
+    <div class="card">
+      <div class="label">年化波动</div>
+      <div class="value">{{ plainPct(performance.annualizedVolatility) }}</div>
+    </div>
+    <div class="card">
+      <div class="label">Sharpe</div>
+      <div class="value">{{ num(performance.sharpe) }}</div>
+    </div>
+    <div class="card">
+      <div class="label">Calmar</div>
+      <div class="value">{{ num(performance.calmar) }}</div>
+    </div>
+  </section>
+  <p v-if="performance.observations" class="perf-note muted">
+    绩效按当前血缘日频权益计算（{{ performance.observations }} 个权益点<template v-if="performance.periodDays != null">、{{ performance.periodDays }} 天</template>）；
+    最大回撤自初始本金起算，年化收益按自然日折算（不足 7 天不显示），波动/Sharpe 按 252 交易日年化、无风险利率 0。
+  </p>
+
   <section class="chart-section">
     <h3>净值曲线（当前血缘权益 · 日频）</h3>
     <div v-if="!equityRowsForChart.length" class="muted">暂无净值数据。</div>
@@ -113,6 +144,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
+import { computeEquityPerformance } from '../../utils/portfolioPerformance'
 
 const props = defineProps({
   equityRows: { type: Array, default: () => [] },
@@ -129,6 +161,10 @@ const equityRowsForChart = computed(() => {
   if (!Number.isFinite(currentEquity) || currentEquity <= 0) return []
   return [{ date: '当前估算', equity: currentEquity, estimated: true }]
 })
+
+const performance = computed(() => computeEquityPerformance(equityRowsForChart.value, {
+  initialCapital: props.bookEquity?.initial_capital,
+}))
 
 const equityChart = computed(() => {
   const rows = equityRowsForChart.value
@@ -275,6 +311,20 @@ function signedPct(value) {
   return `${number >= 0 ? '+' : ''}${(number * 100).toFixed(2)}%`
 }
 
+function plainPct(value) {
+  if (value === null || value === undefined || value === '') return '-'
+  const number = Number(value)
+  if (!Number.isFinite(number)) return '-'
+  return `${(number * 100).toFixed(2)}%`
+}
+
+function num(value) {
+  if (value === null || value === undefined || value === '') return '-'
+  const number = Number(value)
+  if (!Number.isFinite(number)) return '-'
+  return number.toFixed(2)
+}
+
 function signClass(value) {
   const number = Number(value)
   if (!Number.isFinite(number) || number === 0) return ''
@@ -324,6 +374,14 @@ function signClass(value) {
   margin-top: 4px;
 }
 
+.summary-cards .value.positive {
+  color: #dc2626;
+}
+
+.summary-cards .value.negative {
+  color: #16a34a;
+}
+
 .chart-section h3 {
   color: #111827;
   font-size: 15px;
@@ -335,6 +393,13 @@ function signClass(value) {
   color: #374151;
   font-size: 13px;
   margin: 0;
+}
+
+.perf-note {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0 0 10px;
 }
 
 .equity-chart {
