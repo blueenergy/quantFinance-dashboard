@@ -54,7 +54,15 @@ const EVENTS = [
   }),
 ]
 
-function mountEvents() {
+// 同一指标的分项 —— 折叠键按标题族聚合，这些仍然折叠成一行
+const SAME_FAMILY_EVENTS = [
+  ev({ title: '美国10月ISM非制造业PMI', importance: 4, metrics: { previous: 52.8 } }),
+  ev({ title: '美国10月ISM非制造业PMI:就业指数', metrics: { previous: 50.8 } }),
+  ev({ title: '美国10月ISM非制造业PMI:价格指数', metrics: { previous: 60.4 } }),
+  ev({ title: '美国10月ISM非制造业PMI:企业活动指数', metrics: { previous: 54.9 } }),
+]
+
+function mountEvents(events = EVENTS) {
   return mount(MarketEvents, {
     global: {
       stubs: {
@@ -75,21 +83,30 @@ describe('MarketEvents 同批发布折叠', () => {
     fetchMarketEventOutcomeAudit.mockReset().mockResolvedValue({})
   })
 
-  it('同地区/同分钟/同期间的宏观事件折叠成一行，公司事件与无期间事件不合并', async () => {
+  it('不同指标的宏观事件各自成行，公司事件与无期间事件不合并', async () => {
     const wrapper = mountEvents()
     await flushPromises()
 
-    expect(wrapper.findAll('.event-item')).toHaveLength(3)
+    // 6 个不同指标不再被折成一行：无期间事件 + 公司事件 + 6 个宏观事件 = 8 张卡
+    expect(wrapper.findAll('.event-item')).toHaveLength(8)
     expect(wrapper.find('.day-count').text()).toBe('8 条')
+    expect(wrapper.text()).not.toContain('同批发布')
+  })
 
+  it('同一指标的分项仍然折叠成一行', async () => {
+    fetchMarketEvents.mockResolvedValue({ events: SAME_FAMILY_EVENTS })
+    const wrapper = mountEvents()
+    await flushPromises()
+
+    expect(wrapper.findAll('.event-item')).toHaveLength(1)
     const cluster = wrapper.findAll('.event-item')[0]
-    expect(cluster.text()).toContain('非农就业人口变动')
-    expect(cluster.text()).toContain('同批发布 6 项')
-    expect(cluster.text()).toContain('展开其余 5 项')
+    expect(cluster.text()).toContain('同批发布 4 项')
+    expect(cluster.text()).toContain('展开其余 3 项')
     expect(cluster.find('.cluster-members').exists()).toBe(false)
   })
 
   it('展开后列出组内其余指标（含预期/前值）', async () => {
+    fetchMarketEvents.mockResolvedValue({ events: SAME_FAMILY_EVENTS })
     const wrapper = mountEvents()
     await flushPromises()
 
@@ -97,13 +114,14 @@ describe('MarketEvents 同批发布折叠', () => {
 
     const members = wrapper.find('.cluster-members')
     expect(members.exists()).toBe(true)
-    expect(members.findAll('.cluster-member')).toHaveLength(5)
-    expect(members.text()).toContain('10月失业率')
-    expect(members.text()).toContain('前值 7.6')
-    expect(members.text()).toContain('劳动参与率')
+    expect(members.findAll('.cluster-member')).toHaveLength(3)
+    expect(members.text()).toContain('就业指数')
+    expect(members.text()).toContain('前值 50.8')
+    expect(members.text()).toContain('价格指数')
   })
 
   it('再次点击收起', async () => {
+    fetchMarketEvents.mockResolvedValue({ events: SAME_FAMILY_EVENTS })
     const wrapper = mountEvents()
     await flushPromises()
 
