@@ -109,6 +109,14 @@
               :title="group.latest.title"
             >{{ group.latest.title }}</a>
             <span v-else class="event-title">{{ group.latest.title }}</span>
+            <a
+              v-if="group.latest.pdf_url"
+              class="pdf-link"
+              :href="group.latest.pdf_url"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="巨潮原文 PDF"
+            >📄 原文</a>
           </div>
           <div class="event-meta">
             <span class="symbol">{{ group.latest.name }}({{ group.latest.symbol }})</span>
@@ -133,6 +141,14 @@
                 :title="ev.title"
               >{{ ev.title }}</a>
               <span v-else class="sub-title">{{ ev.title }}</span>
+              <a
+                v-if="ev.pdf_url"
+                class="pdf-link"
+                :href="ev.pdf_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="巨潮原文 PDF"
+              >📄 原文</a>
             </div>
           </div>
         </div>
@@ -469,6 +485,13 @@ onMounted(() => {
   flex: 1 1 420px;
 }
 a.event-title:hover { text-decoration: underline; }
+.pdf-link {
+  font-size: 11px;
+  color: #2b6cb0;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pdf-link:hover { text-decoration: underline; }
 .event-meta {
   display: flex;
   flex-wrap: wrap;
