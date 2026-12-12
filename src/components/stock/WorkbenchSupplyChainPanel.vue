@@ -28,12 +28,28 @@
 
         <div class="supply-badges">
           <span class="supply-badge sup">
-            上游 {{ supCoverage.n ?? 0 }} 条 · 占比合计 {{ fmtPct(supCoverage.pct_sum) }}
-            <small v-if="supCoverage.hhi != null">· HHI {{ supCoverage.hhi.toFixed(3) }}</small>
+            <template v-if="supCoverage.mode === 'aggregate_only'">
+              上游 前五合计 {{ fmtPct(supCoverage.pct_sum) }}（无具名）
+            </template>
+            <template v-else>
+              上游 {{ supCoverage.n ?? 0 }} 条 · 占比合计 {{ fmtPct(supCoverage.pct_sum) }}
+              <small v-if="supCoverage.hhi != null">· HHI {{ supCoverage.hhi.toFixed(3) }}</small>
+            </template>
+            <small v-if="supCoverage.mode === 'aggregate_only' && supCoverage.related != null">
+              · 关联方 {{ fmtPct(supCoverage.related) }}
+            </small>
           </span>
           <span class="supply-badge cus">
-            下游 {{ cusCoverage.n ?? 0 }} 条 · 占比合计 {{ fmtPct(cusCoverage.pct_sum) }}
-            <small v-if="cusCoverage.hhi != null">· HHI {{ cusCoverage.hhi.toFixed(3) }}</small>
+            <template v-if="cusCoverage.mode === 'aggregate_only'">
+              下游 前五合计 {{ fmtPct(cusCoverage.pct_sum) }}（无具名）
+            </template>
+            <template v-else>
+              下游 {{ cusCoverage.n ?? 0 }} 条 · 占比合计 {{ fmtPct(cusCoverage.pct_sum) }}
+              <small v-if="cusCoverage.hhi != null">· HHI {{ cusCoverage.hhi.toFixed(3) }}</small>
+            </template>
+            <small v-if="cusCoverage.mode === 'aggregate_only' && cusCoverage.related != null">
+              · 关联方 {{ fmtPct(cusCoverage.related) }}
+            </small>
           </span>
           <span class="supply-warn" :title="data.disclaimer">⚠ 库内条数 ≠ 披露条数</span>
         </div>
@@ -47,7 +63,12 @@
             <h3>上游供应商</h3>
             <span class="muted">{{ supRows.length }} 条</span>
           </div>
-          <div v-if="!supRows.length" class="muted-block">该年度未采集到供应商。</div>
+          <div v-if="!supRows.length" class="muted-block">
+            <template v-if="supCoverage.mode === 'aggregate_only'">
+              该年度仅披露前五合计（{{ fmtPct(supCoverage.pct_sum) }}），未披露供应商名称。
+            </template>
+            <template v-else>该年度未采集到供应商。</template>
+          </div>
           <div v-else class="supply-table-wrap">
             <table class="supply-table">
               <thead>
@@ -79,7 +100,12 @@
             <h3>下游客户</h3>
             <span class="muted">{{ cusRows.length }} 条</span>
           </div>
-          <div v-if="!cusRows.length" class="muted-block">该年度未采集到客户。</div>
+          <div v-if="!cusRows.length" class="muted-block">
+            <template v-if="cusCoverage.mode === 'aggregate_only'">
+              该年度仅披露前五合计（{{ fmtPct(cusCoverage.pct_sum) }}），未披露客户名称。
+            </template>
+            <template v-else>该年度未采集到客户。</template>
+          </div>
           <div v-else class="supply-table-wrap">
             <table class="supply-table">
               <thead>
@@ -150,10 +176,14 @@ const supCoverage = computed(() => normalizeCoverage(props.data?.coverage?.sup))
 const cusCoverage = computed(() => normalizeCoverage(props.data?.coverage?.cus))
 
 function normalizeCoverage(value) {
+  const annual = value?.annual || null
   return {
     n: value?.n_disclosed ?? null,
     pct_sum: value?.pct_sum ?? null,
     hhi: value?.hhi_within_disclosed ?? null,
+    mode: annual?.disclosure_mode ?? null,
+    related: annual?.related_party_pct ?? null,
+    nNamed: annual?.n_named ?? null,
   }
 }
 
