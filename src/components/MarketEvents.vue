@@ -157,9 +157,20 @@
             <div class="event-header">
               <div class="event-meta">
                 <span class="time" :title="'北京时间 Asia/Shanghai'">
-                  {{ formatTime(ev.event_time) }}
-                  <span class="tz-tag">北京时间</span>
+                  {{ displayTime(ev) }}
+                  <span v-if="ev.time_is_default" class="tz-tag">全天</span>
+                  <span v-else class="tz-tag">北京时间</span>
                 </span>
+                <v-chip
+                  v-if="ev.is_placeholder"
+                  size="x-small"
+                  variant="outlined"
+                  color="warning"
+                  class="meta-chip"
+                  title="日期尚未确定，以下游正式公告为准"
+                >
+                  占位
+                </v-chip>
                 <v-chip
                   v-if="regionLabel(ev.region)"
                   size="x-small"
@@ -521,8 +532,25 @@ function toShanghaiParts(iso) {
 }
 
 /**
- * 同批发布折叠键：同一地区、同一分钟、同一数据期间的非公司事件视为一次发布。
- * 要求 ref_period 非空，避免「同一占位时刻」的无关事件被误合（如 00:00 的时政+解禁）。
+ * 标题族：去掉分项说明后剩下的主标题。
+ * 「美国11月ISM非制造业PMI」和「美国11月ISM非制造业PMI:就业指数」同族；
+ * 「11月进口同比」和「11月出口同比」不同族。
+ */
+function titleFamily(title) {
+  const base = String(title || '')
+    .replace(/[（(][^）)]*[）)]/g, '')
+    .replace(/[：:].*$/, '')
+    .trim()
+  return base.slice(0, 14)
+}
+
+/**
+ * 同批发布折叠键：同一地区、同一天、同一标题族的非公司事件视为一次发布。
+ *
+ * 旧键用「分钟」，而上游 47% 的行带的是合成时刻（12:02 / 00:00），
+ * 于是「证监会处罚规则」和「发改委对外投资办法」这种毫无关系的行被折进同一张卡。
+ * 改用标题族后，同一指标的分项（ISM 的 7 个子项）仍然聚合，
+ * 不同指标则各自分开显示。
  */
 function clusterKey(ev) {
   if (ev.symbol) return ''
@@ -530,7 +558,9 @@ function clusterKey(ev) {
   if (!ref) return ''
   const parts = toShanghaiParts(ev.event_time)
   if (!parts) return ''
-  return `${String(ev.region || '').toUpperCase()}|${parts.date} ${parts.time}|${ref}`
+  const family = titleFamily(ev.title)
+  if (!family) return ''
+  return `${String(ev.region || '').toUpperCase()}|${parts.date}|${family}`
 }
 
 /** 把一天的事件按 clusterKey 合并成渲染单元；组内以重要性最高者为主事件。 */
@@ -597,6 +627,12 @@ function toggleCluster(key) {
 
 function formatTime(iso) {
   return toShanghaiParts(iso)?.time || ''
+}
+
+/** 合成时刻（12:02 / 00:00）不是真实时间，显示成「全天」。 */
+function displayTime(ev) {
+  if (ev?.time_is_default) return '全天'
+  return formatTime(ev?.event_time)
 }
 
 function metricLine(ev) {
