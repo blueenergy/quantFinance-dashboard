@@ -1,0 +1,25 @@
+/**
+ * Industry chain graph API
+ */
+
+import request from '../utils/request'
+
+async function unwrapData(config) {
+  const result = await request(config)
+  return result.data
+}
+
+export async function getChainList() {
+  return unwrapData({
+    url: '/chain/chains',
+    method: 'get',
+  })
+}
+
+export async function getChain(chain, version) {
+  return unwrapData({
+    url: `/chain/${encodeURIComponent(chain)}`,
+    method: 'get',
+    params: version ? { version } : undefined,
+  })
+}

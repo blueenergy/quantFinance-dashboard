@@ -77,6 +77,7 @@ const FuturesKline = defineAsyncComponent(() => import('../views/FuturesKline.vu
 const EarningsHunter = defineAsyncComponent(() => import('../views/EarningsHunter.vue'))
 const ShenwanIndustryIndex = defineAsyncComponent(() => import('../views/ShenwanIndustryIndex.vue'))
 const StockWorkbench = defineAsyncComponent(() => import('../views/StockWorkbench.vue'))
+const IndustryChain = defineAsyncComponent(() => import('../views/IndustryChain.vue'))
 export const tabViewDefinitions = [
   {
     id: 'watchlist',
@@ -105,6 +106,13 @@ export const tabViewDefinitions = [
     wrapperClass: 'stock-workbench-view',
     fallbackClass: 'skeleton-table',
     fallbackText: '股票工作台加载中...',
+  },
+  {
+    id: 'industry-chain',
+    component: IndustryChain,
+    wrapperClass: 'industry-chain-view',
+    fallbackClass: 'skeleton-table',
+    fallbackText: '产业链图谱加载中...',
   },
   {
     id: 'analysis-task-queue',

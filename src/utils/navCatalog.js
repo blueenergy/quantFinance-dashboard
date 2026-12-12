@@ -63,6 +63,7 @@ export const NAV_TABS = [
   { id: 'etf', name: '💰 ETF淘金', group: 'stock' },
   { id: 'earnings-hunter', name: '🎯 财报猎手', group: 'stock' },
   { id: 'shenwan-index', name: '📊 申万行业研究', group: 'stock' },
+  { id: 'industry-chain', name: '🕸️ 产业链图谱', group: 'stock' },
 
   // 选股
   { id: 'ranking', name: '🏆 金榜', group: 'screening' },
