@@ -67,6 +67,43 @@ describe('ResearchComparePanel', () => {
     expect(wrapper.text()).toContain('+10.00%')
   })
 
+  it('shows cluster diagnostics and downgrades an unstable candidate', () => {
+    const strong = makeJob()
+    const weak = makeJob({
+      job_id: 'job-b',
+      name: 'WF csi1000 weak',
+      best_row: {
+        annualized_return: 0.05,
+        annualized_index_benchmark_return: 0.03,
+        index_information_ratio: 0.4,
+        max_drawdown: -0.4,
+        average_turnover: 0.9,
+      },
+    })
+    const scorecards = {
+      'job-a': {
+        cluster: {
+          size: 1,
+          stable: false,
+          excess_median: 0.12,
+          candidate_minus_cluster_median: 0,
+          excess_positive_ratio: 1,
+          candidate_rank_pct: 100,
+          mdd_median: -0.2,
+        },
+        coverage: { rows: 10, total: 10, truncated: false },
+        search_space: { row_count_total: 10, flag: 'medium' },
+      },
+    }
+    const wrapper = mount(ResearchComparePanel, { props: { jobs: [strong, weak], scorecards } })
+
+    expect(wrapper.text()).toContain('选簇诊断')
+    expect(wrapper.text()).toContain('单点/不稳')
+    expect(wrapper.text()).toContain('100%')
+    expect(wrapper.findAll('.badge.good')).toHaveLength(0)
+    expect(wrapper.text()).toContain('观察')
+  })
+
   it('keeps raw metrics but hides scores when the cohort is not comparable', () => {
     const left = makeJob()
     const right = makeJob({

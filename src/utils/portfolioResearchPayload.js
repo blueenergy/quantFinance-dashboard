@@ -136,6 +136,7 @@ export function buildPortfolioResearchPayload(formState, { defaultName } = {}) {
     top_n_values: topNValues,
     active_caps: parseCsvNumbers(form.active_caps, Number),
     trailing_stop_pcts: normalizeTrailingStopList(parseCsvNumbers(form.trailing_stop_pcts, Number)),
+    evaluation_protocol: form.evaluation_protocol || 'in_sample',
     force: true,
   }
 
@@ -219,6 +220,22 @@ export function buildPortfolioResearchPayload(formState, { defaultName } = {}) {
     } else {
       payload.regime_rules = regimeRules
     }
+  }
+
+  if (payload.evaluation_protocol === 'oos_holdout') {
+    const selectionStart = String(form.selection_start_date || '').trim()
+    const selectionEnd = String(form.selection_end_date || '').trim()
+    if (!selectionStart || !selectionEnd) {
+      throw new Error('样本外持有协议需要填写选择窗口起止日')
+    }
+    if (selectionStart > selectionEnd) {
+      throw new Error('选择窗口起始日必须早于或等于结束日')
+    }
+    if (String(form.start_date || '') <= selectionEnd) {
+      throw new Error('评估起始日必须晚于选择窗口结束日')
+    }
+    payload.selection_start_date = selectionStart
+    payload.selection_end_date = selectionEnd
   }
 
   return omitEmpty(payload)

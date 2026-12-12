@@ -28,6 +28,10 @@ export function getPortfolioResearchResults(jobId) {
   return request({ url: `/portfolio-research/jobs/${jobId}/results`, method: 'get' })
 }
 
+export function getPortfolioResearchScorecard(jobId) {
+  return request({ url: `/portfolio-research/jobs/${jobId}/scorecard`, method: 'get' })
+}
+
 export function createPortfolioResearchLivePreview(resultId, data = {}) {
   return request({
     url: `/portfolio-research/results/${resultId}/live-preview`,

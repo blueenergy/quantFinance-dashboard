@@ -56,6 +56,38 @@ describe('buildPortfolioResearchPayload', () => {
     expect(payload).not.toHaveProperty('cash_buffer')
   })
 
+  it('declares in_sample by default and validates OOS selection windows', () => {
+    const payload = buildPortfolioResearchPayload(baseForm)
+    expect(payload.evaluation_protocol).toBe('in_sample')
+    expect(payload).not.toHaveProperty('selection_start_date')
+    expect(payload).not.toHaveProperty('selection_end_date')
+
+    const oos = buildPortfolioResearchPayload({
+      ...baseForm,
+      start_date: '2025-01-01',
+      end_date: '2025-12-31',
+      evaluation_protocol: 'oos_holdout',
+      selection_start_date: '2023-01-01',
+      selection_end_date: '2024-12-31',
+    })
+    expect(oos.evaluation_protocol).toBe('oos_holdout')
+    expect(oos.selection_start_date).toBe('2023-01-01')
+    expect(oos.selection_end_date).toBe('2024-12-31')
+
+    expect(() => buildPortfolioResearchPayload({
+      ...baseForm,
+      start_date: '2024-06-01',
+      evaluation_protocol: 'oos_holdout',
+      selection_start_date: '2023-01-01',
+      selection_end_date: '2024-12-31',
+    })).toThrow('评估起始日必须晚于选择窗口结束日')
+
+    expect(() => buildPortfolioResearchPayload({
+      ...baseForm,
+      evaluation_protocol: 'oos_holdout',
+    })).toThrow('选择窗口')
+  })
+
   it('omits empty-string optional numbers that would 422 FastAPI', () => {
     const payload = buildPortfolioResearchPayload({
       ...baseForm,

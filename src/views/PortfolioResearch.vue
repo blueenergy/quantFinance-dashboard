@@ -45,7 +45,13 @@
         class="card detail-card compare-card"
         :class="{ 'mobile-hidden': isNarrow && !mobileShowDetail }"
       >
-        <ResearchComparePanel :jobs="compareJobs" @close="closeCompare" />
+        <ResearchComparePanel
+          :jobs="compareJobs"
+          :scorecards="compareScorecards"
+          :scorecards-loading="compareScorecardsLoading"
+          :scorecards-error="compareScorecardsError"
+          @close="closeCompare"
+        />
       </main>
       <main v-else-if="!selectedJob" class="card detail-card" :class="{ 'mobile-hidden': isNarrow && !mobileShowDetail }">
         <p class="muted detail-empty">请选择一个研究任务。</p>
@@ -302,6 +308,7 @@ import { getPortfolioResearchComboDetail, listSwL1Catalog } from '../api/portfol
 import { usePortfolioResearchDetail } from '../composables/usePortfolioResearchDetail'
 import { usePortfolioResearchForm } from '../composables/usePortfolioResearchForm'
 import { usePortfolioResearchJobs } from '../composables/usePortfolioResearchJobs'
+import { useResearchScorecards } from '../composables/useResearchScorecards'
 import { formatResearchApiError } from '../utils/portfolioResearchPayload'
 import { SCORE_DIMENSION_LABELS } from '../utils/scoreUtils'
 import { formatAxisValue } from '../utils/sweepResultView'
@@ -483,6 +490,11 @@ const compareJobs = computed(() => {
     .map((jobId) => byId.get(jobId))
     .filter(Boolean)
 })
+const {
+  scorecards: compareScorecards,
+  loading: compareScorecardsLoading,
+  error: compareScorecardsError,
+} = useResearchScorecards(computed(() => (compareOpen.value ? compareJobs.value : [])))
 
 watch(jobs, () => {
   const visibleIds = new Set(jobs.value.map((job) => job.job_id))

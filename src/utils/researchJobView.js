@@ -142,8 +142,22 @@ export function jobMetrics(job) {
  * @param {object|null|undefined} job
  */
 export function jobEvidence(job) {
+  const params = paramsOf(job)
+  const declared = String(params.evaluation_protocol || '').trim().toLowerCase()
+  if (declared === 'oos_holdout') {
+    return { tier: 2, label: '样本外（声明）', inferred: false, protocol: declared }
+  }
+  if (declared === 'walk_forward') {
+    return { tier: 2, label: '走查（声明）', inferred: false, protocol: declared }
+  }
+  if (declared === 'in_sample') {
+    return { tier: 0, label: '样本内（声明）', inferred: false, protocol: declared }
+  }
+
+  // Legacy jobs have no declared protocol; keep the conservative name/model
+  // inference and mark it inferred in the UI.
   const haystack = [
-    String(paramsOf(job).model_id || ''),
+    String(params.model_id || ''),
     String(job?.name || ''),
   ].join(' ').toLowerCase()
   if (/walk[-_ ]?forward|\bwf\b|wf[-_]/.test(haystack)) {
@@ -206,12 +220,13 @@ export function researchComparability(jobs) {
 /**
  * Rule-based deploy verdict. In-sample jobs are deliberately never marked as
  * deploy candidates; they can still be compared, but need OOS / walk-forward
- * evidence before promotion.
+ * evidence before promotion. When a cluster scorecard is supplied, a lone or
+ * unstable parameter cluster also downgrades the verdict to observation.
  *
  * @param {object} job
- * @param {{ comparable?: boolean }} [options]
+ * @param {{ comparable?: boolean, scorecard?: object|null }} [options]
  */
-export function researchVerdict(job, { comparable = true } = {}) {
+export function researchVerdict(job, { comparable = true, scorecard = null } = {}) {
   const metrics = jobMetrics(job)
   const evidence = jobEvidence(job)
   if (!metrics.hasResult) {
@@ -224,32 +239,70 @@ export function researchVerdict(job, { comparable = true } = {}) {
     return { label: '仅观察', tone: 'muted', reasons: ['样本内结果，未经过样本外/走查'] }
   }
 
+  const cluster = scorecard?.cluster
+  const usingCluster = cluster != null
+  const effective = usingCluster
+    ? {
+        ...metrics,
+        annualizedExcess: cluster.annualized_excess_median ?? metrics.annualizedExcess,
+        indexInformationRatio: cluster.ir_median ?? metrics.indexInformationRatio,
+        maxDrawdown: cluster.mdd_median ?? metrics.maxDrawdown,
+      }
+    : metrics
+
   const reasons = []
-  if (metrics.annualizedExcess == null) reasons.push('缺少年化超额')
-  else if (metrics.annualizedExcess <= 0) reasons.push('年化超额 ≤ 0')
-  if (metrics.indexInformationRatio != null
-    && metrics.indexInformationRatio <= RESEARCH_VERDICT_RULES.minExcessIr) {
-    reasons.push(`超额 IR ≤ ${RESEARCH_VERDICT_RULES.minExcessIr}`)
+  const sourceSuffix = (key) => {
+    if (!usingCluster) return ''
+    if (key === 'annualizedExcess' && cluster.annualized_excess_median != null) return '（簇中位）'
+    if (key === 'indexInformationRatio' && cluster.ir_median != null) return '（簇中位）'
+    if (key === 'maxDrawdown' && cluster.mdd_median != null) return '（簇中位）'
+    return ''
   }
-  if (metrics.maxDrawdown != null
-    && metrics.maxDrawdown < RESEARCH_VERDICT_RULES.maxDrawdown) {
-    reasons.push(`最大回撤 < ${RESEARCH_VERDICT_RULES.maxDrawdown * 100}%`)
+  if (effective.annualizedExcess == null) reasons.push('缺少年化超额')
+  else if (effective.annualizedExcess <= 0) {
+    reasons.push(`年化超额 ≤ 0${sourceSuffix('annualizedExcess')}`)
+  }
+  if (effective.indexInformationRatio != null
+    && effective.indexInformationRatio <= RESEARCH_VERDICT_RULES.minExcessIr) {
+    reasons.push(`超额 IR ≤ ${RESEARCH_VERDICT_RULES.minExcessIr}${sourceSuffix('indexInformationRatio')}`)
+  }
+  if (effective.maxDrawdown != null
+    && effective.maxDrawdown < RESEARCH_VERDICT_RULES.maxDrawdown) {
+    reasons.push(`最大回撤 < ${RESEARCH_VERDICT_RULES.maxDrawdown * 100}%${sourceSuffix('maxDrawdown')}`)
   }
   if (metrics.positiveYearRatio != null
     && metrics.positiveYearRatio < RESEARCH_VERDICT_RULES.minPositiveYearRatio) {
     reasons.push(`正收益年占比 < ${RESEARCH_VERDICT_RULES.minPositiveYearRatio * 100}%`)
   }
 
+  if (cluster) {
+    if (cluster.size != null && cluster.size < 3) reasons.push('簇样本 < 3')
+    if (cluster.excess_median != null && cluster.excess_median <= 0) {
+      reasons.push('簇中位累计超额 ≤ 0')
+    }
+    if (cluster.excess_positive_ratio != null && cluster.excess_positive_ratio < 0.6) {
+      reasons.push('簇内正超额占比 < 60%')
+    }
+  }
+
   if (reasons.length) {
     return {
-      label: metrics.annualizedExcess != null && metrics.annualizedExcess <= 0
+      label: effective.annualizedExcess != null && effective.annualizedExcess <= 0
         ? '不通过'
         : '观察',
-      tone: metrics.annualizedExcess != null && metrics.annualizedExcess <= 0 ? 'bad' : 'warning',
+      tone: effective.annualizedExcess != null && effective.annualizedExcess <= 0 ? 'bad' : 'warning',
       reasons,
     }
   }
-  return { label: '可部署候选', tone: 'good', reasons: ['样本外证据 + 超额/回撤/年度一致性通过'] }
+  return {
+    label: '可部署候选',
+    tone: 'good',
+    reasons: [
+      usingCluster
+        ? '簇中位年化超额/IR/回撤 + 年度一致性通过'
+        : '样本外证据 + 超额/回撤/年度一致性通过',
+    ],
+  }
 }
 
 function percentile(value, values, higherBetter) {

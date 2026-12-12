@@ -137,6 +137,58 @@
       </table>
     </div>
 
+    <section class="cluster-section">
+      <div class="section-head">
+        <h5>选簇诊断（best_row vs 同结构邻域）</h5>
+        <span class="muted">读取任务全量结果；用簇中位约束 best_row</span>
+      </div>
+      <p v-if="scorecardsLoading" class="muted">正在加载选簇诊断…</p>
+      <p v-if="scorecardsError" class="cluster-error">{{ scorecardsError }}</p>
+      <div v-if="hasAnyScorecard" class="table-wrap">
+        <table class="compare-table cluster-table">
+          <thead>
+            <tr>
+              <th class="metric-col">任务</th>
+              <th>簇样本</th>
+              <th>簇中位超额</th>
+              <th>簇中位年化</th>
+              <th>候选−簇中位</th>
+              <th>簇正比例</th>
+              <th>候选分位</th>
+              <th>MDD 中位</th>
+              <th>覆盖率</th>
+              <th>搜索空间</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in clusterRows" :key="row.job.job_id">
+              <td class="metric-col" :title="row.job.name || row.job.job_id">{{ shortName(row.job) }}</td>
+              <td v-if="row.card">
+                {{ row.card.cluster.size }}
+                <span class="badge" :class="row.card.cluster.stable ? 'good' : 'warning'">
+                  {{ row.card.cluster.stable ? '稳定' : '单点/不稳' }}
+                </span>
+              </td>
+              <td v-else>-</td>
+              <td>{{ signedPct(row.card?.cluster.excess_median) }}</td>
+              <td>{{ signedPct(row.card?.cluster.annualized_excess_median) }}</td>
+              <td>{{ signedPct(row.card?.cluster.candidate_minus_cluster_median) }}</td>
+              <td>{{ pctOrDash(row.card?.cluster.excess_positive_ratio) }}</td>
+              <td>{{ candidateRankLabel(row.card) }}</td>
+              <td>{{ pctOrDash(row.card?.cluster.mdd_median) }}</td>
+              <td>{{ coverageLabel(row.card?.coverage) }}</td>
+              <td>{{ searchSpaceLabel(row.card?.search_space) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else-if="!scorecardsLoading" class="muted">暂无选簇诊断数据。</p>
+      <p class="cluster-note">
+        簇 = 固定 best_row 的评分/构建/调仓/regime/波动率结构，在同结构下对 top_n / trailing stop 取中位。
+        verdict 优先按<strong>簇中位年化/IR/回撤</strong>评估；簇样本 &lt; 3、簇中位累计超额 ≤ 0 或簇内正比例 &lt; 60% 会降为“观察”。
+      </p>
+    </section>
+
     <section class="year-section">
       <div class="section-head">
         <h5>逐年指数超额</h5>
@@ -172,7 +224,7 @@
       超额 IR &gt; {{ RESEARCH_VERDICT_RULES.minExcessIr }} +
       最大回撤不低 {{ RESEARCH_VERDICT_RULES.maxDrawdown * 100 }}% +
       正收益年 ≥ {{ RESEARCH_VERDICT_RULES.minPositiveYearRatio * 100 }}%。
-      证据等级目前按 model_id / 任务名推断，正式评估协议需写入任务 params。
+      证据等级优先使用任务声明的 evaluation_protocol；旧任务按 model_id / 任务名推断。
     </p>
   </section>
 </template>
@@ -195,11 +247,14 @@ import {
 
 const props = defineProps({
   jobs: { type: Array, default: () => [] },
+  scorecards: { type: Object, default: () => new Map() },
+  scorecardsLoading: { type: Boolean, default: false },
+  scorecardsError: { type: String, default: '' },
 })
 
 defineEmits(['close'])
 
-const evidenceTitle = '证据等级按 model_id / 任务名推断；正式口径需在任务 params 里记录评估协议'
+const evidenceTitle = '证据等级优先使用任务声明的 evaluation_protocol；旧任务按 model_id / 任务名推断'
 
 const metricsById = computed(() => new Map(
   props.jobs.map((job) => [job.job_id, jobMetrics(job)]),
@@ -208,16 +263,29 @@ const evidenceById = computed(() => new Map(
   props.jobs.map((job) => [job.job_id, jobEvidence(job)]),
 ))
 const comparableInfo = computed(() => researchComparability(props.jobs))
+const clusterScorecardById = computed(() => {
+  const value = props.scorecards
+  if (value instanceof Map) return value
+  return new Map(Object.entries(value || {}))
+})
 const verdictById = computed(() => new Map(
   props.jobs.map((job) => [
     job.job_id,
-    researchVerdict(job, { comparable: comparableInfo.value.comparable }),
+    researchVerdict(job, {
+      comparable: comparableInfo.value.comparable,
+      scorecard: clusterScorecardById.value.get(job.job_id) || null,
+    }),
   ]),
 ))
+const clusterRows = computed(() => props.jobs.map((job) => ({
+  job,
+  card: clusterScorecardById.value.get(job.job_id) || null,
+})))
+const hasAnyScorecard = computed(() => clusterRows.value.some((row) => row.card))
 const scorecards = computed(() => (
   comparableInfo.value.comparable ? buildCohortScorecards(props.jobs) : []
 ))
-const scorecardById = computed(() => new Map(
+const cohortScorecardById = computed(() => new Map(
   scorecards.value.map((entry) => [entry.job.job_id, entry]),
 ))
 const hasScores = computed(() => scorecards.value.some((entry) => entry.score != null))
@@ -255,12 +323,12 @@ function verdictFor(job) {
 }
 
 function scoreFor(job) {
-  const score = scorecardById.value.get(job.job_id)?.score
+  const score = cohortScorecardById.value.get(job.job_id)?.score
   return score == null ? '-' : score.toFixed(1)
 }
 
 function scorePartsFor(job) {
-  const entry = scorecardById.value.get(job.job_id)
+  const entry = cohortScorecardById.value.get(job.job_id)
   if (!entry || entry.score == null) return ''
   return entry.parts
     .filter((part) => part.percentile != null)
@@ -292,6 +360,28 @@ function positiveYearLabel(metrics) {
   const total = Object.keys(metrics.yearlyExcess).length
   const positive = Math.round(metrics.positiveYearRatio * total)
   return `${positive}/${total}`
+}
+
+function pctOrDash(value) {
+  if (value == null) return '-'
+  return pct(value)
+}
+
+function candidateRankLabel(card) {
+  const value = card?.cluster?.candidate_rank_pct
+  return value == null ? '-' : `${Math.round(value)}%`
+}
+
+function coverageLabel(coverage) {
+  if (!coverage) return '-'
+  const text = `${coverage.rows}/${coverage.total}`
+  return coverage.truncated ? `${text}（截断）` : text
+}
+
+function searchSpaceLabel(space) {
+  if (!space) return '-'
+  const flag = { high: '高', medium: '中', low: '低' }[space.flag] || space.flag
+  return `${space.row_count_total}（${flag}）`
 }
 
 function yearCellStyle(value) {
@@ -434,6 +524,29 @@ function yearCellStyle(value) {
 
 .year-cell {
   font-variant-numeric: tabular-nums;
+}
+
+.cluster-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cluster-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  color: #991b1b;
+  font-size: 12px;
+  margin: 0;
+  padding: 9px 12px;
+}
+
+.cluster-note {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0;
 }
 
 .section-head {

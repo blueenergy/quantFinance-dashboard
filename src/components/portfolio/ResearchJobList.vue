@@ -214,7 +214,7 @@ const evidenceById = computed(() => new Map(
   props.jobs.map((job) => [job.job_id, jobEvidence(job)]),
 ))
 
-const evidenceTitle = '证据等级按 model_id / 任务名推断；正式口径需在任务 params 里记录评估协议'
+const evidenceTitle = '证据等级优先使用任务声明的 evaluation_protocol；旧任务按 model_id / 任务名推断'
 
 watch(groups, (list) => {
   const next = new Set(expandedGroups.value)

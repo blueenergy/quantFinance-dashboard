@@ -138,6 +138,7 @@ describe('usePortfolioResearchForm', () => {
       initial_capital: 500000,
       regime_modes: ['off'],
       regime_cash: false,
+      evaluation_protocol: 'in_sample',
     }
 
     expect(formApi.buildFormPayload()).toEqual(expectedPayload)

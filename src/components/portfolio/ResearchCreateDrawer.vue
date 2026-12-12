@@ -51,6 +51,34 @@
             <input :value="form.end_date" type="date" @input="patchForm({ end_date: $event.target.value })" />
           </label>
           <label>
+            评估协议
+            <select
+              :value="form.evaluation_protocol || 'in_sample'"
+              @change="patchForm({ evaluation_protocol: $event.target.value })"
+            >
+              <option value="in_sample">样本内（默认）</option>
+              <option value="walk_forward">走查 / Walk-forward</option>
+              <option value="oos_holdout">样本外持有（OOS holdout）</option>
+            </select>
+            <small class="field-hint">声明写入任务 params；样本外任务必须晚于选择窗口</small>
+          </label>
+          <label v-if="form.evaluation_protocol === 'oos_holdout'">
+            选择窗口 start
+            <input
+              :value="form.selection_start_date || ''"
+              type="date"
+              @input="patchForm({ selection_start_date: $event.target.value })"
+            />
+          </label>
+          <label v-if="form.evaluation_protocol === 'oos_holdout'">
+            选择窗口 end
+            <input
+              :value="form.selection_end_date || ''"
+              type="date"
+              @input="patchForm({ selection_end_date: $event.target.value })"
+            />
+          </label>
+          <label>
             评分模式
             <select :value="form.score_mode || 'weighted'" @change="onScoreModeChange">
               <option value="column">单维评分</option>

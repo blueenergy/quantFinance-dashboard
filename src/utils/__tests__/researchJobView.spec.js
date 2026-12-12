@@ -106,6 +106,17 @@ describe('research job view helpers', () => {
     expect(jobEvidence(makeJob({ params: { model_id: 'wf-csi1000-raw5-defensive-20d' } })).tier).toBe(2)
     expect(jobEvidence(makeJob({ params: { model_id: 'research-arm-oos2025' } })).tier).toBe(2)
 
+    // Explicit declarations win over name/model inference.
+    const declaredOos = makeJob({ params: { evaluation_protocol: 'oos_holdout' } })
+    expect(jobEvidence(declaredOos).tier).toBe(2)
+    expect(jobEvidence(declaredOos).inferred).toBe(false)
+    const declaredInSample = makeJob({
+      name: 'walk-forward sounding name',
+      params: { evaluation_protocol: 'in_sample' },
+    })
+    expect(jobEvidence(declaredInSample).tier).toBe(0)
+    expect(jobEvidence(declaredInSample).inferred).toBe(false)
+
     expect(researchVerdict(makeJob()).label).toBe('仅观察')
     const oos = makeJob({ params: { model_id: 'wf-csi1000-raw5-defensive-20d' } })
     expect(researchVerdict(oos).label).toBe('可部署候选')
@@ -121,6 +132,66 @@ describe('research job view helpers', () => {
       best_row: { max_drawdown: -0.5 },
     })
     expect(researchVerdict(deepDrawdown).label).toBe('观察')
+  })
+
+  it('downgrades OOS candidates when the cluster is unstable', () => {
+    const oos = makeJob({ params: { model_id: 'wf-csi1000-raw5-defensive-20d' } })
+    expect(researchVerdict(oos, {
+      scorecard: {
+        cluster: { size: 4, excess_median: 0.1, excess_positive_ratio: 1 },
+      },
+    }).label).toBe('可部署候选')
+
+    expect(researchVerdict(oos, {
+      scorecard: {
+        cluster: { size: 1, excess_median: 0.1, excess_positive_ratio: 1 },
+      },
+    }).label).toBe('观察')
+
+    expect(researchVerdict(oos, {
+      scorecard: {
+        cluster: { size: 4, excess_median: -0.02, excess_positive_ratio: 0.5 },
+      },
+    }).label).toBe('观察')
+
+    expect(researchVerdict(oos, {
+      scorecard: {
+        cluster: {
+          size: 4,
+          annualized_excess_median: 0.05,
+          ir_median: 0.5,
+          mdd_median: -0.2,
+          excess_median: 0.1,
+          excess_positive_ratio: 1,
+        },
+      },
+    }).label).toBe('可部署候选')
+
+    expect(researchVerdict(oos, {
+      scorecard: {
+        cluster: {
+          size: 4,
+          annualized_excess_median: -0.02,
+          ir_median: 0.5,
+          mdd_median: -0.2,
+          excess_median: 0.1,
+          excess_positive_ratio: 1,
+        },
+      },
+    }).label).toBe('不通过')
+
+    expect(researchVerdict(oos, {
+      scorecard: {
+        cluster: {
+          size: 4,
+          annualized_excess_median: 0.05,
+          ir_median: 0.2,
+          mdd_median: -0.2,
+          excess_median: 0.1,
+          excess_positive_ratio: 1,
+        },
+      },
+    }).label).toBe('观察')
   })
 
   it('scores jobs within a cohort and exposes component breakdown', () => {
