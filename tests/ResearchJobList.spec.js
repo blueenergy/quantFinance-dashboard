@@ -18,7 +18,16 @@ function mountList(overrides = {}) {
           start_date: '20230101',
           end_date: '20240601',
           params: { growth_cycle_weights: ['30:70'] },
-          best_row: { index_excess_cumulative_return: 0.1234 },
+          best_row: {
+            annualized_return: 0.15,
+            annualized_index_benchmark_return: 0.03,
+            index_excess_cumulative_return: 0.1234,
+            index_information_ratio: 0.7,
+            max_drawdown: -0.2,
+            average_turnover: 0.5,
+            periods: 24,
+            yearly_index_excess: { 2023: 0.1, 2024: 0.0234 },
+          },
         },
       ],
       loading: false,
@@ -34,13 +43,15 @@ function mountList(overrides = {}) {
 }
 
 describe('ResearchJobList', () => {
-  it('renders selected job row as active and shows excess label', () => {
+  it('renders selected job row as active and shows annualized excess', () => {
     const wrapper = mountList()
-    const active = wrapper.find('.job-row.active')
+    const active = wrapper.find('.job-item.active')
     expect(active.exists()).toBe(true)
     expect(active.text()).toContain('csi1000 research')
-    expect(active.text()).toContain('30:70')
-    expect(active.text()).toContain('best 12.34% excess')
+    expect(active.text()).toContain('年化超额')
+    expect(active.text()).toContain('+12.00%')
+    expect(wrapper.text()).toContain('30:70')
+    expect(wrapper.text()).toContain('最佳年化超')
   })
 
   it('emits each filter update before requesting a load', async () => {

@@ -1,0 +1,378 @@
+import { compactDate, jobWeightLabel, parseJobDate } from './portfolioResearchView'
+
+const FAMILY_LABELS = {
+  model_score: '模型评分',
+  growth_cycle: '成长周期',
+  weighted_score: '加权评分',
+}
+
+export const RESEARCH_VERDICT_RULES = {
+  minExcessIr: 0.3,
+  maxDrawdown: -0.35,
+  minPositiveYearRatio: 0.6,
+}
+
+const SCORE_PARTS = [
+  { key: 'annualizedExcess', label: '年化超额', weight: 35, higherBetter: true },
+  { key: 'indexInformationRatio', label: '超额 IR', weight: 15, higherBetter: true },
+  { key: 'maxDrawdown', label: '最大回撤', weight: 20, higherBetter: true },
+  { key: 'positiveYearRatio', label: '年度一致性', weight: 10, higherBetter: true },
+  { key: 'averageTurnover', label: '换手', weight: 10, higherBetter: false },
+  { key: 'evidenceTier', label: '证据等级', weight: 10, higherBetter: true },
+]
+
+function paramsOf(job) {
+  return job?.params || {}
+}
+
+function finiteNumber(value) {
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  return Number.isFinite(number) ? number : null
+}
+
+function scoreDescriptor(params) {
+  const modelId = String(params.model_id || '').trim()
+  if (modelId) {
+    const kind = String(params.prediction_kind || '').trim()
+    const setId = String(params.prediction_set_id || '').trim()
+    return `model:${modelId}|${kind}|${setId}`
+  }
+  if (Array.isArray(params.score_specs) && params.score_specs.length) {
+    return `specs:${JSON.stringify(params.score_specs)}`
+  }
+  const weights = params.growth_cycle_weights
+  if (Array.isArray(weights) && weights.length) return `gc:${weights.join(',')}`
+  if (typeof weights === 'string' && weights.trim()) return `gc:${weights.trim()}`
+  const column = String(params.score_column || '').trim()
+  return column ? `col:${column}` : 'default'
+}
+
+function scoreLabel(job) {
+  const params = paramsOf(job)
+  const modelId = String(params.model_id || '').trim()
+  if (modelId) return modelId
+  return jobWeightLabel(job)
+    || String(params.score_column || '').trim()
+    || '通用评分'
+}
+
+function familyLabel(job) {
+  const family = String(job?.strategy_family || '').trim()
+  return FAMILY_LABELS[family] || family || '其他研究'
+}
+
+/**
+ * Stable signature of a research family: same family + universe + benchmark +
+ * score construction. Job windows and swept axes stay inside the group; the
+ * comparison view flags differing windows, and the group header shows the
+ * window range.
+ *
+ * @param {object|null|undefined} job
+ */
+export function researchFamilyKey(job) {
+  const params = paramsOf(job)
+  return JSON.stringify([
+    String(job?.strategy_family || ''),
+    String(params.universe_index || job?.universe_index || ''),
+    String(params.index_benchmark_symbol || ''),
+    scoreDescriptor(params),
+  ])
+}
+
+/** @param {object|null|undefined} job */
+export function researchFamilyLabel(job) {
+  const params = paramsOf(job)
+  const universe = String(params.universe_index || job?.universe_index || '-')
+  return [familyLabel(job), universe, scoreLabel(job)].join(' · ')
+}
+
+/** @param {object|null|undefined} job */
+export function jobMetrics(job) {
+  const best = job?.best_row || {}
+  const annualized = finiteNumber(best.annualized_return)
+  const benchmarkAnnualized = finiteNumber(best.annualized_index_benchmark_return)
+  const annualizedExcess = annualized != null && benchmarkAnnualized != null
+    ? annualized - benchmarkAnnualized
+    : null
+
+  const yearlyExcess = {}
+  if (best.yearly_index_excess && typeof best.yearly_index_excess === 'object') {
+    for (const [year, value] of Object.entries(best.yearly_index_excess)) {
+      const number = finiteNumber(value)
+      if (number != null) yearlyExcess[year] = number
+    }
+  }
+  const yearlyValues = Object.values(yearlyExcess)
+  const positiveYearRatio = yearlyValues.length
+    ? yearlyValues.filter((value) => value > 0).length / yearlyValues.length
+    : null
+  let worstYear = null
+  for (const [year, value] of Object.entries(yearlyExcess)) {
+    if (worstYear == null || value < worstYear.value) worstYear = { year, value }
+  }
+
+  return {
+    hasResult: Boolean(job?.result_id && job?.best_row),
+    annualizedExcess,
+    indexExcess: finiteNumber(best.index_excess_cumulative_return),
+    indexInformationRatio: finiteNumber(
+      best.index_information_ratio ?? best.information_ratio,
+    ),
+    maxDrawdown: finiteNumber(best.max_drawdown),
+    calmar: finiteNumber(best.calmar),
+    sharpe: finiteNumber(best.sharpe),
+    averageTurnover: finiteNumber(best.average_turnover),
+    averageExposure: finiteNumber(best.average_exposure),
+    periods: finiteNumber(best.periods),
+    spanYears: finiteNumber(best.span_years),
+    yearlyExcess,
+    positiveYearRatio,
+    worstYear,
+    rowCountTotal: finiteNumber(job?.row_count_total),
+    riskAdjustedScore: finiteNumber(best.risk_adjusted_score),
+  }
+}
+
+/**
+ * Evidence tier inferred from model id / job name. This is deliberately
+ * conservative and marked inferred until the job params carry an explicit
+ * evaluation protocol.
+ *
+ * @param {object|null|undefined} job
+ */
+export function jobEvidence(job) {
+  const haystack = [
+    String(paramsOf(job).model_id || ''),
+    String(job?.name || ''),
+  ].join(' ').toLowerCase()
+  if (/walk[-_ ]?forward|\bwf\b|wf[-_]/.test(haystack)) {
+    return { tier: 2, label: '样本外/走查', inferred: true }
+  }
+  if (/\boos\b|\boos\d|out[-_ ]?of[-_ ]?sample/.test(haystack)) {
+    return { tier: 2, label: '样本外', inferred: true }
+  }
+  return { tier: 0, label: '样本内', inferred: true }
+}
+
+function comparisonSignature(job) {
+  const params = paramsOf(job)
+  return {
+    universe: String(params.universe_index || job?.universe_index || ''),
+    benchmark: String(params.index_benchmark_symbol || ''),
+    startDate: String(params.start_date || job?.start_date || ''),
+    endDate: String(params.end_date || job?.end_date || ''),
+    transactionCost: String(params.transaction_cost ?? ''),
+    cashBuffer: String(params.cash_buffer ?? ''),
+  }
+}
+
+/**
+ * Strict comparability for scoring: same universe, benchmark, evaluation
+ * window, transaction cost and cash buffer. Raw metrics can still be shown
+ * side by side when this fails; they just cannot be ranked.
+ *
+ * @param {Array<object>} jobs
+ */
+export function researchComparability(jobs) {
+  const rows = Array.isArray(jobs) ? jobs : []
+  if (rows.length < 2) return { comparable: false, reasons: ['至少选择 2 个任务'] }
+  const first = comparisonSignature(rows[0])
+  const reasons = new Set()
+  for (const job of rows.slice(1)) {
+    const current = comparisonSignature(job)
+    if (current.universe !== first.universe) {
+      reasons.add(`universe 不同（${current.universe || '-'} vs ${first.universe || '-'}）`)
+    }
+    if (current.benchmark !== first.benchmark) {
+      reasons.add(`benchmark 不同（${current.benchmark || '-'} vs ${first.benchmark || '-'}）`)
+    }
+    if (current.startDate !== first.startDate) {
+      reasons.add(`起始日不同（${current.startDate || '-'} vs ${first.startDate || '-'}）`)
+    }
+    if (current.endDate !== first.endDate) {
+      reasons.add(`结束日不同（${current.endDate || '-'} vs ${first.endDate || '-'}）`)
+    }
+    if (current.transactionCost !== first.transactionCost) {
+      reasons.add('交易成本口径不同')
+    }
+    if (current.cashBuffer !== first.cashBuffer) {
+      reasons.add('cash buffer 不同')
+    }
+  }
+  return { comparable: reasons.size === 0, reasons: [...reasons] }
+}
+
+/**
+ * Rule-based deploy verdict. In-sample jobs are deliberately never marked as
+ * deploy candidates; they can still be compared, but need OOS / walk-forward
+ * evidence before promotion.
+ *
+ * @param {object} job
+ * @param {{ comparable?: boolean }} [options]
+ */
+export function researchVerdict(job, { comparable = true } = {}) {
+  const metrics = jobMetrics(job)
+  const evidence = jobEvidence(job)
+  if (!metrics.hasResult) {
+    return { label: '无结果', tone: 'muted', reasons: ['任务尚未产出结果'] }
+  }
+  if (!comparable) {
+    return { label: '不可比', tone: 'warning', reasons: ['所选任务的窗口/基准不一致'] }
+  }
+  if (evidence.tier < 2) {
+    return { label: '仅观察', tone: 'muted', reasons: ['样本内结果，未经过样本外/走查'] }
+  }
+
+  const reasons = []
+  if (metrics.annualizedExcess == null) reasons.push('缺少年化超额')
+  else if (metrics.annualizedExcess <= 0) reasons.push('年化超额 ≤ 0')
+  if (metrics.indexInformationRatio != null
+    && metrics.indexInformationRatio <= RESEARCH_VERDICT_RULES.minExcessIr) {
+    reasons.push(`超额 IR ≤ ${RESEARCH_VERDICT_RULES.minExcessIr}`)
+  }
+  if (metrics.maxDrawdown != null
+    && metrics.maxDrawdown < RESEARCH_VERDICT_RULES.maxDrawdown) {
+    reasons.push(`最大回撤 < ${RESEARCH_VERDICT_RULES.maxDrawdown * 100}%`)
+  }
+  if (metrics.positiveYearRatio != null
+    && metrics.positiveYearRatio < RESEARCH_VERDICT_RULES.minPositiveYearRatio) {
+    reasons.push(`正收益年占比 < ${RESEARCH_VERDICT_RULES.minPositiveYearRatio * 100}%`)
+  }
+
+  if (reasons.length) {
+    return {
+      label: metrics.annualizedExcess != null && metrics.annualizedExcess <= 0
+        ? '不通过'
+        : '观察',
+      tone: metrics.annualizedExcess != null && metrics.annualizedExcess <= 0 ? 'bad' : 'warning',
+      reasons,
+    }
+  }
+  return { label: '可部署候选', tone: 'good', reasons: ['样本外证据 + 超额/回撤/年度一致性通过'] }
+}
+
+function percentile(value, values, higherBetter) {
+  if (value == null) return null
+  const sample = values.filter((item) => item != null)
+  if (sample.length < 2) return null
+  const below = sample.filter((item) => item < value).length
+  const equal = sample.filter((item) => item === value).length
+  const rank = below + (equal - 1) / 2
+  const pct = (rank / (sample.length - 1)) * 100
+  return higherBetter ? pct : 100 - pct
+}
+
+/**
+ * Cohort-local scorecard. Only meaningful when the jobs are comparable; it is
+ * intentionally not a global cross-universe ranking.
+ *
+ * @param {Array<object>} jobs
+ */
+export function buildCohortScorecards(jobs) {
+  const rows = Array.isArray(jobs) ? jobs : []
+  if (rows.length < 2) return []
+  const metricsByJob = new Map(rows.map((job) => [job, jobMetrics(job)]))
+  const evidenceByJob = new Map(rows.map((job) => [job, jobEvidence(job)]))
+  const valuesByPart = new Map()
+  for (const part of SCORE_PARTS) {
+    const values = rows.map((job) => {
+      if (part.key === 'evidenceTier') return evidenceByJob.get(job).tier
+      return metricsByJob.get(job)[part.key]
+    })
+    valuesByPart.set(part.key, values)
+  }
+
+  return rows.map((job) => {
+    const metrics = metricsByJob.get(job)
+    const evidence = evidenceByJob.get(job)
+    const parts = SCORE_PARTS.map((part) => {
+      const raw = part.key === 'evidenceTier' ? evidence.tier : metrics[part.key]
+      const pct = percentile(raw, valuesByPart.get(part.key), part.higherBetter)
+      return {
+        key: part.key,
+        label: part.label,
+        weight: part.weight,
+        value: raw,
+        percentile: pct,
+      }
+    })
+    const available = parts.filter((part) => part.percentile != null)
+    const scoreable = metrics.hasResult && metrics.annualizedExcess != null
+    const weightSum = available.reduce((sum, part) => sum + part.weight, 0)
+    const score = scoreable && weightSum
+      ? available.reduce((sum, part) => sum + part.percentile * part.weight, 0) / weightSum
+      : null
+    return { job, score, parts }
+  })
+}
+
+/**
+ * Group jobs into research families. Groups sort by the newest job; jobs
+ * inside a group sort newest first.
+ *
+ * @param {Array<object>} jobs
+ */
+export function groupResearchJobs(jobs) {
+  const rows = Array.isArray(jobs) ? jobs : []
+  const groups = new Map()
+  for (const job of rows) {
+    const key = researchFamilyKey(job)
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        label: researchFamilyLabel(job),
+        jobs: [],
+      })
+    }
+    groups.get(key).jobs.push(job)
+  }
+
+  const result = [...groups.values()].map((group) => {
+    group.jobs.sort(compareByCreatedDesc)
+    group.count = group.jobs.length
+    group.latestMs = parseJobDate(group.jobs[0]?.created_at)?.getTime() || 0
+    group.bestAnnualizedExcess = maxMetric(group.jobs, (job) => jobMetrics(job).annualizedExcess)
+    const mddValues = group.jobs
+      .map((job) => jobMetrics(job).maxDrawdown)
+      .filter((value) => value != null)
+    group.bestDrawdown = mddValues.length ? Math.max(...mddValues) : null
+    group.worstDrawdown = mddValues.length ? Math.min(...mddValues) : null
+    group.publishedCount = group.jobs.filter((job) => job.published_preset_id).length
+    group.runningCount = group.jobs.filter((job) => job.status === 'running').length
+    const startDates = group.jobs
+      .map((job) => paramsOf(job).start_date || job.start_date)
+      .filter(Boolean)
+    const endDates = group.jobs
+      .map((job) => paramsOf(job).end_date || job.end_date)
+      .filter(Boolean)
+    group.startDate = startDates.sort()[0] || ''
+    group.endDate = endDates.sort().at(-1) || ''
+    return group
+  })
+  result.sort((left, right) => right.latestMs - left.latestMs)
+  return result
+}
+
+export function compareByCreatedDesc(left, right) {
+  const leftMs = parseJobDate(left?.created_at)?.getTime() || 0
+  const rightMs = parseJobDate(right?.created_at)?.getTime() || 0
+  return rightMs - leftMs
+}
+
+function maxMetric(jobs, getter) {
+  let best = null
+  for (const job of jobs) {
+    const value = getter(job)
+    if (value != null && (best == null || value > best)) best = value
+  }
+  return best
+}
+
+/** @param {object|null|undefined} job */
+export function jobWindowLabel(job) {
+  const params = paramsOf(job)
+  const start = params.start_date || job?.start_date
+  const end = params.end_date || job?.end_date
+  return `${compactDate(start)} → ${compactDate(end)}`
+}

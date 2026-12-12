@@ -1,0 +1,91 @@
+import { mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import ResearchComparePanel from '../ResearchComparePanel.vue'
+
+function makeJob(overrides = {}) {
+  const base = {
+    job_id: 'job-a',
+    name: 'WF csi1000 model',
+    strategy_family: 'model_score',
+    universe_index: 'csi1000',
+    start_date: '20190101',
+    end_date: '20261106',
+    status: 'completed',
+    result_id: 'result-a',
+    created_at: '2026-11-01T00:00:00Z',
+    row_count_total: 324,
+    params: {
+      universe_index: 'csi1000',
+      index_benchmark_symbol: '000852.SH',
+      model_id: 'wf-csi1000-raw5-defensive-20d',
+      start_date: '20190101',
+      end_date: '20261106',
+      transaction_cost: 0.001,
+      cash_buffer: 0.03,
+    },
+    best_row: {
+      annualized_return: 0.12,
+      annualized_index_benchmark_return: 0.03,
+      index_information_ratio: 0.7,
+      max_drawdown: -0.2,
+      average_turnover: 0.5,
+      average_exposure: 1,
+      periods: 50,
+      yearly_index_excess: { 2024: 0.1, 2025: 0.12, 2026: 0.3 },
+    },
+  }
+  return {
+    ...base,
+    ...overrides,
+    params: { ...base.params, ...(overrides.params || {}) },
+    best_row: { ...base.best_row, ...(overrides.best_row || {}) },
+  }
+}
+
+describe('ResearchComparePanel', () => {
+  it('compares comparable jobs and shows cohort scores', () => {
+    const strong = makeJob()
+    const weak = makeJob({
+      job_id: 'job-b',
+      name: 'WF csi1000 weak',
+      best_row: {
+        annualized_return: 0.05,
+        annualized_index_benchmark_return: 0.03,
+        index_information_ratio: 0.4,
+        max_drawdown: -0.4,
+        average_turnover: 0.9,
+      },
+    })
+    const wrapper = mount(ResearchComparePanel, { props: { jobs: [strong, weak] } })
+
+    expect(wrapper.text()).toContain('可比')
+    expect(wrapper.text()).toContain('Cohort 分')
+    expect(wrapper.text()).toContain('可部署候选')
+    expect(wrapper.text()).toContain('观察')
+    expect(wrapper.text()).toContain('逐年指数超额')
+    expect(wrapper.text()).toContain('2024')
+    expect(wrapper.text()).toContain('+10.00%')
+  })
+
+  it('keeps raw metrics but hides scores when the cohort is not comparable', () => {
+    const left = makeJob()
+    const right = makeJob({
+      job_id: 'job-b',
+      name: 'different window',
+      start_date: '20240101',
+      params: { start_date: '20240101' },
+    })
+    const wrapper = mount(ResearchComparePanel, { props: { jobs: [left, right] } })
+
+    expect(wrapper.text()).toContain('不完全可比')
+    expect(wrapper.text()).toContain('起始日不同')
+    expect(wrapper.text()).not.toContain('Cohort 分')
+    expect(wrapper.text()).toContain('不可比')
+  })
+
+  it('emits close', async () => {
+    const wrapper = mount(ResearchComparePanel, { props: { jobs: [makeJob(), makeJob({ job_id: 'b' })] } })
+    await wrapper.get('.close-btn').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+})

@@ -7,6 +7,14 @@
         <p class="subtitle">用生产数据复跑组合策略研究，筛选可行参数并保存为组合交易计划可消费的参数预设。</p>
       </div>
       <div class="header-actions">
+        <button
+          type="button"
+          :disabled="compareJobIds.length < 2"
+          :title="compareJobIds.length < 2 ? '至少勾选 2 个任务' : '打开横向对比'"
+          @click="toggleCompareView"
+        >
+          {{ compareOpen ? '关闭对比' : `对比 (${compareJobIds.length})` }}
+        </button>
         <button ref="newJobBtnRef" type="button" @click="openCreateDrawer">新建研究</button>
         <button type="button" :disabled="loading" @click="refreshAll">刷新</button>
       </div>
@@ -21,16 +29,25 @@
         :loading="loading"
         :selected-job-id="selectedJobId"
         :universe-options="universeOptions"
+        :compare-job-ids="compareJobIds"
         :now-ms="nowMs"
         :mobile-hidden="isNarrow && mobileShowDetail"
         v-model:status-filter="statusFilter"
         v-model:universe-filter="universeFilter"
         v-model:growth-cycle-weight-filter="growthCycleWeightFilter"
         @load="loadJobs"
-        @select-job="(jobId) => selectJob(jobId, { scrollDetail: true })"
+        @toggle-compare="toggleCompareJob"
+        @select-job="onSelectJob"
       />
 
-      <main v-if="!selectedJob" class="card detail-card" :class="{ 'mobile-hidden': isNarrow && !mobileShowDetail }">
+      <main
+        v-if="compareOpen"
+        class="card detail-card compare-card"
+        :class="{ 'mobile-hidden': isNarrow && !mobileShowDetail }"
+      >
+        <ResearchComparePanel :jobs="compareJobs" @close="closeCompare" />
+      </main>
+      <main v-else-if="!selectedJob" class="card detail-card" :class="{ 'mobile-hidden': isNarrow && !mobileShowDetail }">
         <p class="muted detail-empty">请选择一个研究任务。</p>
       </main>
       <Teleport v-else to="body" :disabled="!detailMaximized">
@@ -301,6 +318,7 @@ import {
   researchStartBeforeInception,
 } from '../utils/portfolioResearchView'
 import ResearchJobList from '../components/portfolio/ResearchJobList.vue'
+import ResearchComparePanel from '../components/portfolio/ResearchComparePanel.vue'
 import SweepResultPanel from '../components/portfolio/SweepResultPanel.vue'
 
 const props = defineProps({
@@ -456,6 +474,52 @@ const comboDetail = ref(null)
 const comboContextRow = ref(null)
 const livePreviewOpen = ref(false)
 const livePreviewRow = ref(null)
+
+const compareJobIds = ref([])
+const compareOpen = ref(false)
+const compareJobs = computed(() => {
+  const byId = new Map(jobs.value.map((job) => [job.job_id, job]))
+  return compareJobIds.value
+    .map((jobId) => byId.get(jobId))
+    .filter(Boolean)
+})
+
+watch(jobs, () => {
+  const visibleIds = new Set(jobs.value.map((job) => job.job_id))
+  const next = compareJobIds.value.filter((jobId) => visibleIds.has(jobId))
+  if (next.length !== compareJobIds.value.length) compareJobIds.value = next
+  if (compareJobIds.value.length < 2) compareOpen.value = false
+})
+
+function toggleCompareJob(jobId) {
+  const current = compareJobIds.value
+  if (current.includes(jobId)) {
+    compareJobIds.value = current.filter((id) => id !== jobId)
+  } else if (current.length < 4) {
+    compareJobIds.value = [...current, jobId]
+  }
+  if (compareJobIds.value.length < 2) compareOpen.value = false
+}
+
+function toggleCompareView() {
+  if (compareOpen.value) {
+    closeCompare()
+    return
+  }
+  if (compareJobIds.value.length < 2) return
+  compareOpen.value = true
+  if (isNarrow.value) mobileShowDetail.value = true
+}
+
+function closeCompare() {
+  compareOpen.value = false
+  if (isNarrow.value) mobileShowDetail.value = false
+}
+
+function onSelectJob(jobId) {
+  compareOpen.value = false
+  selectJob(jobId, { scrollDetail: true })
+}
 
 const universeOptions = UNIVERSE_OPTIONS
 const modelOptions = ref([])

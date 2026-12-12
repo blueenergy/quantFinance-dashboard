@@ -31,7 +31,7 @@ export function usePortfolioResearchJobs({
     loading.value = true
     errorMessage.value = ''
     try {
-      const params = {}
+      const params = { limit: 200 }
       if (statusFilter.value) params.status = statusFilter.value
       if (universeFilter.value) params.universe_index = universeFilter.value
       const weight = String(growthCycleWeightFilter.value || '').trim()

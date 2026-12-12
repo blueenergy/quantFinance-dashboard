@@ -41,6 +41,7 @@ describe('usePortfolioResearchJobs', () => {
     await host.jobsApi.loadJobs()
 
     expect(api.listPortfolioResearchJobs).toHaveBeenCalledWith({
+      limit: 200,
       status: 'running',
       universe_index: 'csi1000',
       growth_cycle_weight: '30:70',

@@ -1,0 +1,526 @@
+<template>
+  <section class="compare-panel">
+    <header class="compare-head">
+      <div>
+        <h4>横向对比</h4>
+        <p class="muted">
+          {{ jobs.length }} 个任务 ·
+          <span :class="comparableInfo.comparable ? 'ok' : 'warn'">
+            {{ comparableInfo.comparable ? '可比' : '不完全可比' }}
+          </span>
+        </p>
+      </div>
+      <button type="button" class="close-btn" @click="$emit('close')">关闭对比</button>
+    </header>
+
+    <p class="compare-basis muted">
+      对比口径：每个任务取 best_row（任务内 risk_adjusted_score 最高），不是详情里手动选中的候选行。
+    </p>
+    <p v-if="!comparableInfo.comparable" class="compare-warning">
+      不完全可比：{{ comparableInfo.reasons.join('；') }}。
+      下方指标可以并排查看，但不做排名，也不计算 cohort 分。
+    </p>
+    <p v-else class="compare-note">
+      可比：universe、benchmark、评估窗口、交易成本与 cash buffer 一致。
+      Cohort 分只在当前这 {{ jobs.length }} 个任务内有效，不能跨窗口/跨 universe 使用。
+    </p>
+
+    <div class="table-wrap">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th class="metric-col">指标</th>
+            <th v-for="job in jobs" :key="job.job_id" :title="job.name || job.job_id">
+              {{ shortName(job) }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="metric-col">窗口</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ jobWindowLabel(job) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">universe / benchmark</td>
+            <td v-for="job in jobs" :key="job.job_id">
+              {{ job.params?.universe_index || job.universe_index || '-' }}
+              <span class="muted"> / {{ job.params?.index_benchmark_symbol || '-' }}</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="metric-col">年化超额</td>
+            <td
+              v-for="job in jobs"
+              :key="job.job_id"
+              :class="toneClass(metricsFor(job).annualizedExcess)"
+            >{{ signedPct(metricsFor(job).annualizedExcess) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">累计超额</td>
+            <td
+              v-for="job in jobs"
+              :key="job.job_id"
+              :class="toneClass(metricsFor(job).indexExcess)"
+            >{{ signedPct(metricsFor(job).indexExcess) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">超额 IR</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ num(metricsFor(job).indexInformationRatio) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">最大回撤</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ pct(metricsFor(job).maxDrawdown) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">Calmar</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ num(metricsFor(job).calmar) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">Sharpe</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ num(metricsFor(job).sharpe) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">平均换手</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ pct(metricsFor(job).averageTurnover) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">平均仓位</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ pct(metricsFor(job).averageExposure) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">正收益年</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ positiveYearLabel(metricsFor(job)) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">最差年</td>
+            <td v-for="job in jobs" :key="job.job_id">
+              <span v-if="metricsFor(job).worstYear">
+                {{ metricsFor(job).worstYear.year }} · {{ signedPct(metricsFor(job).worstYear.value) }}
+              </span>
+              <span v-else>-</span>
+            </td>
+          </tr>
+          <tr>
+            <td class="metric-col">搜索组数</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ metricsFor(job).rowCountTotal ?? '-' }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">任务内综合分</td>
+            <td v-for="job in jobs" :key="job.job_id">{{ num(metricsFor(job).riskAdjustedScore, 3) }}</td>
+          </tr>
+          <tr>
+            <td class="metric-col">证据等级</td>
+            <td v-for="job in jobs" :key="job.job_id">
+              <span class="badge" :class="evidenceFor(job).tier >= 2 ? 'oos' : 'insample'" :title="evidenceTitle">
+                {{ evidenceFor(job).label }}
+              </span>
+            </td>
+          </tr>
+          <tr>
+            <td class="metric-col">规则 verdict</td>
+            <td v-for="job in jobs" :key="job.job_id">
+              <span
+                class="badge"
+                :class="verdictFor(job).tone"
+                :title="verdictFor(job).reasons.join('；')"
+              >{{ verdictFor(job).label }}</span>
+            </td>
+          </tr>
+          <tr v-if="hasScores">
+            <td class="metric-col">Cohort 分</td>
+            <td v-for="job in jobs" :key="job.job_id">
+              <strong class="cohort-score">{{ scoreFor(job) }}</strong>
+              <small v-if="scorePartsFor(job)" class="score-parts">{{ scorePartsFor(job) }}</small>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="year-section">
+      <div class="section-head">
+        <h5>逐年指数超额</h5>
+        <span class="muted">红涨绿跌；颜色深浅按绝对幅度</span>
+      </div>
+      <div class="table-wrap">
+        <table class="year-table">
+          <thead>
+            <tr>
+              <th class="metric-col">任务</th>
+              <th v-for="year in years" :key="year">{{ year }}</th>
+              <th>正收益年</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="job in jobs" :key="job.job_id">
+              <td class="metric-col" :title="job.name || job.job_id">{{ shortName(job) }}</td>
+              <td
+                v-for="year in years"
+                :key="`${job.job_id}-${year}`"
+                class="year-cell"
+                :style="yearCellStyle(metricsFor(job).yearlyExcess[year])"
+              >{{ signedPct(metricsFor(job).yearlyExcess[year]) }}</td>
+              <td>{{ positiveYearLabel(metricsFor(job)) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p class="rules-note">
+      规则口径：样本内结果不进入“可部署候选”；要求样本外/走查 + 年化超额 &gt; 0 +
+      超额 IR &gt; {{ RESEARCH_VERDICT_RULES.minExcessIr }} +
+      最大回撤不低 {{ RESEARCH_VERDICT_RULES.maxDrawdown * 100 }}% +
+      正收益年 ≥ {{ RESEARCH_VERDICT_RULES.minPositiveYearRatio * 100 }}%。
+      证据等级目前按 model_id / 任务名推断，正式评估协议需写入任务 params。
+    </p>
+  </section>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import {
+  num,
+  pct,
+} from '../../utils/portfolioResearchView'
+import {
+  RESEARCH_VERDICT_RULES,
+  buildCohortScorecards,
+  jobEvidence,
+  jobMetrics,
+  jobWindowLabel,
+  researchComparability,
+  researchVerdict,
+} from '../../utils/researchJobView'
+
+const props = defineProps({
+  jobs: { type: Array, default: () => [] },
+})
+
+defineEmits(['close'])
+
+const evidenceTitle = '证据等级按 model_id / 任务名推断；正式口径需在任务 params 里记录评估协议'
+
+const metricsById = computed(() => new Map(
+  props.jobs.map((job) => [job.job_id, jobMetrics(job)]),
+))
+const evidenceById = computed(() => new Map(
+  props.jobs.map((job) => [job.job_id, jobEvidence(job)]),
+))
+const comparableInfo = computed(() => researchComparability(props.jobs))
+const verdictById = computed(() => new Map(
+  props.jobs.map((job) => [
+    job.job_id,
+    researchVerdict(job, { comparable: comparableInfo.value.comparable }),
+  ]),
+))
+const scorecards = computed(() => (
+  comparableInfo.value.comparable ? buildCohortScorecards(props.jobs) : []
+))
+const scorecardById = computed(() => new Map(
+  scorecards.value.map((entry) => [entry.job.job_id, entry]),
+))
+const hasScores = computed(() => scorecards.value.some((entry) => entry.score != null))
+const years = computed(() => {
+  const values = new Set()
+  for (const job of props.jobs) {
+    Object.keys(metricsById.value.get(job.job_id)?.yearlyExcess || {}).forEach((year) => values.add(year))
+  }
+  return [...values].sort()
+})
+const maxAbsYear = computed(() => {
+  let max = 0
+  for (const job of props.jobs) {
+    for (const value of Object.values(metricsById.value.get(job.job_id)?.yearlyExcess || {})) {
+      max = Math.max(max, Math.abs(value))
+    }
+  }
+  return max || 1
+})
+
+function metricsFor(job) {
+  return metricsById.value.get(job.job_id) || jobMetrics(job)
+}
+
+function evidenceFor(job) {
+  return evidenceById.value.get(job.job_id) || jobEvidence(job)
+}
+
+function verdictFor(job) {
+  return verdictById.value.get(job.job_id) || {
+    label: '—',
+    tone: 'muted',
+    reasons: [],
+  }
+}
+
+function scoreFor(job) {
+  const score = scorecardById.value.get(job.job_id)?.score
+  return score == null ? '-' : score.toFixed(1)
+}
+
+function scorePartsFor(job) {
+  const entry = scorecardById.value.get(job.job_id)
+  if (!entry || entry.score == null) return ''
+  return entry.parts
+    .filter((part) => part.percentile != null)
+    .map((part) => `${part.label} ${Math.round(part.percentile)}`)
+    .join(' · ')
+}
+
+function shortName(job) {
+  const name = String(job.name || job.job_id || '')
+  return name.length > 22 ? `${name.slice(0, 21)}…` : name
+}
+
+function signedPct(value) {
+  if (value == null) return '-'
+  const number = Number(value)
+  if (!Number.isFinite(number)) return '-'
+  return `${number > 0 ? '+' : ''}${(number * 100).toFixed(2)}%`
+}
+
+function toneClass(value) {
+  if (value == null) return 'mut'
+  const number = Number(value)
+  if (!Number.isFinite(number) || number === 0) return 'mut'
+  return number > 0 ? 'pos' : 'neg'
+}
+
+function positiveYearLabel(metrics) {
+  if (metrics.positiveYearRatio == null) return '-'
+  const total = Object.keys(metrics.yearlyExcess).length
+  const positive = Math.round(metrics.positiveYearRatio * total)
+  return `${positive}/${total}`
+}
+
+function yearCellStyle(value) {
+  if (value == null) return {}
+  const alpha = 0.08 + Math.min(Math.abs(value) / maxAbsYear.value, 1) * 0.24
+  return {
+    backgroundColor: value >= 0
+      ? `rgba(220, 38, 38, ${alpha})`
+      : `rgba(22, 163, 74, ${alpha})`,
+  }
+}
+</script>
+
+<style scoped>
+.compare-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 2px;
+}
+
+.compare-head {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.compare-head h4 {
+  margin: 0 0 4px;
+}
+
+.compare-head .muted {
+  color: #64748b;
+  font-size: 12px;
+  margin: 0;
+}
+
+.compare-head .ok {
+  color: #166534;
+  font-weight: 600;
+}
+
+.compare-head .warn {
+  color: #92400e;
+  font-weight: 600;
+}
+
+.close-btn {
+  background: #fff;
+  border: 1px solid #0f6bdc;
+  border-radius: 8px;
+  color: #0f6bdc;
+  cursor: pointer;
+  padding: 7px 12px;
+}
+
+.compare-basis {
+  color: #64748b;
+  font-size: 11.5px;
+  margin: 0;
+}
+
+.compare-warning {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  color: #92400e;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 9px 12px;
+}
+
+.compare-note {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  color: #166534;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+  padding: 9px 12px;
+}
+
+.table-wrap {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.compare-table,
+.year-table {
+  border-collapse: collapse;
+  font-size: 12px;
+  min-width: 100%;
+}
+
+.compare-table th,
+.compare-table td,
+.year-table th,
+.year-table td {
+  border-bottom: 1px solid #eef2f7;
+  padding: 7px 10px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.compare-table th,
+.year-table th {
+  background: #f8fafc;
+  color: #334155;
+  font-weight: 650;
+  text-align: right;
+}
+
+.compare-table th:first-child,
+.year-table th:first-child,
+.compare-table td.metric-col,
+.year-table td.metric-col {
+  text-align: left;
+}
+
+.metric-col {
+  background: #fff;
+  color: #64748b;
+  font-weight: 600;
+  left: 0;
+  min-width: 112px;
+  position: sticky;
+  z-index: 1;
+}
+
+.compare-table tbody tr:hover td,
+.year-table tbody tr:hover td {
+  background-color: #fcfdff;
+}
+
+.year-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.section-head {
+  align-items: baseline;
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.section-head h5 {
+  margin: 0;
+}
+
+.section-head .muted {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.cohort-score {
+  color: #0f6bdc;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-parts {
+  color: #94a3b8;
+  display: block;
+  font-size: 10px;
+  white-space: normal;
+}
+
+.badge {
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.badge.oos {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.badge.insample {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge.good {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge.warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge.bad {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.badge.muted {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.pos {
+  color: #dc2626;
+  font-weight: 650;
+}
+
+.neg {
+  color: #16a34a;
+  font-weight: 650;
+}
+
+.mut {
+  color: #94a3b8;
+}
+
+.rules-note {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0;
+}
+</style>
