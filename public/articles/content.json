@@ -1,0 +1,78 @@
+{
+  "version": "0.1.0",
+  "generated_at": "2026-12-13T15:59:56.652Z",
+  "site": "https://www.wukongquant.top",
+  "articles": [
+    {
+      "title": "A 股最神秘的买家，今天出手了吗？",
+      "title_em": "出手",
+      "slug": "national-team",
+      "kind": "why",
+      "module": "national-team",
+      "series": "national-team",
+      "themes": [
+        "国家队",
+        "ETF",
+        "方法论"
+      ],
+      "question": "国家队今天出手了吗？",
+      "thesis": "它不预测明天，只回答今天。",
+      "why": "大多数产品只给国家队持仓的存量，我们想给出当天有没有在买的边际证据。",
+      "summary": "我们把国家队留在 ETF 里的脚印，拆成了四层证据。它不预测明天，但它能回答今天。",
+      "published_at": "2026-12-13",
+      "updated_at": "2026-12-13",
+      "data_as_of": "2026-12-04",
+      "boundary": "本文不构成投资建议；历史频数不是概率。",
+      "cover": "/articles/assets/national-team-cover.png",
+      "status": "active",
+      "format": "html",
+      "hero_art": "national-team",
+      "reading_time": 12,
+      "toc": [
+        {
+          "id": "gap",
+          "label": "信息差"
+        },
+        {
+          "id": "evidence",
+          "label": "证据"
+        },
+        {
+          "id": "legs",
+          "label": "两条腿"
+        },
+        {
+          "id": "y2026",
+          "label": 2026
+        },
+        {
+          "id": "ladder",
+          "label": "阶梯"
+        },
+        {
+          "id": "pricing",
+          "label": "价值"
+        }
+      ],
+      "url": "/articles/national-team/",
+      "canonical": "https://www.wukongquant.top/articles/national-team/",
+      "kind_label": "为什么做",
+      "module_title": "国家队动向",
+      "cover_url": "https://www.wukongquant.top/articles/assets/national-team-cover.png"
+    }
+  ],
+  "modules": [
+    {
+      "key": "national-team",
+      "title": "国家队动向",
+      "group": "market",
+      "series": "national-team",
+      "why": "大多数产品只给国家队持仓的存量，我们想给出当天有没有在买的边际证据。",
+      "cta_title": "今天，国家队在不在场？",
+      "cta_body": "免费注册悟空量化，登录后在模块中心申请开通「国家队动向」。",
+      "repo": "quantFinance",
+      "status": "active",
+      "article_count": 1
+    }
+  ]
+}

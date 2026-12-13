@@ -308,7 +308,7 @@
 
         <div class="landing-research">
           <a
-            v-for="article in RESEARCH_ARTICLES"
+            v-for="article in researchArticles"
             :key="article.slug"
             class="landing-research-card"
             :href="article.href"
@@ -514,17 +514,56 @@ const CAPABILITIES = [
   { title: 'AI 投研助手', body: '用自然语言问市场、问持仓、问策略，回答同样落在数据上；它不替你下注，只帮你看清。' },
 ]
 
-const RESEARCH_ARTICLES = [
+const FALLBACK_RESEARCH_ARTICLES = [
   {
     slug: 'national-team',
     href: '/articles/national-team/',
     title: 'A 股最神秘的买家，今天出手了吗？',
     summary: '我们把国家队留在 ETF 里的脚印，拆成了四层证据。它不预测明天，但它能回答今天。',
-    meta: '2026-12 · 国家队 · 12 分钟',
+    meta: '为什么做 · 国家队动向 · 2026-12-13 · 12 分钟',
     cover: '/articles/assets/national-team-cover.png',
     coverAlt: '六个干净 ETF 池的份额撤退与回补曲线',
   },
 ]
+
+const researchArticles = ref(FALLBACK_RESEARCH_ARTICLES)
+
+function normalizeResearchArticle(article) {
+  const meta = [
+    article.kind_label,
+    article.module_title,
+    article.published_at,
+    article.reading_time ? `${article.reading_time} 分钟` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
+  return {
+    slug: article.slug,
+    href: article.url || `/articles/${article.slug}/`,
+    title: article.title,
+    summary: article.summary,
+    meta,
+    cover: article.cover,
+    coverAlt: article.coverAlt || article.title,
+  }
+}
+
+async function loadResearchArticles() {
+  try {
+    const response = await fetch('/articles/content.json', { cache: 'no-store' })
+    if (!response.ok) return
+    const manifest = await response.json()
+    const articles = Array.isArray(manifest?.articles)
+      ? manifest.articles.filter((article) => article?.status === 'active' && article?.slug && article?.title)
+      : []
+    if (!articles.length) return
+    articles.sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
+    researchArticles.value = articles.slice(0, 3).map(normalizeResearchArticle)
+  } catch {
+    // Keep the bundled fallback until the content archive is mounted.
+  }
+}
 
 const root = ref(null)
 const navSolid = ref(false)
@@ -609,6 +648,7 @@ onMounted(() => {
   onScroll()
   setupReveal()
   void loadLiveSignals()
+  void loadResearchArticles()
 
   const hash = window.location.hash.replace(/^#/, '')
   if (hash) {

@@ -100,6 +100,36 @@ describe('LandingPage', () => {
     expect(indexLinks.length).toBeGreaterThan(0)
   })
 
+  it('refreshes research cards from the public content manifest', async () => {
+    PUBLIC_ROUTES['/articles/content.json'] = {
+      articles: [
+        {
+          slug: 'from-manifest',
+          url: '/articles/from-manifest/',
+          title: '来自 manifest 的文章',
+          summary: '这条摘要来自运行时 manifest。',
+          kind_label: '研究',
+          module_title: '测试模块',
+          published_at: '2026-12-14',
+          reading_time: 5,
+          status: 'active',
+          cover: '/articles/assets/national-team-cover.png',
+        },
+      ],
+    }
+
+    const wrapper = mountLanding()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('来自 manifest 的文章')
+    const links = wrapper
+      .findAll('a.landing-research-card')
+      .filter((a) => a.attributes('href') === '/articles/from-manifest/')
+    expect(links.length).toBeGreaterThan(0)
+
+    delete PUBLIC_ROUTES['/articles/content.json']
+  })
+
   it('re-emits login-success so the app shell can take over', async () => {
     const wrapper = mountLanding()
 
