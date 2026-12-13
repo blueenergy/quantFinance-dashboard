@@ -25,6 +25,18 @@
       Cohort 分只在当前这 {{ jobs.length }} 个任务内有效，不能跨窗口/跨 universe 使用。
     </p>
 
+    <section v-if="hasRecommendationSection" class="recommendation-section">
+      <ResearchRecommendationCard
+        v-for="row in recommendationRows"
+        :key="`rec-${row.job.job_id}`"
+        :job="row.job"
+        :recommendation="row.recommendation"
+        :loading="scorecardsLoading && !row.recommendation"
+        :error="!row.recommendation ? scorecardsError : ''"
+        @select="$emit('select-recommendation', { jobId: row.job.job_id, row: $event })"
+      />
+    </section>
+
     <div class="table-wrap">
       <table class="compare-table">
         <thead>
@@ -372,6 +384,7 @@ import {
   researchVerdict,
 } from '../../utils/researchJobView'
 import AppLink from '../common/AppLink.vue'
+import ResearchRecommendationCard from './ResearchRecommendationCard.vue'
 
 const props = defineProps({
   jobs: { type: Array, default: () => [] },
@@ -380,7 +393,7 @@ const props = defineProps({
   scorecardsError: { type: String, default: '' },
 })
 
-defineEmits(['close'])
+defineEmits(['close', 'select-recommendation'])
 
 const evidenceTitle = '证据等级优先使用任务声明的 evaluation_protocol；旧任务按 model_id / 任务名推断'
 
@@ -411,6 +424,15 @@ const clusterRows = computed(() => props.jobs.map((job) => ({
 })))
 const profileRows = computed(() => clusterRows.value.filter((row) => row.card?.profiles))
 const hasProfiles = computed(() => profileRows.value.length > 0)
+const recommendationRows = computed(() => props.jobs.map((job) => ({
+  job,
+  recommendation: clusterScorecardById.value.get(job.job_id)?.recommendation || null,
+})))
+const hasRecommendationSection = computed(() => (
+  props.scorecardsLoading
+  || Boolean(props.scorecardsError)
+  || recommendationRows.value.some((row) => row.recommendation)
+))
 const hasAnyScorecard = computed(() => clusterRows.value.some((row) => row.card))
 const deploymentRows = computed(() => props.jobs.flatMap((job) => {
   const presets = job.deployment?.presets || []
@@ -724,6 +746,12 @@ function yearCellStyle(value) {
 .cluster-section,
 .deployment-section,
 .distribution-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recommendation-section {
   display: flex;
   flex-direction: column;
   gap: 10px;

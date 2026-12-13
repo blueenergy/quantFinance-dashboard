@@ -172,6 +172,43 @@ describe('ResearchComparePanel', () => {
     expect(wrapper.text()).toContain('10 日调仓')
   })
 
+  it('forwards the recommended combo from a scorecard', async () => {
+    const recommendation = {
+      status: 'recommended',
+      deployable: true,
+      score: 80,
+      verdict_reasons: [],
+      warnings: [],
+      group: {
+        size: 3,
+        annualized_excess_median: 0.08,
+        ir_median: 0.4,
+        mdd_median: -0.2,
+        positive_ratio: 1,
+      },
+      row: {
+        combo_key: 'combo-rec',
+        top_n: 10,
+        rebalance_interval_days: 40,
+        variant: 'growth_cycle_neutral',
+        regime_mode: 'bull_g60_else_cash',
+        trailing_stop_pct: null,
+        max_industry_weight: 0.3,
+      },
+    }
+    const scorecards = { 'job-a': { recommendation } }
+    const wrapper = mount(ResearchComparePanel, {
+      props: { jobs: [makeJob(), makeJob({ job_id: 'job-b' })], scorecards },
+    })
+
+    expect(wrapper.text()).toContain('推荐组合')
+    await wrapper.get('.rec-use').trigger('click')
+    expect(wrapper.emitted('select-recommendation')?.[0]?.[0]).toEqual({
+      jobId: 'job-a',
+      row: recommendation.row,
+    })
+  })
+
   it('keeps raw metrics but hides scores when the cohort is not comparable', () => {
     const left = makeJob()
     const right = makeJob({

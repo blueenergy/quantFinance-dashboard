@@ -51,6 +51,7 @@
           :scorecards-loading="compareScorecardsLoading"
           :scorecards-error="compareScorecardsError"
           @close="closeCompare"
+          @select-recommendation="useCompareRecommendation"
         />
       </main>
       <main v-else-if="!selectedJob" class="card detail-card" :class="{ 'mobile-hidden': isNarrow && !mobileShowDetail }">
@@ -241,6 +242,13 @@
               </div>
             </section>
 
+            <ResearchRecommendationCard
+              :recommendation="selectedJobScorecard?.recommendation"
+              :loading="selectedJobScorecardLoading"
+              :error="selectedJobScorecardError"
+              :job="selectedJob"
+              @select="onUseRecommendation"
+            />
             <SweepResultPanel
               v-if="resultRows.length"
               :result-detail="resultDetail"
@@ -253,6 +261,7 @@
               @open-combo="openComboDetail"
               @live-preview="openLivePreview"
             />
+
             <p v-else class="muted">暂无结果。任务完成后会显示。</p>
           </div>
           </main>
@@ -304,7 +313,7 @@
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import '../assets/styles/portfolio-research.css'
 import { listPredictionModels } from '../api/modelTraining'
-import { getPortfolioResearchComboDetail, listSwL1Catalog } from '../api/portfolioResearch'
+import { getPortfolioResearchComboDetail, getPortfolioResearchScorecard, listSwL1Catalog } from '../api/portfolioResearch'
 import { usePortfolioResearchDetail } from '../composables/usePortfolioResearchDetail'
 import { usePortfolioResearchForm } from '../composables/usePortfolioResearchForm'
 import { usePortfolioResearchJobs } from '../composables/usePortfolioResearchJobs'
@@ -326,6 +335,7 @@ import {
 } from '../utils/portfolioResearchView'
 import ResearchJobList from '../components/portfolio/ResearchJobList.vue'
 import ResearchComparePanel from '../components/portfolio/ResearchComparePanel.vue'
+import ResearchRecommendationCard from '../components/portfolio/ResearchRecommendationCard.vue'
 import SweepResultPanel from '../components/portfolio/SweepResultPanel.vue'
 
 const props = defineProps({
@@ -495,6 +505,59 @@ const {
   loading: compareScorecardsLoading,
   error: compareScorecardsError,
 } = useResearchScorecards(computed(() => (compareOpen.value ? compareJobs.value : [])))
+
+const selectedJobScorecard = ref(null)
+const selectedJobScorecardLoading = ref(false)
+const selectedJobScorecardError = ref('')
+let selectedJobScorecardEpoch = 0
+
+async function loadSelectedJobScorecard() {
+  const jobId = selectedJobId.value
+  const resultId = selectedJob.value?.result_id
+  const current = ++selectedJobScorecardEpoch
+  selectedJobScorecard.value = null
+  selectedJobScorecardError.value = ''
+  if (!jobId || !resultId) {
+    selectedJobScorecardLoading.value = false
+    return
+  }
+  selectedJobScorecardLoading.value = true
+  try {
+    const response = await getPortfolioResearchScorecard(jobId)
+    if (selectedJobScorecardEpoch !== current) return
+    selectedJobScorecard.value = response.data
+  } catch (failure) {
+    if (selectedJobScorecardEpoch !== current) return
+    selectedJobScorecardError.value = (
+      failure?.response?.data?.detail
+      || failure.message
+      || '加载推荐组合失败'
+    )
+  } finally {
+    if (selectedJobScorecardEpoch === current) selectedJobScorecardLoading.value = false
+  }
+}
+
+watch(
+  () => [selectedJobId.value, selectedJob.value?.result_id],
+  () => { void loadSelectedJobScorecard() },
+  { immediate: true },
+)
+
+function onUseRecommendation(row) {
+  if (!row) return
+  onSelectResultRow(row)
+  message.value = '已选中推荐组合；可在「候选策略配置」里保存为预设'
+}
+
+async function useCompareRecommendation({ jobId, row }) {
+  if (!jobId || !row) return
+  compareOpen.value = false
+  await selectJob(jobId, { scrollDetail: true })
+  onSelectResultRow(row)
+  message.value = '已选中推荐组合；可在「候选策略配置」里保存为预设'
+}
+
 
 watch(jobs, () => {
   const visibleIds = new Set(jobs.value.map((job) => job.job_id))
