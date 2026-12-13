@@ -35,6 +35,11 @@
         <span v-if="info.stats.low_52w != null" class="gmc-info__stat">52周低 {{ fmtNum(info.stats.low_52w) }}</span>
         <span v-if="info.stats.drawdown_from_high != null" class="gmc-info__stat">距高点 {{ fmtPct(info.stats.drawdown_from_high) }}</span>
         <span v-if="info.stats.vol_20d_ann != null" class="gmc-info__stat">20日年化波动 {{ fmtPct(info.stats.vol_20d_ann) }}</span>
+        <span
+          v-if="correlationText"
+          class="gmc-info__stat"
+          title="与 A 股基准的 60 个共同交易日日收益 Pearson 相关系数"
+        >60日相关性 {{ correlationText }}</span>
         <span v-if="info.data_source" class="gmc-info__stat">数据源 {{ info.data_source }}</span>
         <div v-if="info.related && info.related.length" class="gmc-info__related">
           <span class="gmc-info__related-label">关联：</span>
@@ -243,6 +248,14 @@ const priceLabel = computed(() => {
   if (kind === 'volatility' || kind === 'fx' || kind === 'crypto') return '最新'
   return '收盘'
 })
+
+const correlations = computed(() => (
+  info.value?.correlations?.benchmarks || []
+).filter(item => item.corr != null))
+
+const correlationText = computed(() => correlations.value
+  .map(item => `${item.name_cn} ${item.corr.toFixed(2)}`)
+  .join(' · '))
 
 function fmtChange(value, basis) {
   if (!Number.isFinite(value)) return '-'
