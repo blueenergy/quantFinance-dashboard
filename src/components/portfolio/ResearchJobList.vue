@@ -36,6 +36,10 @@
         >
       </div>
       <div v-if="groups.length" class="group-actions">
+        <label class="show-invalid">
+          <input v-model="showInvalid" type="checkbox">
+          显示无效任务
+        </label>
         <button type="button" class="link-btn" @click="expandAll">全部展开</button>
         <button type="button" class="link-btn" @click="collapseAll">全部收起</button>
       </div>
@@ -71,6 +75,7 @@
               </span>
               <span v-if="group.publishedCount" class="badge published">{{ group.publishedCount }} 预设</span>
               <span v-if="group.runningCount" class="badge running">{{ group.runningCount }} 运行中</span>
+              <span v-if="group.invalidCount" class="badge invalid">{{ group.invalidCount }} 无效</span>
             </span>
           </button>
 
@@ -99,6 +104,10 @@
                   <strong>{{ job.name || job.job_id }}</strong>
                   <span class="badges">
                     <span v-if="job.rerun_of_job_id" class="badge rerun">重跑</span>
+                    <span
+                      v-if="jobDataQuality(job).status === 'invalid'"
+                      class="badge invalid"
+                    >{{ jobDataQuality(job).label || '数据无效' }}</span>
                     <span v-if="job.deployment?.preset_count" class="badge published">
                       预设 {{ job.deployment.preset_count }}
                     </span>
@@ -161,6 +170,8 @@ import {
 } from '../../utils/portfolioResearchView'
 import {
   groupResearchJobs,
+  isInvalidResearchJob,
+  jobDataQuality,
   jobEvidence,
   jobMetrics,
 } from '../../utils/researchJobView'
@@ -188,13 +199,18 @@ const emit = defineEmits([
 ])
 
 const search = ref('')
+const showInvalid = ref(false)
 const expandedGroups = ref(new Set())
 let groupsInitialized = false
 
 const filteredJobs = computed(() => {
+  let rows = props.jobs
+  if (!showInvalid.value) {
+    rows = rows.filter((job) => !isInvalidResearchJob(job))
+  }
   const query = search.value.trim().toLowerCase()
-  if (!query) return props.jobs
-  return props.jobs.filter((job) => {
+  if (!query) return rows
+  return rows.filter((job) => {
     const params = job.params || {}
     const haystack = [
       job.name,
@@ -300,11 +316,13 @@ function collapseAll() {
 }
 
 function isCompareDisabled(job) {
+  if (isInvalidResearchJob(job)) return true
   if (props.compareJobIds.includes(job.job_id)) return false
   return props.compareJobIds.length >= 4
 }
 
 function compareTitle(job) {
+  if (isInvalidResearchJob(job)) return '数据无效，不能加入对比'
   if (props.compareJobIds.includes(job.job_id)) return '移出对比'
   if (props.compareJobIds.length >= 4) return '最多同时对比 4 个任务'
   return '加入横向对比'
@@ -594,6 +612,20 @@ function onWeightEnter(event) {
 .badge.paper {
   background: #f1f5f9;
   color: #334155;
+}
+
+.badge.invalid {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.show-invalid {
+  align-items: center;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 12px;
+  gap: 4px;
 }
 
 .badge.evidence.insample {

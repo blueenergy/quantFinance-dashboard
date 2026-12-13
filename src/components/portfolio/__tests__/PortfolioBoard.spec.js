@@ -74,6 +74,20 @@ describe('PortfolioCard', () => {
     })
     expect(wrapper.text()).toContain('研究')
   })
+
+  it('marks invalid research provenance', () => {
+    const wrapper = mount(PortfolioCard, {
+      props: {
+        card: makeCard({
+          research: {
+            job_id: 'job-1',
+            data_quality: { status: 'invalid', label: 'invalid-hfq' },
+          },
+        }),
+      },
+    })
+    expect(wrapper.text()).toContain('研究无效')
+  })
 })
 
 describe('PortfolioBoard', () => {

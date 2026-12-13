@@ -126,6 +126,52 @@ describe('ResearchComparePanel', () => {
     expect(wrapper.text()).toContain('观察')
   })
 
+  it('describes within-job dispersion and parameter profiles', () => {
+    const scorecards = {
+      'job-a': {
+        row_stats: {
+          rows: 324,
+          excess_p10: -0.09,
+          excess_median: 0.5,
+          excess_p90: 1.2,
+          positive_ratio: 0.84,
+          best_minus_median: 0.7,
+          mdd_median: -0.32,
+        },
+        profiles: {
+          high: {
+            excess_median: 1.0,
+            axes: [
+              { axis: 'regime_mode', value: 'bull_g60_else_cash', share: 1, coverage: 1 },
+              { axis: 'rebalance_interval_days', value: '30.0', share: 0.6, coverage: 1 },
+              { axis: 'top_n', value: '10', share: 0.5, coverage: 1 },
+            ],
+          },
+          low: {
+            excess_median: 0.1,
+            axes: [
+              { axis: 'regime_mode', value: 'off', share: 1, coverage: 1 },
+              { axis: 'rebalance_interval_days', value: '10.0', share: 0.7, coverage: 1 },
+              { axis: 'top_n', value: '20', share: 0.6, coverage: 1 },
+            ],
+          },
+        },
+      },
+    }
+    const wrapper = mount(ResearchComparePanel, {
+      props: { jobs: [makeJob(), makeJob({ job_id: 'job-b', name: 'second' })], scorecards },
+    })
+
+    expect(wrapper.text()).toContain('任务内分布')
+    expect(wrapper.text()).toContain('高收益段')
+    expect(wrapper.text()).toContain('低收益段')
+    expect(wrapper.text()).toContain('bull 满仓')
+    expect(wrapper.text()).toContain('30 日调仓')
+    expect(wrapper.text()).toContain('Top10')
+    expect(wrapper.text()).toContain('regime off')
+    expect(wrapper.text()).toContain('10 日调仓')
+  })
+
   it('keeps raw metrics but hides scores when the cohort is not comparable', () => {
     const left = makeJob()
     const right = makeJob({

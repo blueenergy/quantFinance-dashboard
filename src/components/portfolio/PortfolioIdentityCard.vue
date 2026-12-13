@@ -38,6 +38,9 @@
         </span>
       </span>
       <span v-if="researchStatusLine" class="bt-status">{{ researchStatusLine }}</span>
+      <span v-if="researchInvalid" class="bt-invalid">
+        研究数据无效（{{ research.data_quality.label || 'invalid' }}）
+      </span>
       <AppLink
         v-if="research.job_id"
         class="bt-link"
@@ -123,6 +126,9 @@ const paperLine = computed(() => {
 })
 
 const research = computed(() => props.portfolio.research || null)
+const researchInvalid = computed(() => (
+  research.value?.data_quality?.status === 'invalid'
+))
 
 const researchStatusLine = computed(() => {
   const value = research.value
@@ -333,6 +339,16 @@ onBeforeUnmount(() => {
 .bt-status {
   color: #94a3b8;
   font-size: 11px;
+  white-space: nowrap;
+}
+
+.bt-invalid {
+  background: #fee2e2;
+  border-radius: 3px;
+  color: #991b1b;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
   white-space: nowrap;
 }
 

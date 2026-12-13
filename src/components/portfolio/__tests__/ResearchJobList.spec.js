@@ -90,9 +90,26 @@ describe('ResearchJobList', () => {
     expect(wrapper.text()).not.toContain('clean raw5')
   })
 
+  it('hides invalid jobs by default and shows them on request', async () => {
+    const wrapper = mount(ResearchJobList, {
+      props: {
+        jobs: [
+          makeJob(),
+          makeJob({ job_id: 'bad', name: '[invalid-hfq] bad job' }),
+        ],
+      },
+    })
+    expect(wrapper.text()).not.toContain('bad job')
+    await wrapper.get('.show-invalid input').setValue(true)
+    expect(wrapper.text()).toContain('bad job')
+    expect(wrapper.text()).toContain('invalid-hfq')
+    const badItem = wrapper.findAll('.job-item').find((item) => item.text().includes('bad job'))
+    expect(badItem.get('input[type="checkbox"]').attributes('disabled')).toBeDefined()
+  })
+
   it('emits compare and select events', async () => {
     const wrapper = mount(ResearchJobList, { props: { jobs: [makeJob()] } })
-    await wrapper.get('input[type="checkbox"]').setValue(true)
+    await wrapper.get('.compare-check input').setValue(true)
     expect(wrapper.emitted('toggle-compare')?.[0]?.[0]).toBe('job-a')
 
     await wrapper.get('.job-row').trigger('click')

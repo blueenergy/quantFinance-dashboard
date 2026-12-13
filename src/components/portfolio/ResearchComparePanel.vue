@@ -137,6 +137,64 @@
       </table>
     </div>
 
+    <section class="distribution-section">
+      <div class="section-head">
+        <h5>任务内分布</h5>
+        <span class="muted">全量结果行；不是只看 best_row</span>
+      </div>
+      <div class="table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th class="metric-col">任务</th>
+              <th>样本</th>
+              <th>p10</th>
+              <th>中位</th>
+              <th>p90</th>
+              <th>正比例</th>
+              <th>best−中位</th>
+              <th>MDD 中位</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in clusterRows" :key="row.job.job_id">
+              <td class="metric-col" :title="row.job.name || row.job.job_id">{{ shortName(row.job) }}</td>
+              <td>{{ row.card?.row_stats?.rows ?? '-' }}</td>
+              <td>{{ signedPct(row.card?.row_stats?.excess_p10) }}</td>
+              <td>{{ signedPct(row.card?.row_stats?.excess_median) }}</td>
+              <td>{{ signedPct(row.card?.row_stats?.excess_p90) }}</td>
+              <td>{{ pctOrDash(row.card?.row_stats?.positive_ratio) }}</td>
+              <td>{{ signedPct(row.card?.row_stats?.best_minus_median) }}</td>
+              <td>{{ pctOrDash(row.card?.row_stats?.mdd_median) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-if="hasProfiles" class="profile-grid">
+        <div
+          v-for="row in profileRows"
+          :key="`profile-${row.job.job_id}`"
+          class="profile-card"
+        >
+          <strong>{{ shortName(row.job) }}</strong>
+          <p class="profile-line high">
+            <span class="profile-label">高收益段</span>
+            {{ profileSummary(row.card.profiles.high) }}
+            <em>中位 {{ signedPct(row.card.profiles.high.excess_median) }}</em>
+          </p>
+          <p class="profile-line low">
+            <span class="profile-label">低收益段</span>
+            {{ profileSummary(row.card.profiles.low) }}
+            <em>中位 {{ signedPct(row.card.profiles.low.excess_median) }}</em>
+          </p>
+        </div>
+      </div>
+      <p v-else-if="hasAnyScorecard" class="muted">样本不足以生成参数归因（需 ≥20 行）。</p>
+      <p class="distribution-note">
+        高/低收益段 = 按全量结果行的累计超额取前后各 10%（至少 5 行）；描述的是参数结构，不是随机性。
+      </p>
+    </section>
+
     <section class="cluster-section">
       <div class="section-head">
         <h5>选簇诊断（best_row vs 同结构邻域）</h5>
@@ -163,19 +221,19 @@
           <tbody>
             <tr v-for="row in clusterRows" :key="row.job.job_id">
               <td class="metric-col" :title="row.job.name || row.job.job_id">{{ shortName(row.job) }}</td>
-              <td v-if="row.card">
+              <td v-if="row.card?.cluster">
                 {{ row.card.cluster.size }}
                 <span class="badge" :class="row.card.cluster.stable ? 'good' : 'warning'">
                   {{ row.card.cluster.stable ? '稳定' : '单点/不稳' }}
                 </span>
               </td>
               <td v-else>-</td>
-              <td>{{ signedPct(row.card?.cluster.excess_median) }}</td>
-              <td>{{ signedPct(row.card?.cluster.annualized_excess_median) }}</td>
-              <td>{{ signedPct(row.card?.cluster.candidate_minus_cluster_median) }}</td>
-              <td>{{ pctOrDash(row.card?.cluster.excess_positive_ratio) }}</td>
+              <td>{{ signedPct(row.card?.cluster?.excess_median) }}</td>
+              <td>{{ signedPct(row.card?.cluster?.annualized_excess_median) }}</td>
+              <td>{{ signedPct(row.card?.cluster?.candidate_minus_cluster_median) }}</td>
+              <td>{{ pctOrDash(row.card?.cluster?.excess_positive_ratio) }}</td>
               <td>{{ candidateRankLabel(row.card) }}</td>
-              <td>{{ pctOrDash(row.card?.cluster.mdd_median) }}</td>
+              <td>{{ pctOrDash(row.card?.cluster?.mdd_median) }}</td>
               <td>{{ coverageLabel(row.card?.coverage) }}</td>
               <td>{{ searchSpaceLabel(row.card?.search_space) }}</td>
             </tr>
@@ -351,6 +409,8 @@ const clusterRows = computed(() => props.jobs.map((job) => ({
   job,
   card: clusterScorecardById.value.get(job.job_id) || null,
 })))
+const profileRows = computed(() => clusterRows.value.filter((row) => row.card?.profiles))
+const hasProfiles = computed(() => profileRows.value.length > 0)
 const hasAnyScorecard = computed(() => clusterRows.value.some((row) => row.card))
 const deploymentRows = computed(() => props.jobs.flatMap((job) => {
   const presets = job.deployment?.presets || []
@@ -474,6 +534,49 @@ function presetStatusTone(status) {
   if (value === 'enabled' || value === 'recommended') return 'good'
   if (value === 'draft') return 'warning'
   return 'muted'
+}
+
+function formatProfileValue(value) {
+  const text = String(value ?? '')
+  const numeric = Number(text)
+  if (Number.isFinite(numeric)) {
+    return String(Number(numeric.toFixed(2)))
+  }
+  return text
+}
+
+function formatProfileAxis(item) {
+  const axis = String(item?.axis || '')
+  const value = formatProfileValue(item?.value)
+  if (axis === 'regime_mode') {
+    if (value === 'bull_g60_else_cash' || value.includes('bull')) return 'bull 满仓'
+    if (value === 'off') return 'regime off'
+  }
+  if (axis === 'rebalance_interval_days') return `${value} 日调仓`
+  if (axis === 'top_n') return `Top${value}`
+  if (axis === 'trailing_stop_pct') {
+    if (value === 'None' || value === 'none' || value === '0') return '无止损'
+    return `${Math.round(Number(value) * 100)}% 止盈`
+  }
+  if (axis === 'variant') {
+    if (value === 'growth_cycle_neutral') return '中性'
+    if (value.includes('cap')) return value.replace('growth_cycle_active_', '')
+    if (value.includes('topn')) return 'TopN'
+  }
+  if (axis === 'volatility_mode') return value === 'off' ? '波动率 off' : value
+  if (axis === 'regime_rule') return value.replaceAll('_', ' ')
+  return `${item?.label || axis} ${value}`
+}
+
+function profileSummary(profile) {
+  const axes = (profile?.axes || [])
+    .filter((item) => item.share >= 0.5 && (item.coverage ?? 1) >= 0.8)
+    .sort((left, right) => right.share - left.share)
+    .slice(0, 4)
+  if (!axes.length) return '参数分布较分散'
+  return axes
+    .map((item) => `${formatProfileAxis(item)}（${Math.round(item.share * 100)}%）`)
+    .join(' + ')
 }
 
 function yearCellStyle(value) {
@@ -619,10 +722,68 @@ function yearCellStyle(value) {
 }
 
 .cluster-section,
-.deployment-section {
+.deployment-section,
+.distribution-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.profile-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.profile-card {
+  background: #f8fafc;
+  border: 1px solid #e6eaf0;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.profile-card strong {
+  color: #172033;
+  font-size: 13px;
+}
+
+.profile-line {
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 6px 0 0;
+}
+
+.profile-label {
+  border-radius: 3px;
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  margin-right: 6px;
+  padding: 0 5px;
+}
+
+.profile-line.high .profile-label {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.profile-line.low .profile-label {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.profile-line em {
+  color: #64748b;
+  font-style: normal;
+  margin-left: 6px;
+}
+
+.distribution-note {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0;
 }
 
 .preset-cell {

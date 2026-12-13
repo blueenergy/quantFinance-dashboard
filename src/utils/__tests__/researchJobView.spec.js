@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCohortScorecards,
   groupResearchJobs,
+  isInvalidResearchJob,
+  jobDataQuality,
   jobEvidence,
   jobMetrics,
   researchComparability,
@@ -192,6 +194,43 @@ describe('research job view helpers', () => {
         },
       },
     }).label).toBe('观察')
+  })
+
+  it('marks invalid-hfq jobs and excludes them from group best metrics', () => {
+    const valid = makeJob({ job_id: 'valid', name: 'valid job' })
+    const invalid = makeJob({
+      job_id: 'invalid',
+      name: '[invalid-hfq] bad job',
+      best_row: {
+        annualized_return: 0.3,
+        annualized_index_benchmark_return: 0.03,
+      },
+    })
+    expect(jobDataQuality(invalid).status).toBe('invalid')
+    expect(jobDataQuality(invalid).label).toBe('invalid-hfq')
+    expect(isInvalidResearchJob(invalid)).toBe(true)
+    expect(researchVerdict(invalid).label).toBe('数据无效')
+
+    const groups = groupResearchJobs([valid, invalid])
+    expect(groups[0].invalidCount).toBe(1)
+    expect(groups[0].bestAnnualizedExcess).toBeCloseTo(0.09, 8)
+  })
+
+  it('flags the same study and invalid jobs as not comparable', () => {
+    const left = makeJob({ job_id: 'left', study_key: 'study-1' })
+    const right = makeJob({ job_id: 'right', study_key: 'study-1' })
+    const sameStudy = researchComparability([left, right])
+    expect(sameStudy.comparable).toBe(false)
+    expect(sameStudy.reasons.join(' ')).toContain('同一研究')
+
+    const invalid = makeJob({
+      job_id: 'invalid',
+      name: '[invalid-hfq] bad job',
+      study_key: 'study-2',
+    })
+    const withInvalid = researchComparability([left, invalid])
+    expect(withInvalid.comparable).toBe(false)
+    expect(withInvalid.reasons.join(' ')).toContain('数据无效')
   })
 
   it('scores jobs within a cohort and exposes component breakdown', () => {

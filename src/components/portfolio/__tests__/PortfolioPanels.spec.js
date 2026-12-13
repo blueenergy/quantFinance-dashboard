@@ -376,6 +376,26 @@ describe('PortfolioIdentityCard', () => {
       .toBe('/?tab=portfolio-research&job_id=job-1&result_id=result-1&row_metric=0.3684')
   })
 
+  it('marks invalid research data', () => {
+    const wrapper = mount(PortfolioIdentityCard, {
+      props: {
+        portfolio: {
+          strategy_name: 'invalid research',
+          execution_venue: 'live',
+          params_hash: 'hash-1',
+          params_hash_short: 'hash-1',
+          research: {
+            job_id: 'job-1',
+            data_quality: { status: 'invalid', label: 'invalid-hfq' },
+            metrics: { cumulative_return: 1.75 },
+          },
+        },
+      },
+    })
+    expect(wrapper.text()).toContain('研究数据无效')
+    expect(wrapper.text()).toContain('invalid-hfq')
+  })
+
   it('hides the research line when the portfolio has no research record', () => {
     const wrapper = mount(PortfolioIdentityCard, {
       props: {

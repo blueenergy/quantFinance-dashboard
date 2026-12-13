@@ -86,9 +86,10 @@
       <span v-if="sourceBadge" class="source-badge" :class="sourceBadge.tone">{{ sourceBadge.label }}</span>
       <span
         v-if="card.research?.job_id"
-        class="source-badge research"
+        class="source-badge"
+        :class="card.research?.data_quality?.status === 'invalid' ? 'invalid' : 'research'"
         :title="`研究：${card.research.job_name || card.research.job_id}`"
-      >研究</span>
+      >{{ card.research?.data_quality?.status === 'invalid' ? '研究无效' : '研究' }}</span>
       <span class="enter-hint">点击进入 →</span>
     </footer>
   </article>
@@ -427,6 +428,11 @@ function tone(value) {
 .source-badge.research {
   background: #eef2ff;
   color: #3730a3;
+}
+
+.source-badge.invalid {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .enter-hint {

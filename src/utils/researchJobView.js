@@ -80,6 +80,46 @@ export function researchFamilyKey(job) {
   ])
 }
 
+/**
+ * Data-quality marker for a research job. The backend returns
+ * ``data_quality``; legacy invalid-hfq jobs are also recognised by the manual
+ * ``[invalid-...]`` name prefix.
+ *
+ * @param {object|null|undefined} job
+ */
+export function jobDataQuality(job) {
+  const explicit = job?.data_quality || paramsOf(job).data_quality
+  if (explicit && typeof explicit === 'object' && explicit.status) return explicit
+  if (typeof explicit === 'string' && explicit.trim()) {
+    const value = explicit.trim().toLowerCase()
+    return {
+      status: value.startsWith('invalid') ? 'invalid' : 'valid',
+      reason: value.startsWith('invalid') ? value : null,
+      label: explicit.trim(),
+    }
+  }
+  const name = String(job?.name || '').trim()
+  const lower = name.toLowerCase()
+  if (lower.startsWith('[invalid-hfq]')) {
+    return { status: 'invalid', reason: 'invalid_hfq', label: 'invalid-hfq' }
+  }
+  if (lower.startsWith('[invalid-')) {
+    const closing = name.indexOf(']')
+    const label = closing > 1 ? name.slice(1, closing) : name.slice(1).trim()
+    return {
+      status: 'invalid',
+      reason: label.replaceAll('-', '_').toLowerCase(),
+      label,
+    }
+  }
+  return { status: 'valid', reason: null, label: null }
+}
+
+/** @param {object|null|undefined} job */
+export function isInvalidResearchJob(job) {
+  return jobDataQuality(job).status === 'invalid'
+}
+
 /** @param {object|null|undefined} job */
 export function researchFamilyLabel(job) {
   const params = paramsOf(job)
@@ -193,6 +233,16 @@ export function researchComparability(jobs) {
   if (rows.length < 2) return { comparable: false, reasons: ['至少选择 2 个任务'] }
   const first = comparisonSignature(rows[0])
   const reasons = new Set()
+  const invalidCount = rows.filter(isInvalidResearchJob).length
+  if (invalidCount) reasons.add(`包含 ${invalidCount} 个数据无效任务`)
+  const studyKeys = rows.map((job) => String(job.study_key || '')).filter(Boolean)
+  if (
+    studyKeys.length === rows.length
+    && studyKeys.length >= 2
+    && new Set(studyKeys).size === 1
+  ) {
+    reasons.add('同一研究（rerun/延长窗口），不是独立证据')
+  }
   for (const job of rows.slice(1)) {
     const current = comparisonSignature(job)
     if (current.universe !== first.universe) {
@@ -229,6 +279,14 @@ export function researchComparability(jobs) {
 export function researchVerdict(job, { comparable = true, scorecard = null } = {}) {
   const metrics = jobMetrics(job)
   const evidence = jobEvidence(job)
+  const quality = jobDataQuality(job)
+  if (quality.status === 'invalid') {
+    return {
+      label: '数据无效',
+      tone: 'bad',
+      reasons: [`任务标记 ${quality.label || quality.reason}`],
+    }
+  }
   if (!metrics.hasResult) {
     return { label: '无结果', tone: 'muted', reasons: ['任务尚未产出结果'] }
   }
@@ -384,9 +442,11 @@ export function groupResearchJobs(jobs) {
   const result = [...groups.values()].map((group) => {
     group.jobs.sort(compareByCreatedDesc)
     group.count = group.jobs.length
+    const validJobs = group.jobs.filter((job) => !isInvalidResearchJob(job))
+    group.invalidCount = group.jobs.length - validJobs.length
     group.latestMs = parseJobDate(group.jobs[0]?.created_at)?.getTime() || 0
-    group.bestAnnualizedExcess = maxMetric(group.jobs, (job) => jobMetrics(job).annualizedExcess)
-    const mddValues = group.jobs
+    group.bestAnnualizedExcess = maxMetric(validJobs, (job) => jobMetrics(job).annualizedExcess)
+    const mddValues = validJobs
       .map((job) => jobMetrics(job).maxDrawdown)
       .filter((value) => value != null)
     group.bestDrawdown = mddValues.length ? Math.max(...mddValues) : null
