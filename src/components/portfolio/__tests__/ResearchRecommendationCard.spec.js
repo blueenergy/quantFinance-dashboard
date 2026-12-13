@@ -25,6 +25,12 @@ function makeRecommendation(overrides = {}) {
       trailing_stop_pct: null,
       max_industry_weight: 0.3,
       index_excess_cumulative_return: 0.443,
+      yearly_index_excess: {
+        2023: 0.1703,
+        2024: -0.1142,
+        2025: 0.061,
+        2026: 0.204,
+      },
     },
     ...overrides,
   }
@@ -42,6 +48,10 @@ describe('ResearchRecommendationCard', () => {
     expect(wrapper.text()).toContain('可部署候选')
     expect(wrapper.text()).toContain('簇中位年化超额')
     expect(wrapper.text()).toContain('87.1')
+    expect(wrapper.text()).toContain('2024')
+    expect(wrapper.text()).toContain('-11.42%')
+    expect(wrapper.text()).toContain('后段 2/2 年为正')
+    expect(wrapper.text()).toContain('不能替代真正的样本外验证')
 
     await wrapper.get('.rec-use').trigger('click')
     expect(wrapper.emitted('select')?.[0]?.[0]).toEqual(recommendation.row)

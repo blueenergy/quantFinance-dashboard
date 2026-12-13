@@ -16,6 +16,21 @@
 
     <template v-if="recommendation.status === 'recommended' && recommendation.row">
       <p class="rec-combo">{{ comboLabel }}</p>
+      <div v-if="yearlyRows.length" class="rec-yearly">
+        <span class="rec-yearly-label">逐年超额（样本内）</span>
+        <span
+          v-for="item in yearlyRows"
+          :key="item.year"
+          class="rec-year"
+          :class="item.value > 0 ? 'pos' : 'neg'"
+        >{{ item.year }} {{ signedPct(item.value) }}</span>
+        <span v-if="lateHalf" class="rec-yearly-late">
+          后段 {{ lateHalf.positive }}/{{ lateHalf.total }} 年为正
+        </span>
+      </div>
+      <p v-if="yearlyRows.length" class="rec-oos-note">
+        这是样本内逐年表现，不能替代真正的样本外验证；要验证后段，需要单独的 OOS 运行。
+      </p>
       <div class="rec-metrics">
         <span><em>簇中位年化超额</em>{{ signedPct(group.annualized_excess_median) }}</span>
         <span><em>簇中位 IR</em>{{ num(group.ir_median) }}</span>
@@ -55,6 +70,24 @@ defineEmits(['select'])
 const group = computed(() => props.recommendation?.group || {})
 const verdictReasons = computed(() => props.recommendation?.verdict_reasons || [])
 const warnings = computed(() => props.recommendation?.warnings || [])
+
+const yearlyRows = computed(() => {
+  const values = props.recommendation?.row?.yearly_index_excess || {}
+  return Object.entries(values)
+    .map(([year, value]) => ({ year, value: Number(value) }))
+    .filter((item) => Number.isFinite(item.value))
+    .sort((left, right) => left.year.localeCompare(right.year))
+})
+
+const lateHalf = computed(() => {
+  if (!yearlyRows.value.length) return null
+  const cut = Math.ceil(yearlyRows.value.length / 2)
+  const later = yearlyRows.value.slice(-cut)
+  return {
+    total: later.length,
+    positive: later.filter((item) => item.value > 0).length,
+  }
+})
 
 const statusTone = computed(() => {
   if (!props.recommendation) return ''
@@ -208,6 +241,48 @@ function pctOrDash(value) {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
+}
+
+.rec-yearly {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.rec-yearly-label {
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rec-year {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.rec-year.pos {
+  color: #dc2626;
+}
+
+.rec-year.neg {
+  color: #16a34a;
+}
+
+.rec-yearly-late {
+  background: #f1f5f9;
+  border-radius: 3px;
+  color: #475569;
+  font-size: 11px;
+  padding: 0 6px;
+}
+
+.rec-oos-note {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 0;
 }
 
 .rec-metrics span {
