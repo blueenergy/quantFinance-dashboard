@@ -16,6 +16,14 @@ export function rerunPortfolioResearchJob(jobId, data = {}) {
   return request({ url: `/portfolio-research/jobs/${jobId}/rerun`, method: 'post', data })
 }
 
+export function createPortfolioResearchOosValidation(jobId, data) {
+  return request({
+    url: `/portfolio-research/jobs/${jobId}/oos-validation`,
+    method: 'post',
+    data,
+  })
+}
+
 export function deletePortfolioResearchJob(jobId) {
   return request({ url: `/portfolio-research/jobs/${jobId}`, method: 'delete' })
 }

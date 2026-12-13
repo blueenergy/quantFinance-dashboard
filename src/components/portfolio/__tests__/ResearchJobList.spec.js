@@ -107,6 +107,13 @@ describe('ResearchJobList', () => {
     expect(badItem.get('input[type="checkbox"]').attributes('disabled')).toBeDefined()
   })
 
+  it('shows the OOS validation badge', () => {
+    const wrapper = mount(ResearchJobList, {
+      props: { jobs: [makeJob({ job_kind: 'oos_validation' })] },
+    })
+    expect(wrapper.text()).toContain('OOS 验证')
+  })
+
   it('emits compare and select events', async () => {
     const wrapper = mount(ResearchJobList, { props: { jobs: [makeJob()] } })
     await wrapper.get('.compare-check input').setValue(true)

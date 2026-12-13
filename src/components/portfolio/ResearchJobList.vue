@@ -104,6 +104,7 @@
                   <strong>{{ job.name || job.job_id }}</strong>
                   <span class="badges">
                     <span v-if="job.rerun_of_job_id" class="badge rerun">重跑</span>
+                    <span v-if="job.job_kind === 'oos_validation'" class="badge oos">OOS 验证</span>
                     <span
                       v-if="jobDataQuality(job).status === 'invalid'"
                       class="badge invalid"
@@ -317,12 +318,14 @@ function collapseAll() {
 
 function isCompareDisabled(job) {
   if (isInvalidResearchJob(job)) return true
+  if (job.job_kind === 'oos_validation') return true
   if (props.compareJobIds.includes(job.job_id)) return false
   return props.compareJobIds.length >= 4
 }
 
 function compareTitle(job) {
   if (isInvalidResearchJob(job)) return '数据无效，不能加入对比'
+  if (job.job_kind === 'oos_validation') return 'OOS 验证任务单独查看，不参与横向对比'
   if (props.compareJobIds.includes(job.job_id)) return '移出对比'
   if (props.compareJobIds.length >= 4) return '最多同时对比 4 个任务'
   return '加入横向对比'
@@ -597,6 +600,11 @@ function onWeightEnter(event) {
 .badge.rerun {
   background: #f1f5f9;
   color: #475569;
+}
+
+.badge.oos {
+  background: #e0e7ff;
+  color: #3730a3;
 }
 
 .badge.published {

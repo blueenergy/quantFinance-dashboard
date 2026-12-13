@@ -34,6 +34,7 @@
         :loading="scorecardsLoading && !row.recommendation"
         :error="!row.recommendation ? scorecardsError : ''"
         @select="$emit('select-recommendation', { jobId: row.job.job_id, row: $event })"
+        @create-oos="$emit('create-oos', { job: row.job, row: $event })"
       />
     </section>
 
@@ -393,7 +394,7 @@ const props = defineProps({
   scorecardsError: { type: String, default: '' },
 })
 
-defineEmits(['close', 'select-recommendation'])
+defineEmits(['close', 'select-recommendation', 'create-oos'])
 
 const evidenceTitle = '证据等级优先使用任务声明的 evaluation_protocol；旧任务按 model_id / 任务名推断'
 

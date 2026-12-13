@@ -52,6 +52,7 @@
           :scorecards-error="compareScorecardsError"
           @close="closeCompare"
           @select-recommendation="useCompareRecommendation"
+          @create-oos="openOosValidationFromCompare"
         />
       </main>
       <main v-else-if="!selectedJob" class="card detail-card" :class="{ 'mobile-hidden': isNarrow && !mobileShowDetail }">
@@ -243,11 +244,19 @@
             </section>
 
             <ResearchRecommendationCard
+              v-if="selectedJob?.job_kind !== 'oos_validation'"
               :recommendation="selectedJobScorecard?.recommendation"
               :loading="selectedJobScorecardLoading"
               :error="selectedJobScorecardError"
               :job="selectedJob"
               @select="onUseRecommendation"
+              @create-oos="openOosValidation"
+            />
+            <ResearchOosComparisonCard
+              v-if="selectedJob?.job_kind === 'oos_validation'"
+              :comparison="selectedJobScorecard?.oos_comparison"
+              :loading="selectedJobScorecardLoading"
+              :error="selectedJobScorecardError"
             />
             <SweepResultPanel
               v-if="resultRows.length"
@@ -306,6 +315,16 @@
       :num="num"
       @close="livePreviewOpen = false"
     />
+
+    <ResearchOosValidationModal
+      :open="oosModalOpen"
+      :job="oosSourceJob"
+      :row="oosRow"
+      :submitting="oosSubmitting"
+      :error="oosError"
+      @close="oosModalOpen = false"
+      @submit="submitOosValidation"
+    />
   </section>
 </template>
 
@@ -313,7 +332,7 @@
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import '../assets/styles/portfolio-research.css'
 import { listPredictionModels } from '../api/modelTraining'
-import { getPortfolioResearchComboDetail, getPortfolioResearchScorecard, listSwL1Catalog } from '../api/portfolioResearch'
+import { createPortfolioResearchOosValidation, getPortfolioResearchComboDetail, getPortfolioResearchScorecard, listSwL1Catalog } from '../api/portfolioResearch'
 import { usePortfolioResearchDetail } from '../composables/usePortfolioResearchDetail'
 import { usePortfolioResearchForm } from '../composables/usePortfolioResearchForm'
 import { usePortfolioResearchJobs } from '../composables/usePortfolioResearchJobs'
@@ -336,6 +355,8 @@ import {
 import ResearchJobList from '../components/portfolio/ResearchJobList.vue'
 import ResearchComparePanel from '../components/portfolio/ResearchComparePanel.vue'
 import ResearchRecommendationCard from '../components/portfolio/ResearchRecommendationCard.vue'
+import ResearchOosValidationModal from '../components/portfolio/ResearchOosValidationModal.vue'
+import ResearchOosComparisonCard from '../components/portfolio/ResearchOosComparisonCard.vue'
 import SweepResultPanel from '../components/portfolio/SweepResultPanel.vue'
 
 const props = defineProps({
@@ -556,6 +577,54 @@ async function useCompareRecommendation({ jobId, row }) {
   await selectJob(jobId, { scrollDetail: true })
   onSelectResultRow(row)
   message.value = '已选中推荐组合；可在「候选策略配置」里保存为预设'
+}
+
+const oosModalOpen = ref(false)
+const oosSubmitting = ref(false)
+const oosError = ref('')
+const oosRow = ref(null)
+const oosSourceJob = ref(null)
+
+function openOosValidation(row) {
+  if (!selectedJob.value?.job_id || !row) return
+  oosSourceJob.value = selectedJob.value
+  oosRow.value = row
+  oosError.value = ''
+  oosModalOpen.value = true
+}
+
+function openOosValidationFromCompare({ job, row }) {
+  if (!job?.job_id || !row) return
+  oosSourceJob.value = job
+  oosRow.value = row
+  oosError.value = ''
+  oosModalOpen.value = true
+}
+
+async function submitOosValidation(payload) {
+  const job = oosSourceJob.value
+  const row = oosRow.value
+  if (!job?.job_id || !row) return
+  oosSubmitting.value = true
+  oosError.value = ''
+  try {
+    const response = await createPortfolioResearchOosValidation(job.job_id, {
+      row,
+      ...payload,
+    })
+    const newJobId = response.data?.job_id
+    compareOpen.value = false
+    oosModalOpen.value = false
+    oosRow.value = null
+    oosSourceJob.value = null
+    message.value = 'OOS 验证任务已创建；完成后可在任务详情查看 holdout 结果'
+    await loadJobs()
+    if (newJobId) await selectJob(newJobId, { scrollDetail: true })
+  } catch (failure) {
+    oosError.value = formatResearchApiError(failure, '创建 OOS 验证任务失败')
+  } finally {
+    oosSubmitting.value = false
+  }
 }
 
 

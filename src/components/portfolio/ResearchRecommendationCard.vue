@@ -47,6 +47,13 @@
         <button type="button" class="rec-use" @click="$emit('select', recommendation.row)">
           采用推荐组合（选为候选）
         </button>
+        <button
+          type="button"
+          class="rec-oos"
+          @click="$emit('create-oos', recommendation.row)"
+        >
+          创建 OOS 验证
+        </button>
         <span class="rec-hint">选中后可继续保存为预设；不会自动部署</span>
       </div>
     </template>
@@ -65,7 +72,7 @@ const props = defineProps({
   job: { type: Object, default: null },
 })
 
-defineEmits(['select'])
+defineEmits(['select', 'create-oos'])
 
 const group = computed(() => props.recommendation?.group || {})
 const verdictReasons = computed(() => props.recommendation?.verdict_reasons || [])
@@ -324,6 +331,16 @@ function pctOrDash(value) {
   border: 1px solid #111827;
   border-radius: 6px;
   color: #fff;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 7px 12px;
+}
+
+.rec-oos {
+  background: #fff;
+  border: 1px solid #0f6bdc;
+  border-radius: 6px;
+  color: #0f6bdc;
   cursor: pointer;
   font-weight: 600;
   padding: 7px 12px;

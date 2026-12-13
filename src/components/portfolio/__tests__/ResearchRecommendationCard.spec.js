@@ -55,6 +55,9 @@ describe('ResearchRecommendationCard', () => {
 
     await wrapper.get('.rec-use').trigger('click')
     expect(wrapper.emitted('select')?.[0]?.[0]).toEqual(recommendation.row)
+
+    await wrapper.get('.rec-oos').trigger('click')
+    expect(wrapper.emitted('create-oos')?.[0]?.[0]).toEqual(recommendation.row)
   })
 
   it('marks a non-deployable recommendation as observation-only', () => {

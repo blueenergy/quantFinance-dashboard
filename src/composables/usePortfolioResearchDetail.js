@@ -65,11 +65,15 @@ export function usePortfolioResearchDetail({
       || 'fixed_top_n'
   ))
   const publishSupported = computed(() => {
+    if (selectedJob.value?.job_kind === 'oos_validation') return false
     if (researchSelectionMode.value === 'dynamic_score_threshold') return false
     const scoreType = candidateConfig.value?.score_type
     return !scoreType || ['growth_cycle_weighted', 'weighted_score'].includes(scoreType)
   })
   const publishDisabledReason = computed(() => {
+    if (selectedJob.value?.job_kind === 'oos_validation') {
+      return 'OOS 验证任务只用于验证，不能再发布预设。'
+    }
     if (publishSupported.value) return ''
     if (researchSelectionMode.value === 'dynamic_score_threshold') {
       return '动态评分阈值研究暂不能发布为参数预设；后端也会拒绝该操作。'

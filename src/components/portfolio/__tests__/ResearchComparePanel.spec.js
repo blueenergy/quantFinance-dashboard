@@ -207,6 +207,10 @@ describe('ResearchComparePanel', () => {
       jobId: 'job-a',
       row: recommendation.row,
     })
+
+    await wrapper.get('.rec-oos').trigger('click')
+    expect(wrapper.emitted('create-oos')?.[0]?.[0]?.job?.job_id).toBe('job-a')
+    expect(wrapper.emitted('create-oos')?.[0]?.[0]?.row).toEqual(recommendation.row)
   })
 
   it('keeps raw metrics but hides scores when the cohort is not comparable', () => {
