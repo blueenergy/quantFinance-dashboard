@@ -538,6 +538,12 @@
             <p v-if="isPreOpenReport" class="report-caveat">
               ⚠️ 盘前报告：文中提到的“上证指数”等 A 股涨跌，均为<strong>上一交易日收盘</strong>数据，不代表今日开盘表现。
             </p>
+            <p v-else-if="isNonTradingDayReport" class="report-caveat">
+              ⚠️ {{ aShareSessionLabel || 'A股休市' }}：文中提到的“上证指数”等 A 股涨跌，均为<strong>上一交易日<template v-if="aSharePreviousTradeDate">（{{ aSharePreviousTradeDate }}）</template>收盘</strong>数据；本报告为下一交易日<template v-if="aShareNextTradeDate">（{{ aShareNextTradeDate }}）</template>开盘展望，不代表今日行情。
+            </p>
+            <p v-else-if="isLunchBreakReport" class="report-caveat">
+              ⚠️ A股午间休市：文中提到的 A 股指数为<strong>上午收盘</strong>数据，不是全天收盘或最新盘中。
+            </p>
           </div>
 
           <div v-if="watchdogAlert" class="stale-report-alert">
@@ -982,12 +988,39 @@ const liveSourceNote = computed(() => liveDashboardPayload.value?.source_note ||
 
 const analysisTimestamp = computed(() => analysisResult.value?.analyzed_at || analysisResult.value?.timestamp)
 
+const aShareSession = computed(() => analysisResult.value?.market_context?.a_share_session || null)
+const aShareSessionLabel = computed(() => {
+  const ctx = analysisResult.value?.market_context
+  if (ctx?.a_share_session_label) return ctx.a_share_session_label
+  const labels = {
+    pre_open: '盘前',
+    trading: '交易中',
+    lunch_break: '午间休市',
+    closed: '已收盘',
+    non_trading_day: '休市'
+  }
+  return labels[ctx?.a_share_session] || ''
+})
+const aSharePreviousTradeDate = computed(
+  () =>
+    analysisResult.value?.market_context?.a_share_previous_trade_date ||
+    analysisResult.value?.market_context?.a_share_reference_trade_date ||
+    ''
+)
+const aShareNextTradeDate = computed(
+  () => analysisResult.value?.market_context?.a_share_next_trade_date || ''
+)
+const isNonTradingDayReport = computed(() => aShareSession.value === 'non_trading_day')
+const isLunchBreakReport = computed(() => aShareSession.value === 'lunch_break')
+
 const isPreOpenReport = computed(() => {
   const ctx = analysisResult.value?.market_context
   if (ctx?.a_share_session) return ctx.a_share_session === 'pre_open'
   if (!analysisTimestamp.value) return false
   const d = new Date(analysisTimestamp.value)
   if (Number.isNaN(d.getTime())) return false
+  // 老文档没有 market_context 时，至少别把周末报告误判成盘前。
+  if (d.getDay() === 0 || d.getDay() === 6) return false
   return d.getHours() < 9 || (d.getHours() === 9 && d.getMinutes() < 30)
 })
 
