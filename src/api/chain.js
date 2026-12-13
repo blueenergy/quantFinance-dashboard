@@ -23,3 +23,12 @@ export async function getChain(chain, version) {
     params: version ? { version } : undefined,
   })
 }
+
+export async function simulateChain(chain, version, body) {
+  return unwrapData({
+    url: `/chain/${encodeURIComponent(chain)}/simulate`,
+    method: 'post',
+    params: version ? { version } : undefined,
+    data: body,
+  })
+}

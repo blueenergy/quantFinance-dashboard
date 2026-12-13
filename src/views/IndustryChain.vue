@@ -29,6 +29,38 @@
       </div>
     </header>
 
+    <div class="sim-bar">
+      <span class="sim-title">事件模拟</span>
+      <select v-model="simNodeId" class="chain-select" @change="clearSimulation">
+        <option value="">选择冲击节点</option>
+        <option v-for="node in nodes" :key="node.id" :value="node.id">
+          {{ node.name }} ({{ node.id }})
+        </option>
+      </select>
+      <select v-model="simType" class="chain-select">
+        <option value="supply">供给冲击</option>
+        <option value="cost">成本冲击</option>
+        <option value="price">价格冲击</option>
+      </select>
+      <label class="sim-shock">
+        <input v-model.number="simShockPct" type="number" min="0.1" max="200" step="0.5" />
+        %
+      </label>
+      <button class="ghost-btn primary" type="button" :disabled="!simNodeId || simLoading" @click="runSimulation">
+        {{ simLoading ? '模拟中…' : '模拟' }}
+      </button>
+      <button v-if="simResult" class="ghost-btn" type="button" @click="clearSimulation">清除</button>
+      <span v-if="simError" class="sim-error">{{ simError }}</span>
+      <span v-if="simResult" class="sim-meta">
+        到达 {{ simResult.nodes_reached }} 个节点 ·
+        {{ simTypeLabel(simResult.shock_type) }} {{ formatPct(simResult.shock) }}
+      </span>
+      <span v-if="simResult" class="sim-legend">
+        <i class="dot impact-pos"></i>受益
+        <i class="dot impact-neg"></i>承压
+      </span>
+    </div>
+
     <div v-if="loading" class="state">产业链图谱加载中…</div>
     <div v-else-if="error" class="state error">{{ error }}</div>
     <div v-else-if="!payload" class="state">暂无产业链数据</div>
@@ -61,7 +93,7 @@
               :key="`${edge.from}->${edge.to}`"
               :d="edgePath(edge)"
               fill="none"
-              :stroke="edge.relation === 'recycle_of' ? '#ef4444' : '#94a3b8'"
+              :stroke="edgeStroke(edge)"
               :stroke-width="edgeWidth(edge)"
               :stroke-dasharray="edge.relation === 'recycle_of' ? '5 4' : ''"
               marker-end="url(#chain-arrow)"
@@ -80,7 +112,7 @@
               :width="NODE_W"
               :height="NODE_H"
               rx="8"
-              fill="#ffffff"
+              :fill="nodeFill(node)"
               :stroke="node.covered ? layerColor(node.layer) : '#ef4444'"
               :stroke-width="nodeOpacity(node) > 0.5 ? 2 : 1"
               :stroke-dasharray="node.covered ? '' : '4 3'"
@@ -91,6 +123,18 @@
             </text>
             <text x="10" y="38" font-size="10" fill="#64748b" :opacity="nodeOpacity(node)">
               {{ node.companies.length }} 家 · {{ node.io_sector || '无部门' }}
+            </text>
+            <text
+              v-if="simImpact(node.id) !== null"
+              :x="NODE_W - 26"
+              y="20"
+              text-anchor="end"
+              font-size="11"
+              font-weight="600"
+              :fill="simImpact(node.id) >= 0 ? '#b91c1c' : '#15803d'"
+              :opacity="nodeOpacity(node)"
+            >
+              {{ formatPct(simImpact(node.id)) }}
             </text>
             <circle
               :cx="NODE_W - 14"
@@ -104,12 +148,53 @@
       </div>
 
       <aside class="detail-panel">
+        <template v-if="simResult">
+          <h3>事件模拟结果</h3>
+          <p class="muted">
+            冲击 {{ simResult.event_name }}（{{ simResult.event_node }}） ·
+            {{ simTypeLabel(simResult.shock_type) }} {{ formatPct(simResult.shock) }} ·
+            到达 {{ simResult.nodes_reached }} 个节点
+          </p>
+
+          <h4>按环节累计</h4>
+          <div v-for="(value, stage) in simResult.by_stage" :key="`stage-${stage}`" class="impact-row">
+            <span>{{ stage }}</span>
+            <span :class="value >= 0 ? 'impact-pos-text' : 'impact-neg-text'">{{ formatPct(value) }}</span>
+          </div>
+
+          <h4>受影响节点（前 {{ topImpacts.length }}）</h4>
+          <div
+            v-for="row in topImpacts"
+            :key="`impact-${row.node_id}`"
+            class="impact-row clickable"
+            :class="{ active: row.node_id === selectedId }"
+            @click="selectNode(row.node_id)"
+          >
+            <span>{{ row.name }}<small class="muted"> · {{ row.stage }}</small></span>
+            <span :class="row.impact >= 0 ? 'impact-pos-text' : 'impact-neg-text'">
+              {{ formatPct(row.impact) }}
+            </span>
+          </div>
+          <p class="muted hint">
+            红=受益（涨价），绿=承压（成本上升）；浅色为传导衰减后的间接影响。再次点「清除」退出模拟。
+          </p>
+        </template>
+
         <template v-if="selectedNode">
           <h3>
             {{ selectedNode.name }}
             <span class="tag">{{ selectedNode.layer_name }}</span>
           </h3>
           <p class="muted">{{ selectedNode.id }} · {{ selectedNode.io_sector || '无部门' }}</p>
+
+          <template v-if="selectedImpact">
+            <h4>模拟冲击</h4>
+            <p class="muted">
+              影响 {{ formatPct(selectedImpact.impact) }} ·
+              {{ selectedImpact.stage }} · 深度 {{ selectedImpact.depth }}
+            </p>
+            <div class="edge-row">路径：{{ selectedImpact.path.map(nodeName).join(' → ') }}</div>
+          </template>
 
           <h4>公司映射（{{ selectedNode.companies.length }}）</h4>
           <div
@@ -147,7 +232,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getChain, getChainList } from '../api/chain'
+import { getChain, getChainList, simulateChain } from '../api/chain'
 
 const pageRef = ref(null)
 const isFullscreen = ref(false)
@@ -174,6 +259,14 @@ const error = ref('')
 const query = ref('')
 const onlyCovered = ref(false)
 const selectedId = ref(null)
+
+const simNodeId = ref('')
+const simType = ref('supply')
+const simShockPct = ref(5)
+const simResult = ref(null)
+const simLoading = ref(false)
+const simError = ref('')
+const SIM_META = { supply: '供给冲击', cost: '成本冲击', price: '价格冲击' }
 
 const nodes = computed(() => payload.value?.nodes || [])
 const edges = computed(() => payload.value?.edges || [])
@@ -243,6 +336,48 @@ const outgoing = computed(() => (
 const incoming = computed(() => (
   selectedId.value ? edges.value.filter((edge) => edge.to === selectedId.value) : []
 ))
+
+const impactById = computed(() => {
+  const map = {}
+  ;(simResult.value?.impacts || []).forEach((row) => { map[row.node_id] = row })
+  return map
+})
+const maxAbsImpact = computed(() => {
+  const values = (simResult.value?.impacts || []).map((row) => Math.abs(row.impact))
+  return values.length ? Math.max(...values) : 0
+})
+const topImpacts = computed(() => {
+  const eventNode = simResult.value?.event_node
+  return (simResult.value?.impacts || [])
+    .filter((row) => row.node_id !== eventNode)
+    .slice(0, 10)
+})
+const selectedImpact = computed(() => (
+  selectedId.value ? impactById.value[selectedId.value] || null : null
+))
+
+function simImpact(nodeId) {
+  const row = impactById.value[nodeId]
+  return row ? row.impact : null
+}
+
+function nodeFill(node) {
+  const value = simImpact(node.id)
+  if (value === null || !maxAbsImpact.value) return '#ffffff'
+  const strength = Math.min(1, Math.abs(value) / maxAbsImpact.value)
+  const alpha = 0.12 + strength * 0.5
+  return value >= 0 ? `rgba(220, 38, 38, ${alpha})` : `rgba(22, 163, 74, ${alpha})`
+}
+
+function simTypeLabel(value) {
+  return SIM_META[value] || value
+}
+
+function formatPct(value) {
+  if (value === null || value === undefined) return '-'
+  const pct = value * 100
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`
+}
 
 function position(node) {
   return positions.value[node.id] || { x: 0, y: 0 }
@@ -321,6 +456,46 @@ function clearSelection() {
   selectedId.value = null
 }
 
+function edgeStroke(edge) {
+  if (edge.relation === 'recycle_of') return '#ef4444'
+  const targetImpact = simImpact(edge.to)
+  if (simResult.value && targetImpact !== null) {
+    return targetImpact >= 0 ? '#dc2626' : '#16a34a'
+  }
+  return '#94a3b8'
+}
+
+function clearSimulation() {
+  simResult.value = null
+  simError.value = ''
+}
+
+async function runSimulation() {
+  if (!simNodeId.value) return
+  const [chain, version] = chainKey.value.split('|')
+  if (!chain) return
+  simLoading.value = true
+  simError.value = ''
+  try {
+    const shock = Number(simShockPct.value) / 100
+    if (!Number.isFinite(shock) || shock <= 0) {
+      throw new Error('冲击幅度需大于 0')
+    }
+    simResult.value = await simulateChain(chain, version, {
+      node_id: simNodeId.value,
+      shock,
+      shock_type: simType.value,
+      pass_through: 0.6,
+      max_depth: 6,
+    })
+  } catch (simFailure) {
+    simResult.value = null
+    simError.value = simFailure?.message || '模拟失败'
+  } finally {
+    simLoading.value = false
+  }
+}
+
 function formatConfidence(value) {
   return value == null ? '-' : Number(value).toFixed(2)
 }
@@ -379,6 +554,8 @@ async function onChainChange() {
   loading.value = true
   error.value = ''
   selectedId.value = null
+  simNodeId.value = ''
+  clearSimulation()
   try {
     payload.value = await getChain(chain, version)
   } catch (loadError) {
@@ -577,5 +754,91 @@ onBeforeUnmount(() => {
 }
 .hint {
   margin-top: 12px;
+}
+.sim-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+.sim-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+}
+.sim-shock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #475569;
+}
+.sim-shock input {
+  width: 76px;
+  padding: 5px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.ghost-btn.primary {
+  border-color: #2563eb;
+  color: #ffffff;
+  background: #2563eb;
+}
+.ghost-btn.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.sim-error {
+  font-size: 12px;
+  color: #b91c1c;
+}
+.sim-meta {
+  font-size: 12px;
+  color: #64748b;
+}
+.sim-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+.dot.impact-pos {
+  background: #dc2626;
+}
+.dot.impact-neg {
+  background: #16a34a;
+}
+.impact-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed #e2e8f0;
+  font-size: 12px;
+  color: #0f172a;
+}
+.impact-row.clickable {
+  cursor: pointer;
+}
+.impact-row.clickable:hover {
+  background: #f1f5f9;
+}
+.impact-row.active {
+  background: #eef2ff;
+}
+.impact-pos-text {
+  color: #b91c1c;
+  font-weight: 600;
+}
+.impact-neg-text {
+  color: #15803d;
+  font-weight: 600;
 }
 </style>
