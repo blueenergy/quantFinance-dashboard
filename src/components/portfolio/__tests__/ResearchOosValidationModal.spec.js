@@ -6,7 +6,7 @@ const job = {
   job_id: 'job-source',
   name: 'source research',
   start_date: '20230101',
-  end_date: '20261108',
+  end_date: '20251128',
 }
 const row = {
   top_n: 10,
@@ -16,27 +16,42 @@ const row = {
   trailing_stop_pct: null,
 }
 
+const todayIso = new Date().toISOString().slice(0, 10)
+
 describe('ResearchOosValidationModal', () => {
-  it('defaults the holdout window to the last year of the source job', async () => {
+  it('uses the source job as the selection window and defaults the holdout after it', async () => {
     const wrapper = mount(ResearchOosValidationModal, { props: { open: true, job, row } })
     const dates = wrapper.findAll('input[type="date"]')
-    expect(dates[0].element.value).toBe('2025-01-01')
-    expect(dates[1].element.value).toBe('2026-11-08')
-    expect(wrapper.text()).toContain('2023-01-01 → 2024-12-31')
+    expect(dates[0].element.value).toBe('2025-11-29')
+    expect(dates[1].element.value).toBe(todayIso)
+    expect(wrapper.text()).toContain('2023-01-01 → 2025-11-28')
 
     await wrapper.get('.primary').trigger('click')
     expect(wrapper.emitted('submit')?.[0]?.[0]).toEqual({
       selection_start_date: '2023-01-01',
-      selection_end_date: '2024-12-31',
-      holdout_start_date: '2025-01-01',
-      holdout_end_date: '2026-11-08',
+      selection_end_date: '2025-11-28',
+      holdout_start_date: '2025-11-29',
+      holdout_end_date: todayIso,
     })
   })
 
-  it('disables submission when the holdout end is before the start', async () => {
+  it('disables submission when the holdout starts before the selection ends', async () => {
     const wrapper = mount(ResearchOosValidationModal, { props: { open: true, job, row } })
-    await wrapper.findAll('input[type="date"]')[1].setValue('2024-12-01')
+    await wrapper.findAll('input[type="date"]')[0].setValue('2025-06-01')
     expect(wrapper.get('.primary').attributes('disabled')).toBeDefined()
+  })
+
+  it('blocks a holdout window with no available data', async () => {
+    const wrapper = mount(ResearchOosValidationModal, { props: { open: true, job, row } })
+    await wrapper.findAll('input[type="date"]')[1].setValue('2099-12-31')
+    expect(wrapper.get('.primary').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('没有 holdout 窗口')
+  })
+
+  it('warns when the holdout is shorter than the rebalance cycle', async () => {
+    const wrapper = mount(ResearchOosValidationModal, { props: { open: true, job, row } })
+    await wrapper.findAll('input[type="date"]')[1].setValue('2025-12-20')
+    expect(wrapper.text()).toContain('短于该组合的调仓周期')
   })
 
   it('emits close', async () => {

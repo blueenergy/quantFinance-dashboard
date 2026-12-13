@@ -4,7 +4,7 @@
       <header class="modal-head">
         <div>
           <h3>创建 OOS 验证</h3>
-          <p class="muted">只跑选中的这一组参数，固定 holdout 窗口；不再扫网格。</p>
+          <p class="muted">源任务作为 selection 窗口；holdout 只跑选中的这一组参数，不再扫网格。</p>
         </div>
         <button type="button" class="link-btn" @click="$emit('close')">关闭 ✕</button>
       </header>
@@ -29,8 +29,18 @@
       </div>
 
       <p class="hint">
-        selection = {{ selectionStart || '-' }} → {{ selectionEnd || '-' }}；
-        数据来自源任务。holdout 起点必须晚于 selection 终点。
+        源任务 = selection 窗口 {{ selectionStart || '-' }} → {{ selectionEnd || '-' }}。
+        holdout 必须晚于源任务结束，且源任务不能已经看过 holdout 年份。
+      </p>
+      <p v-if="!hasHoldoutData" class="error">
+        源任务已覆盖到最新可用数据，没有 holdout 窗口；请先创建一个提前截止的 selection 任务。
+      </p>
+      <p v-else-if="holdoutDays < 7" class="warn">
+        holdout 样本不足 7 天，结果参考意义有限。
+      </p>
+      <p v-else-if="rebalanceDays && holdoutDays < rebalanceDays" class="warn">
+        holdout 仅 {{ holdoutDays }} 天，短于该组合的调仓周期（{{ rebalanceDays }} 日），
+        最多只能验证不到一个完整周期。
       </p>
       <p v-if="validationError" class="error">{{ validationError }}</p>
       <p v-if="error" class="error">{{ error }}</p>
@@ -61,6 +71,7 @@ const emit = defineEmits(['close', 'submit'])
 const holdoutStart = ref('')
 const holdoutEnd = ref('')
 const validationError = ref('')
+const todayIso = new Date().toISOString().slice(0, 10)
 
 const comboLabel = computed(() => {
   const row = props.row || {}
@@ -74,14 +85,28 @@ const comboLabel = computed(() => {
 })
 
 const selectionStart = computed(() => toIsoDate(props.job?.start_date))
-const selectionEnd = computed(() => {
-  if (!holdoutStart.value) return ''
-  return addDays(holdoutStart.value, -1)
-})
+const selectionEnd = computed(() => toIsoDate(props.job?.end_date))
 const selectionWindowLabel = computed(() => {
   if (!selectionStart.value || !selectionEnd.value) return '-'
   return `${selectionStart.value} → ${selectionEnd.value}`
 })
+const holdoutDays = computed(() => {
+  if (!holdoutStart.value || !holdoutEnd.value) return 0
+  const start = Date.parse(`${holdoutStart.value}T00:00:00Z`)
+  const end = Date.parse(`${holdoutEnd.value}T00:00:00Z`)
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return 0
+  return Math.round((end - start) / 86400000)
+})
+const rebalanceDays = computed(() => {
+  const value = Number(props.row?.rebalance_interval_days)
+  return Number.isFinite(value) && value > 0 ? value : 0
+})
+const hasHoldoutData = computed(() => (
+  Boolean(holdoutStart.value)
+  && Boolean(holdoutEnd.value)
+  && holdoutStart.value <= todayIso
+  && holdoutEnd.value <= todayIso
+))
 
 const canSubmit = computed(() => (
   Boolean(holdoutStart.value)
@@ -89,16 +114,16 @@ const canSubmit = computed(() => (
   && Boolean(selectionEnd.value)
   && holdoutStart.value > selectionEnd.value
   && holdoutEnd.value >= holdoutStart.value
+  && hasHoldoutData.value
 ))
 
 watch(
   () => [props.open, props.job?.job_id],
   () => {
     if (!props.open) return
-    const start = toIsoDate(props.job?.start_date)
     const end = toIsoDate(props.job?.end_date)
-    holdoutEnd.value = end || ''
-    holdoutStart.value = defaultHoldoutStart(start, end)
+    holdoutStart.value = end ? addDays(end, 1) : ''
+    holdoutEnd.value = todayIso
     validationError.value = ''
   },
   { immediate: true },
@@ -116,17 +141,6 @@ function addDays(isoDate, days) {
   if (Number.isNaN(date.getTime())) return ''
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
-}
-
-function defaultHoldoutStart(start, end) {
-  if (!start || !end) return ''
-  const startYear = Number(start.slice(0, 4))
-  const endYear = Number(end.slice(0, 4))
-  if (endYear - startYear >= 2) return `${endYear - 1}-01-01`
-  const startMs = Date.parse(`${start}T00:00:00Z`)
-  const endMs = Date.parse(`${end}T00:00:00Z`)
-  const midMs = startMs + Math.floor((endMs - startMs) / 2)
-  return new Date(midMs).toISOString().slice(0, 10)
 }
 
 function submit() {
@@ -248,6 +262,12 @@ function submit() {
 
 .error {
   color: #991b1b;
+  font-size: 12px;
+  margin: 0;
+}
+
+.warn {
+  color: #92400e;
   font-size: 12px;
   margin: 0;
 }
