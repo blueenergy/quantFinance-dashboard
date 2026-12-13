@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>研究档案 | 悟空量化</title>
+<meta name="description" content="悟空量化的研究档案：把数据、口径和边界摊开，不荐股，不承诺收益。">
+<link rel="canonical" href="https://www.wukongquant.top/articles/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="悟空量化">
+<meta property="og:title" content="研究档案 | 悟空量化">
+<meta property="og:description" content="把数据、口径和边界摊开，不荐股，不承诺收益。">
+<meta property="og:url" content="https://www.wukongquant.top/articles/">
+<meta property="og:image" content="https://www.wukongquant.top/articles/assets/national-team-cover.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@600;700;900&display=swap">
+<style>
+:root {
+  --bg: #ecefe9;
+  --surface: #fafbf6;
+  --ink: #101a20;
+  --ink-2: #46535c;
+  --ink-3: #7c878d;
+  --rule: #d3d8cf;
+  --accent: #b23a2e;
+  --serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; }
+.wrap {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.top {
+  border-bottom: 1px solid var(--rule);
+}
+.top__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+}
+.brand { display: inline-flex; align-items: center; gap: 10px; }
+.brand__mark {
+  width: 28px; height: 28px;
+  display: grid; place-items: center;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1;
+  transform: rotate(-3deg);
+}
+.brand__text { display: flex; flex-direction: column; line-height: 1.25; }
+.brand__text strong { font-size: 0.86rem; font-weight: 700; }
+.brand__text em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  color: var(--ink-3);
+}
+.top__back {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+.top__back:hover { color: var(--accent); }
+main { padding-block: clamp(48px, 7vw, 84px) 40px; }
+.kicker {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.18em;
+  color: var(--accent);
+}
+h1 {
+  max-width: 760px;
+  margin: 14px 0 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(1.7rem, 4.2vw, 2.7rem);
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.dek {
+  max-width: 660px;
+  margin: 18px 0 0;
+  font-size: 1rem;
+  line-height: 1.9;
+  color: var(--ink-2);
+}
+.list { margin-top: clamp(36px, 5vw, 52px); display: grid; gap: 20px; }
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  box-shadow: 0 1px 0 rgba(16, 26, 32, 0.04), 0 24px 46px -38px rgba(16, 26, 32, 0.55);
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.card:hover {
+  transform: translateY(-4px);
+  border-color: #b9c1b4;
+  box-shadow: 0 30px 56px -38px rgba(16, 26, 32, 0.65);
+}
+.card__media { min-height: 320px; background: #f1f0e9; display: grid; place-items: center; padding: 18px; }
+.card__media img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.card__body { padding: clamp(24px, 3.5vw, 38px); display: flex; flex-direction: column; justify-content: center; }
+.card__meta {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+.card h2 {
+  margin: 12px 0 0;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+  line-height: 1.5;
+}
+.card p {
+  margin: 12px 0 0;
+  font-size: 0.92rem;
+  line-height: 1.85;
+  color: var(--ink-2);
+}
+.card__more {
+  margin-top: 20px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+.note {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.72rem;
+  line-height: 1.7;
+  color: var(--ink-3);
+}
+footer { padding-block: 24px; border-top: 1px solid var(--rule); }
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+@media (max-width: 760px) {
+  .card { grid-template-columns: 1fr; }
+  .card__media { min-height: 210px; padding: 12px; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top__inner">
+    <a class="brand" href="/" aria-label="返回悟空量化首页">
+      <span class="brand__mark" aria-hidden="true">悟</span>
+      <span class="brand__text"><strong>悟空量化</strong><em>研究档案</em></span>
+    </a>
+    <a class="top__back" href="/">返回首页 →</a>
+  </div>
+</header>
+<main class="wrap">
+  <p class="kicker">研究档案</p>
+  <h1>把数据、口径和边界，摊开给你看。</h1>
+  <p class="dek">不是荐股，是把我们怎么想、怎么验证、哪里还不知道，写下来。每篇都尽量给出数据、口径和反例。</p>
+  <section class="list" aria-label="文章列表">
+    <a class="card" href="/articles/national-team/">
+      <div class="card__media">
+        <img src="/articles/assets/national-team-cover.png" alt="六个干净 ETF 池的份额撤退与回补曲线" width="1720" height="1250" loading="lazy">
+      </div>
+      <div class="card__body">
+        <span class="card__meta">2026-12 · 国家队 · 12 分钟</span>
+        <h2>A 股最神秘的买家，今天出手了吗？</h2>
+        <p>我们把国家队留在 ETF 里的脚印，拆成了四层证据。它不预测明天，但它能回答今天。</p>
+        <span class="card__more">阅读全文 →</span>
+      </div>
+    </a>
+  </section>
+  <p class="note">本页文章只做研究与工具说明，不构成投资建议。市场有风险，决策需独立。</p>
+</main>
+<footer>
+  <div class="wrap foot">
+    <span>悟空量化 · 研究档案</span>
+    <span>© 2026 悟空量化 · 不荐股 · 不承诺收益</span>
+  </div>
+</footer>
+</body>
+</html>

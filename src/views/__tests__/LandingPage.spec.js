@@ -86,6 +86,20 @@ describe('LandingPage', () => {
     expect(joinLinks.length).toBeGreaterThan(0)
   })
 
+  it('links to the public research archive without turning the page into stock tips', () => {
+    const wrapper = mountLanding()
+
+    const text = wrapper.text()
+    expect(text).toContain('研究档案')
+    expect(text).toContain('今天出手了吗')
+
+    const articleLinks = wrapper.findAll('a').filter((a) => a.attributes('href') === '/articles/national-team/')
+    expect(articleLinks.length).toBeGreaterThan(0)
+
+    const indexLinks = wrapper.findAll('a').filter((a) => a.attributes('href') === '/articles/')
+    expect(indexLinks.length).toBeGreaterThan(0)
+  })
+
   it('re-emits login-success so the app shell can take over', async () => {
     const wrapper = mountLanding()
 

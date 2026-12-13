@@ -295,6 +295,48 @@
       </div>
     </section>
 
+    <!-- ============ 研究档案 ============ -->
+    <section id="research" class="landing-section landing-section--alt">
+      <div class="landing-section__inner">
+        <span class="landing-kicker" data-reveal>研究档案</span>
+        <h2 class="landing-heading" data-reveal style="--lp-reveal-delay: 60ms">
+          我们怎么想，也怎么写下来
+        </h2>
+        <p class="landing-subheading" data-reveal style="--lp-reveal-delay: 120ms">
+          不是荐股，是把数据、口径和边界摊开给你看。
+        </p>
+
+        <div class="landing-research">
+          <a
+            v-for="article in RESEARCH_ARTICLES"
+            :key="article.slug"
+            class="landing-research-card"
+            :href="article.href"
+            data-reveal
+            style="--lp-reveal-delay: 180ms"
+          >
+            <div class="landing-research-card__media">
+              <img
+                :src="article.cover"
+                :alt="article.coverAlt"
+                width="1720"
+                height="1250"
+                loading="lazy"
+              >
+            </div>
+            <div class="landing-research-card__body">
+              <span class="landing-research-card__meta">{{ article.meta }}</span>
+              <h3>{{ article.title }}</h3>
+              <p>{{ article.summary }}</p>
+              <span class="landing-research-card__more">阅读全文 <span aria-hidden="true">→</span></span>
+            </div>
+          </a>
+        </div>
+
+        <a class="landing-research__all" href="/articles/">全部文章 →</a>
+      </div>
+    </section>
+
     <!-- ============ CTA ============ -->
     <section class="landing-cta">
       <div class="landing-cta__inner" data-reveal>
@@ -331,6 +373,13 @@
             <li><a href="#belief" @click.prevent="scrollTo('belief')">可证伪优先</a></li>
             <li><a href="#belief" @click.prevent="scrollTo('belief')">口径先于模型</a></li>
             <li><a href="#belief" @click.prevent="scrollTo('belief')">研究到实盘同链</a></li>
+          </ul>
+        </div>
+        <div>
+          <h5>研究</h5>
+          <ul>
+            <li><a href="/articles/">全部文章</a></li>
+            <li><a href="/articles/national-team/">国家队动向</a></li>
           </ul>
         </div>
         <div>
@@ -386,6 +435,7 @@ const NAV_LINKS = [
   { id: 'belief', label: '我们的主张' },
   { id: 'value', label: '能带来什么' },
   { id: 'capability', label: '能力一览' },
+  { id: 'research', label: '研究' },
 ]
 
 const HERO_FACTS = ['不用一直盯盘', '规则先于情绪', '研究到实盘同链']
@@ -462,6 +512,18 @@ const CAPABILITIES = [
   { title: '模拟与实盘执行', body: '同一套策略代码，从模拟盘走到券商柜台，中间不换逻辑。' },
   { title: '行情与资金流数据管道', body: '日线、分钟线、ETF 实时行情、筹码分布，每日自动校验新鲜度。' },
   { title: 'AI 投研助手', body: '用自然语言问市场、问持仓、问策略，回答同样落在数据上；它不替你下注，只帮你看清。' },
+]
+
+const RESEARCH_ARTICLES = [
+  {
+    slug: 'national-team',
+    href: '/articles/national-team/',
+    title: 'A 股最神秘的买家，今天出手了吗？',
+    summary: '我们把国家队留在 ETF 里的脚印，拆成了四层证据。它不预测明天，但它能回答今天。',
+    meta: '2026-12 · 国家队 · 12 分钟',
+    cover: '/articles/assets/national-team-cover.png',
+    coverAlt: '六个干净 ETF 池的份额撤退与回补曲线',
+  },
 ]
 
 const root = ref(null)
@@ -547,6 +609,11 @@ onMounted(() => {
   onScroll()
   setupReveal()
   void loadLiveSignals()
+
+  const hash = window.location.hash.replace(/^#/, '')
+  if (hash) {
+    window.requestAnimationFrame(() => scrollTo(hash))
+  }
 })
 
 onUnmounted(() => {

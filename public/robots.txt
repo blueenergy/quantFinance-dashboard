@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /assistant/
+Disallow: /ws/
+Disallow: /records/
+Disallow: /docs
+
+Sitemap: https://www.wukongquant.top/sitemap.xml
