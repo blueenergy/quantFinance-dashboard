@@ -99,7 +99,11 @@
                   <strong>{{ job.name || job.job_id }}</strong>
                   <span class="badges">
                     <span v-if="job.rerun_of_job_id" class="badge rerun">重跑</span>
-                    <span v-if="job.published_preset_id" class="badge published">已保存预设</span>
+                    <span v-if="job.deployment?.preset_count" class="badge published">
+                      预设 {{ job.deployment.preset_count }}
+                    </span>
+                    <span v-if="job.deployment?.has_live" class="badge live">live</span>
+                    <span v-else-if="job.deployment?.has_paper" class="badge paper">paper</span>
                     <span
                       class="badge evidence"
                       :class="evidenceTone(job)"
@@ -134,6 +138,7 @@
                     · 正收益年 {{ positiveYearLabel(metricsFor(job)) }}
                   </span>
                   <span v-if="formatJobElapsedLabel(job)"> · {{ formatJobElapsedLabel(job) }}</span>
+                  <span v-if="job.deployment?.plan_count"> · {{ job.deployment.plan_count }} plan</span>
                 </small>
               </button>
             </div>
@@ -579,6 +584,16 @@ function onWeightEnter(event) {
 .badge.published {
   background: #dcfce7;
   color: #166534;
+}
+
+.badge.live {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.badge.paper {
+  background: #f1f5f9;
+  color: #334155;
 }
 
 .badge.evidence.insample {

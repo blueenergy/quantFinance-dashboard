@@ -42,7 +42,18 @@ function makeJob(overrides = {}) {
 describe('ResearchJobList', () => {
   it('groups jobs into research families and shows group metrics', async () => {
     const older = makeJob({ job_id: 'older', name: 'older job', created_at: '2026-11-01T00:00:00Z' })
-    const newer = makeJob({ job_id: 'newer', name: 'newer job', created_at: '2026-12-01T00:00:00Z' })
+    const newer = makeJob({
+      job_id: 'newer',
+      name: 'newer job',
+      created_at: '2026-12-01T00:00:00Z',
+      deployment: {
+        preset_count: 1,
+        plan_count: 3,
+        has_live: true,
+        has_paper: false,
+        presets: [{ preset_id: 'preset-1', status: 'draft', plan_count: 3, execution_venue: 'live' }],
+      },
+    })
     const other = makeJob({
       job_id: 'other',
       name: 'other universe job',
@@ -58,6 +69,9 @@ describe('ResearchJobList', () => {
     expect(wrapper.text()).toContain('+9.00%')
     expect(wrapper.text()).toContain('newer job')
     expect(wrapper.text()).toContain('older job')
+    expect(wrapper.text()).toContain('预设 1')
+    expect(wrapper.text()).toContain('live')
+    expect(wrapper.text()).toContain('3 plan')
     expect(wrapper.text()).not.toContain('other universe job')
 
     const groupHeads = wrapper.findAll('.group-head')

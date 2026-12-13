@@ -44,7 +44,25 @@ function makeJob(overrides = {}) {
 
 describe('ResearchComparePanel', () => {
   it('compares comparable jobs and shows cohort scores', () => {
-    const strong = makeJob()
+    const strong = makeJob({
+      deployment: {
+        preset_count: 1,
+        plan_count: 2,
+        has_live: true,
+        has_paper: false,
+        presets: [{
+          preset_id: 'preset-live',
+          status: 'draft',
+          plan_count: 2,
+          latest_plan_base_date: '20261211',
+          latest_plan_status: 'generated',
+          strategy_template_id: 'st-live',
+          params_hash: 'hx-live',
+          portfolio_key: 'st-live:hx-live',
+          execution_venue: 'live',
+        }],
+      },
+    })
     const weak = makeJob({
       job_id: 'job-b',
       name: 'WF csi1000 weak',
@@ -65,6 +83,10 @@ describe('ResearchComparePanel', () => {
     expect(wrapper.text()).toContain('逐年指数超额')
     expect(wrapper.text()).toContain('2024')
     expect(wrapper.text()).toContain('+10.00%')
+    expect(wrapper.text()).toContain('部署链路')
+    expect(wrapper.text()).toContain('preset-live')
+    expect(wrapper.text()).toContain('草稿')
+    expect(wrapper.text()).toContain('查看组合')
   })
 
   it('shows cluster diagnostics and downgrades an unstable candidate', () => {

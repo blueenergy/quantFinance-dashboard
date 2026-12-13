@@ -345,6 +345,9 @@ describe('PortfolioIdentityCard', () => {
             job_id: 'job-1',
             result_id: 'result-1',
             job_name: 'csi1000 model research',
+            preset_status: 'draft',
+            job_status: 'completed',
+            evaluation_protocol: 'oos_holdout',
             start_date: '20230101',
             end_date: '20261108',
             job_missing: false,
@@ -366,6 +369,9 @@ describe('PortfolioIdentityCard', () => {
     expect(line.text()).toContain('+36.84%')
     expect(line.text()).toContain('-18.59%')
     expect(line.text()).toContain('指数超额')
+    expect(line.text()).toContain('预设 草稿')
+    expect(line.text()).toContain('任务 已完成')
+    expect(line.text()).toContain('协议 样本外')
     expect(wrapper.get('a.bt-link').attributes('href'))
       .toBe('/?tab=portfolio-research&job_id=job-1&result_id=result-1&row_metric=0.3684')
   })

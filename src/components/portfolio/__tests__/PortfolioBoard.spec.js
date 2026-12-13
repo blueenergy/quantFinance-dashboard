@@ -63,6 +63,17 @@ describe('PortfolioCard', () => {
     expect(wrapper.text()).toContain('实盘')
     expect(wrapper.text()).toContain('旧快照')
   })
+
+  it('shows the research provenance badge when the preset links a research job', () => {
+    const wrapper = mount(PortfolioCard, {
+      props: {
+        card: makeCard({
+          research: { job_id: 'job-1', job_name: 'csi1000 model research' },
+        }),
+      },
+    })
+    expect(wrapper.text()).toContain('研究')
+  })
 })
 
 describe('PortfolioBoard', () => {

@@ -189,6 +189,75 @@
       </p>
     </section>
 
+    <section class="deployment-section">
+      <div class="section-head">
+        <h5>部署链路</h5>
+        <span class="muted">research → 预设 → 计划 → 组合</span>
+      </div>
+      <div class="table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th class="metric-col">任务</th>
+              <th>预设</th>
+              <th>预设状态</th>
+              <th>plan 数</th>
+              <th>最新 plan</th>
+              <th>venue</th>
+              <th>入口</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in deploymentRows"
+              :key="`${row.job.job_id}-${row.preset?.preset_id || 'none'}`"
+            >
+              <td class="metric-col" :title="row.job.name || row.job.job_id">{{ shortName(row.job) }}</td>
+              <td class="preset-cell" :title="row.preset?.preset_id || ''">
+                <span v-if="row.preset">{{ row.preset.preset_id }}</span>
+                <span v-else class="muted">未保存预设</span>
+              </td>
+              <td>
+                <span v-if="row.preset" class="badge" :class="presetStatusTone(row.preset.status)">
+                  {{ presetStatusLabel(row.preset.status) }}
+                </span>
+                <span v-else>-</span>
+              </td>
+              <td>{{ row.preset?.plan_count ?? '-' }}</td>
+              <td>
+                <span v-if="row.preset?.latest_plan_base_date">
+                  {{ row.preset.latest_plan_base_date }} · {{ row.preset.latest_plan_status }}
+                </span>
+                <span v-else class="muted">无计划</span>
+              </td>
+              <td>
+                <span v-if="row.preset?.execution_venue" class="badge" :class="row.preset.execution_venue">
+                  {{ row.preset.execution_venue }}
+                </span>
+                <span v-else class="muted">-</span>
+              </td>
+              <td>
+                <AppLink
+                  v-if="row.preset?.portfolio_key"
+                  class="deployment-link"
+                  tab="portfolio-overview"
+                  :params="{
+                    strategy: row.preset.strategy_template_id,
+                    params_hash: row.preset.params_hash,
+                    panel: 'holdings',
+                  }"
+                >查看组合 →</AppLink>
+                <span v-else class="muted">无计划</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="deployment-note">
+        「查看组合」打开组合总览详情；draft 预设也能生成计划，但不会替代系统默认预设。
+      </p>
+    </section>
+
     <section class="year-section">
       <div class="section-head">
         <h5>逐年指数超额</h5>
@@ -244,6 +313,7 @@ import {
   researchComparability,
   researchVerdict,
 } from '../../utils/researchJobView'
+import AppLink from '../common/AppLink.vue'
 
 const props = defineProps({
   jobs: { type: Array, default: () => [] },
@@ -282,6 +352,11 @@ const clusterRows = computed(() => props.jobs.map((job) => ({
   card: clusterScorecardById.value.get(job.job_id) || null,
 })))
 const hasAnyScorecard = computed(() => clusterRows.value.some((row) => row.card))
+const deploymentRows = computed(() => props.jobs.flatMap((job) => {
+  const presets = job.deployment?.presets || []
+  if (!presets.length) return [{ job, preset: null }]
+  return presets.map((preset) => ({ job, preset }))
+}))
 const scorecards = computed(() => (
   comparableInfo.value.comparable ? buildCohortScorecards(props.jobs) : []
 ))
@@ -382,6 +457,23 @@ function searchSpaceLabel(space) {
   if (!space) return '-'
   const flag = { high: '高', medium: '中', low: '低' }[space.flag] || space.flag
   return `${space.row_count_total}（${flag}）`
+}
+
+function presetStatusLabel(status) {
+  const value = String(status || '')
+  return {
+    draft: '草稿',
+    enabled: '已启用',
+    recommended: '推荐',
+    disabled: '已停用',
+  }[value] || value || '-'
+}
+
+function presetStatusTone(status) {
+  const value = String(status || '')
+  if (value === 'enabled' || value === 'recommended') return 'good'
+  if (value === 'draft') return 'warning'
+  return 'muted'
 }
 
 function yearCellStyle(value) {
@@ -526,10 +618,41 @@ function yearCellStyle(value) {
   font-variant-numeric: tabular-nums;
 }
 
-.cluster-section {
+.cluster-section,
+.deployment-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.preset-cell {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deployment-link {
+  color: #0f6bdc;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.deployment-note {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.badge.live {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.badge.paper {
+  background: #f1f5f9;
+  color: #334155;
 }
 
 .cluster-error {

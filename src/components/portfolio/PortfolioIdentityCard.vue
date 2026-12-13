@@ -37,6 +37,7 @@
           <strong :class="metric.tone">{{ metric.value }}</strong>
         </span>
       </span>
+      <span v-if="researchStatusLine" class="bt-status">{{ researchStatusLine }}</span>
       <AppLink
         v-if="research.job_id"
         class="bt-link"
@@ -122,6 +123,42 @@ const paperLine = computed(() => {
 })
 
 const research = computed(() => props.portfolio.research || null)
+
+const researchStatusLine = computed(() => {
+  const value = research.value
+  if (!value) return ''
+  const parts = []
+  if (value.preset_status) parts.push(`预设 ${presetStatusLabel(value.preset_status)}`)
+  if (value.job_status) parts.push(`任务 ${jobStatusLabel(value.job_status)}`)
+  if (value.evaluation_protocol) parts.push(`协议 ${protocolLabel(value.evaluation_protocol)}`)
+  return parts.join(' · ')
+})
+
+function presetStatusLabel(status) {
+  return {
+    draft: '草稿',
+    enabled: '已启用',
+    recommended: '推荐',
+    disabled: '已停用',
+  }[String(status || '')] || String(status || '')
+}
+
+function jobStatusLabel(status) {
+  return {
+    completed: '已完成',
+    running: '运行中',
+    pending: '排队',
+    failed: '失败',
+  }[String(status || '')] || String(status || '')
+}
+
+function protocolLabel(protocol) {
+  return {
+    in_sample: '样本内',
+    walk_forward: '走查',
+    oos_holdout: '样本外',
+  }[String(protocol || '')] || String(protocol || '')
+}
 
 function formatDate(value) {
   const text = String(value || '').trim()
@@ -291,6 +328,12 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 4px 14px;
   min-width: 0;
+}
+
+.bt-status {
+  color: #94a3b8;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .bt-metric {
