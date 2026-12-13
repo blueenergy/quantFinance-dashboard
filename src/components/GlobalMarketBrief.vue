@@ -644,16 +644,21 @@
     </div>
 
     <!-- K线弹窗 -->
-    <v-dialog v-model="chartDialog" max-width="900">
-      <v-card style="height:520px; display:flex; flex-direction:column;">
+    <v-dialog v-model="chartDialog" max-width="1000">
+      <v-card style="height:660px; display:flex; flex-direction:column;">
         <v-card-title style="padding:8px 16px; font-size:14px; display:flex; align-items:center; flex-shrink:0;">
           {{ chartName }} K线
           <v-spacer />
           <v-btn icon size="small" @click="chartDialog=false" variant="text" color="grey">✕</v-btn>
         </v-card-title>
-        <v-card-text style="padding:0; height:460px; overflow:hidden;">
+        <v-card-text style="padding:0; height:600px; overflow:hidden;">
           <Suspense>
-            <GlobalMarketChart v-if="chartDialog" :symbol="chartSymbol" :name="chartName" />
+            <GlobalMarketChart
+              v-if="chartDialog"
+              :symbol="chartSymbol"
+              :name="chartName"
+              @change-symbol="onChartSymbolChange"
+            />
           </Suspense>
         </v-card-text>
       </v-card>
@@ -674,6 +679,11 @@ const chartSymbol = ref('')
 const chartName = ref('')
 function hasKline(symbol) { return klineSymbols.value.has(symbol) }
 function openChart(symbol, name) { chartSymbol.value = symbol; chartName.value = name || symbol; chartDialog.value = true }
+function onChartSymbolChange(rel) {
+  if (!rel?.symbol) return
+  chartSymbol.value = rel.symbol
+  chartName.value = rel.name_cn || rel.symbol
+}
 
 async function fetchKlineSymbols() {
   try {

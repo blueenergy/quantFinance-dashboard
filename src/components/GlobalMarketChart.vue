@@ -2,6 +2,52 @@
   <div class="gmc-anchor">
     <Teleport to="body" :disabled="!maximized">
       <div ref="containerRef" class="gmc-wrapper" :class="{ 'gmc-wrapper--fullscreen': maximized }">
+    <div v-if="info" class="gmc-info">
+      <div class="gmc-info__row gmc-info__row--title">
+        <span class="gmc-info__name">{{ info.name_cn }}</span>
+        <span class="gmc-info__code">{{ info.symbol }}</span>
+        <span class="gmc-info__chip">{{ info.category_label }}</span>
+        <span class="gmc-info__meta">{{ info.exchange }} · {{ info.currency }} · {{ info.session }}</span>
+        <button class="gmc-info__toggle" @click="infoExpanded = !infoExpanded">
+          {{ infoExpanded ? '收起' : '详情' }}
+        </button>
+      </div>
+      <div class="gmc-info__row gmc-info__row--quote">
+        <span class="gmc-info__label">{{ priceLabel }}</span>
+        <span class="gmc-info__price">{{ fmtNum(info.stats.last_close) }}</span>
+        <span class="gmc-info__unit">{{ info.unit }}</span>
+        <span class="gmc-info__change" :class="changeClass(info.stats.chg_1d)">
+          {{ fmtChange(info.stats.chg_1d, info.stats.change_basis) }}
+        </span>
+        <span class="gmc-info__date">最后日线 {{ fmtRangeDate(info.last_daily_date) || '-' }}</span>
+        <span v-if="info.quote && info.quote.forming_trade_date" class="gmc-info__live">盘中</span>
+      </div>
+      <div class="gmc-info__desc" :title="info.description">
+        {{ info.description }}
+        <span v-if="info.direction_note" class="gmc-info__note">{{ info.direction_note }}</span>
+      </div>
+      <div class="gmc-info__link" :title="info.a_share_link">对A股：{{ info.a_share_link }}</div>
+      <div v-if="infoExpanded" class="gmc-info__extra">
+        <span v-if="info.stats.chg_5d != null" class="gmc-info__stat">5日 {{ fmtChange(info.stats.chg_5d, info.stats.change_basis) }}</span>
+        <span v-if="info.stats.chg_20d != null" class="gmc-info__stat">20日 {{ fmtChange(info.stats.chg_20d, info.stats.change_basis) }}</span>
+        <span v-if="info.stats.ytd != null" class="gmc-info__stat">YTD {{ fmtChange(info.stats.ytd, info.stats.change_basis) }}</span>
+        <span v-if="info.stats.high_52w != null" class="gmc-info__stat">52周高 {{ fmtNum(info.stats.high_52w) }}</span>
+        <span v-if="info.stats.low_52w != null" class="gmc-info__stat">52周低 {{ fmtNum(info.stats.low_52w) }}</span>
+        <span v-if="info.stats.drawdown_from_high != null" class="gmc-info__stat">距高点 {{ fmtPct(info.stats.drawdown_from_high) }}</span>
+        <span v-if="info.stats.vol_20d_ann != null" class="gmc-info__stat">20日年化波动 {{ fmtPct(info.stats.vol_20d_ann) }}</span>
+        <span v-if="info.data_source" class="gmc-info__stat">数据源 {{ info.data_source }}</span>
+        <div v-if="info.related && info.related.length" class="gmc-info__related">
+          <span class="gmc-info__related-label">关联：</span>
+          <button
+            v-for="rel in info.related"
+            :key="rel.symbol"
+            class="gmc-info__rel-btn"
+            @click="emit('change-symbol', rel)"
+          >{{ rel.name_cn }}</button>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="infoError" class="gmc-info gmc-info--error">详情加载失败</div>
     <div class="gmc-toolbar">
       <button
         v-for="b in TF_BUTTONS"
@@ -73,6 +119,13 @@ const props = defineProps({
   symbol: { type: String, required: true },
   name:   { type: String, default: '' },
 })
+
+const emit = defineEmits(['change-symbol'])
+
+const info = ref(null)
+const infoError = ref('')
+const infoExpanded = ref(false)
+let infoSeq = 0
 
 const { detailMaximized: maximized, toggleDetailFullscreen } = useDetailFullscreen()
 
@@ -183,6 +236,46 @@ const formingNote = computed(() => {
   const d = String(formingDate.value).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')
   return `${d} 未收盘`
 })
+
+const priceLabel = computed(() => {
+  const kind = info.value?.value_kind
+  if (kind === 'yield') return '收益率'
+  if (kind === 'volatility' || kind === 'fx' || kind === 'crypto') return '最新'
+  return '收盘'
+})
+
+function fmtChange(value, basis) {
+  if (!Number.isFinite(value)) return '-'
+  if (basis === 'pp') {
+    const bp = value * 100
+    return `${bp >= 0 ? '+' : ''}${bp.toFixed(1)}bp`
+  }
+  return fmtPct(value)
+}
+
+function changeClass(value) {
+  if (!Number.isFinite(value)) return 'is-flat'
+  return value >= 0 ? 'is-up' : 'is-dn'
+}
+
+async function loadInfo() {
+  info.value = null
+  infoError.value = ''
+  infoExpanded.value = false
+  if (!props.symbol) return
+  const seq = ++infoSeq
+  try {
+    const res = await request({
+      method: 'get',
+      url: `/global-market/${encodeURIComponent(props.symbol)}/info`,
+    })
+    if (seq !== infoSeq) return
+    if (res?.success) info.value = res.data
+    else infoError.value = res?.error || '获取详情失败'
+  } catch (e) {
+    if (seq === infoSeq) infoError.value = e?.message || '请求失败'
+  }
+}
 
 async function loadData() {
   if (!props.symbol) return
@@ -439,6 +532,7 @@ function setupResizeObserver() {
 onMounted(() => {
   setupResizeObserver()
   loadData()
+  loadInfo()
 })
 
 onBeforeUnmount(() => {
@@ -450,6 +544,7 @@ onBeforeUnmount(() => {
 watch(() => props.symbol, () => {
   tf.value = '1d'
   loadData()
+  loadInfo()
 })
 
 watch(fibEnabled, () => renderChart())
@@ -462,7 +557,7 @@ watch(fibEnabled, () => renderChart())
 
 .gmc-wrapper {
   width: 100%;
-  height: 460px;
+  height: 560px;
   background: #fff;
   display: flex;
   flex-direction: column;
@@ -519,6 +614,129 @@ watch(fibEnabled, () => renderChart())
   color: #64748b;
   font-size: 11px;
   pointer-events: none;
+}
+.gmc-info {
+  flex-shrink: 0;
+  padding: 6px 12px 4px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #fff;
+  color: #1e293b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.gmc-info--error {
+  color: #b45309;
+  font-size: 11px;
+  padding-bottom: 6px;
+}
+.gmc-info__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.gmc-info__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+}
+.gmc-info__code {
+  color: #64748b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+.gmc-info__chip {
+  background: #eff6ff;
+  color: #2563eb;
+  border-radius: 3px;
+  padding: 0 5px;
+  font-size: 10px;
+}
+.gmc-info__meta {
+  color: #94a3b8;
+  font-size: 10px;
+}
+.gmc-info__toggle {
+  margin-left: auto;
+  background: transparent;
+  border: 0;
+  color: #2563eb;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.gmc-info__label {
+  color: #64748b;
+  font-size: 11px;
+}
+.gmc-info__price {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+}
+.gmc-info__unit {
+  color: #94a3b8;
+  font-size: 10px;
+}
+.gmc-info__change {
+  font-weight: 600;
+}
+.gmc-info__change.is-up { color: #ef5350; }
+.gmc-info__change.is-dn { color: #26a69a; }
+.gmc-info__change.is-flat { color: #64748b; }
+.gmc-info__date {
+  color: #94a3b8;
+  font-size: 10px;
+}
+.gmc-info__live {
+  color: #b45309;
+  font-size: 10px;
+  border: 1px solid #fcd34d;
+  border-radius: 3px;
+  padding: 0 4px;
+}
+.gmc-info__desc,
+.gmc-info__link {
+  color: #475569;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gmc-info__link { color: #64748b; }
+.gmc-info__note {
+  color: #b45309;
+  margin-left: 4px;
+}
+.gmc-info__extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding-top: 3px;
+  font-size: 10px;
+  color: #475569;
+}
+.gmc-info__stat { white-space: nowrap; }
+.gmc-info__related {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.gmc-info__related-label { color: #94a3b8; }
+.gmc-info__rel-btn {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #2563eb;
+  border-radius: 3px;
+  padding: 0 5px;
+  font-size: 10px;
+  cursor: pointer;
+}
+.gmc-info__rel-btn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
 }
 .gmc-toolbar {
   display: flex;
