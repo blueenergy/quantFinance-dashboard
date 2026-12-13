@@ -41,6 +41,7 @@
       <p v-else-if="rebalanceDays && holdoutDays < rebalanceDays" class="warn">
         holdout 仅 {{ holdoutDays }} 天，短于该组合的调仓周期（{{ rebalanceDays }} 日），
         最多只能验证不到一个完整周期。
+        如需长窗口验证，先「加载原参数」把 end_date 提前重跑一个 selection 任务，再从那个任务创建 OOS。
       </p>
       <p v-if="validationError" class="error">{{ validationError }}</p>
       <p v-if="error" class="error">{{ error }}</p>
