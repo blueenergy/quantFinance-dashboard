@@ -208,6 +208,25 @@
             </p>
           </template>
 
+          <div class="ai-block">
+            <div class="ai-head">
+              <h4>AI 解读</h4>
+              <button
+                class="ghost-btn primary"
+                type="button"
+                :disabled="interpretLoading"
+                @click="runInterpretation"
+              >
+                {{ interpretLoading ? (interpretStage || '处理中…') : (interpretText ? '重新解读' : '用大白话解释') }}
+              </button>
+            </div>
+            <p v-if="interpretError" class="sim-error">{{ interpretError }}</p>
+            <div v-if="interpretText" class="ai-explain" v-html="explanationHtml"></div>
+            <p v-if="interpretText && interpretMeta" class="muted hint">
+              {{ interpretMeta }}{{ selectedEvent ? ' · 已对照历史实测，只比方向，不比幅度' : ' · 本次为假设冲击，没有历史实测对照' }}
+            </p>
+          </div>
+
           <h4>受影响节点（前 {{ topImpacts.length }}）</h4>
           <div
             v-for="row in topImpacts"
@@ -278,7 +297,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getChain, getChainEvents, getChainList, simulateChain } from '../api/chain'
+import { getChain, getChainEvents, getChainList, getInterpretTask, interpretChain, simulateChain } from '../api/chain'
 
 const pageRef = ref(null)
 const isFullscreen = ref(false)
@@ -314,6 +333,12 @@ const simLoading = ref(false)
 const simError = ref('')
 const chainEvents = ref([])
 const selectedEventId = ref('')
+const interpretText = ref('')
+const interpretMeta = ref('')
+const interpretStage = ref('')
+const interpretLoading = ref(false)
+const interpretError = ref('')
+let interpretRun = 0
 const SIM_META = { supply: '供给冲击', cost: '成本冲击', price: '价格冲击' }
 const STAGE_ORDER = ['upstream', 'miner', 'smelter', 'supplier', 'fabricator']
 
@@ -434,6 +459,19 @@ const comparisonRows = computed(() => {
   })
 })
 
+const explanationHtml = computed(() => formatExplanation(interpretText.value))
+
+function formatExplanation(text) {
+  if (!text) return ''
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+  return escaped
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>')
+}
+
 function simImpact(nodeId) {
   const row = impactById.value[nodeId]
   return row ? row.impact : null
@@ -547,6 +585,83 @@ function clearSimulation() {
   simResult.value = null
   simError.value = ''
   selectedEventId.value = ''
+  interpretText.value = ''
+  interpretMeta.value = ''
+  interpretStage.value = ''
+  interpretError.value = ''
+  interpretRun += 1
+  interpretLoading.value = false
+}
+
+function clearInterpretation() {
+  interpretText.value = ''
+  interpretMeta.value = ''
+  interpretStage.value = ''
+  interpretError.value = ''
+  interpretRun += 1
+  interpretLoading.value = false
+}
+
+async function runInterpretation() {
+  if (!simResult.value) return
+  const [chain, version] = chainKey.value.split('|')
+  if (!chain) return
+  const run = ++interpretRun
+  interpretLoading.value = true
+  interpretError.value = ''
+  interpretText.value = ''
+  interpretMeta.value = ''
+  interpretStage.value = '提交中…'
+  try {
+    const task = await interpretChain(chain, version, {
+      node_id: simResult.value.event_node,
+      shock: simResult.value.shock,
+      shock_type: simResult.value.shock_type,
+      pass_through: simResult.value.pass_through || 0.6,
+      max_depth: 6,
+      event_id: selectedEventId.value || null,
+    })
+    const taskId = task?.task_id
+    if (!taskId) throw new Error('解读任务创建失败')
+    const result = await waitForInterpretation(taskId, run)
+    if (run !== interpretRun || !result) return
+    const explanation = result?.explanation || ''
+    if (!explanation) throw new Error('AI 没有返回可读的解读内容')
+    interpretText.value = explanation
+    interpretMeta.value = result?.model || ''
+  } catch (interpretFailure) {
+    if (run !== interpretRun) return
+    interpretText.value = ''
+    interpretMeta.value = ''
+    interpretError.value = interpretFailure?.message || 'AI 解读失败'
+  } finally {
+    if (run === interpretRun) {
+      interpretLoading.value = false
+      interpretStage.value = ''
+    }
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function waitForInterpretation(taskId, run) {
+  const started = Date.now()
+  while (Date.now() - started < 120000) {
+    if (run !== interpretRun) return null
+    const detail = await getInterpretTask(taskId)
+    const status = detail?.task_meta?.status || ''
+    if (status === 'completed' || status === 'completed_with_parse_error') {
+      return detail?.base_result || null
+    }
+    if (status === 'failed') {
+      throw new Error(detail?.task_meta?.error || 'AI 解读失败')
+    }
+    interpretStage.value = status === 'processing' ? '生成中…' : '排队中…'
+    await sleep(2000)
+  }
+  throw new Error('AI 解读超时，请稍后重试')
 }
 
 async function onEventPick() {
@@ -567,6 +682,7 @@ async function runSimulation() {
   if (!chain) return
   simLoading.value = true
   simError.value = ''
+  clearInterpretation()
   try {
     const shock = Number(simShockPct.value) / 100
     if (!Number.isFinite(shock) || shock <= 0) {
@@ -943,6 +1059,31 @@ onBeforeUnmount(() => {
 .impact-neg-text {
   color: #15803d;
   font-weight: 600;
+}
+.ai-block {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #f8fbff;
+}
+.ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ai-head h4 {
+  margin: 0;
+}
+.ai-explain {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #1e293b;
+}
+.ai-explain strong {
+  color: #0f172a;
 }
 .compare-table {
   width: 100%;

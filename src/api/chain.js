@@ -40,3 +40,19 @@ export async function getChainEvents(chain, version) {
     params: version ? { version } : undefined,
   })
 }
+
+export async function interpretChain(chain, version, body) {
+  return unwrapData({
+    url: `/chain/${encodeURIComponent(chain)}/interpret`,
+    method: 'post',
+    params: version ? { version } : undefined,
+    data: body,
+  })
+}
+
+export async function getInterpretTask(taskId) {
+  return unwrapData({
+    url: `/analysis-tasks/${encodeURIComponent(taskId)}`,
+    method: 'get',
+  })
+}
