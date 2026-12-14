@@ -31,6 +31,17 @@
 
     <div class="sim-bar">
       <span class="sim-title">事件模拟</span>
+      <select
+        v-if="chainEvents.length"
+        v-model="selectedEventId"
+        class="chain-select"
+        @change="onEventPick"
+      >
+        <option value="">历史事件对照…</option>
+        <option v-for="event in chainEvents" :key="event.event_id" :value="event.event_id">
+          {{ event.name }}（{{ event.date }}）
+        </option>
+      </select>
       <select v-model="simNodeId" class="chain-select" @change="clearSimulation">
         <option value="">选择冲击节点</option>
         <option v-for="node in nodes" :key="node.id" :value="node.id">
@@ -162,6 +173,41 @@
             <span :class="value >= 0 ? 'impact-pos-text' : 'impact-neg-text'">{{ formatPct(value) }}</span>
           </div>
 
+          <template v-if="selectedEvent">
+            <h4>模型 vs 实测（{{ selectedEvent.name }}）</h4>
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th>环节</th>
+                  <th>模型</th>
+                  <th>实测 DiD</th>
+                  <th>方向</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in comparisonRows" :key="`cmp-${row.stage}`">
+                  <td>{{ row.stage }}</td>
+                  <td :class="row.model >= 0 ? 'impact-pos-text' : 'impact-neg-text'">
+                    {{ formatPct(row.model) }}
+                  </td>
+                  <td :class="row.realized >= 0 ? 'impact-pos-text' : 'impact-neg-text'">
+                    {{ row.realized === null ? '-' : `${row.realized.toFixed(2)}pp` }}
+                    <small v-if="row.n" class="muted">(n={{ row.n }})</small>
+                  </td>
+                  <td>
+                    <span v-if="row.agree === null" class="muted">—</span>
+                    <span v-else-if="row.agree" class="agree-yes">✓</span>
+                    <span v-else class="agree-no">✗</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="muted hint">
+              模型为节点累计冲击（相对值，pass-through 0.6）；实测为该环节公司平均 DiD（毛利率变化，pp）。
+              两者量级不可直接比，只比方向。来源：{{ selectedEvent.realized_source || 'pilot report' }}。
+            </p>
+          </template>
+
           <h4>受影响节点（前 {{ topImpacts.length }}）</h4>
           <div
             v-for="row in topImpacts"
@@ -232,7 +278,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { getChain, getChainList, simulateChain } from '../api/chain'
+import { getChain, getChainEvents, getChainList, simulateChain } from '../api/chain'
 
 const pageRef = ref(null)
 const isFullscreen = ref(false)
@@ -266,7 +312,10 @@ const simShockPct = ref(5)
 const simResult = ref(null)
 const simLoading = ref(false)
 const simError = ref('')
+const chainEvents = ref([])
+const selectedEventId = ref('')
 const SIM_META = { supply: '供给冲击', cost: '成本冲击', price: '价格冲击' }
+const STAGE_ORDER = ['upstream', 'miner', 'smelter', 'supplier', 'fabricator']
 
 const nodes = computed(() => payload.value?.nodes || [])
 const edges = computed(() => payload.value?.edges || [])
@@ -355,6 +404,35 @@ const topImpacts = computed(() => {
 const selectedImpact = computed(() => (
   selectedId.value ? impactById.value[selectedId.value] || null : null
 ))
+const selectedEvent = computed(() => (
+  chainEvents.value.find((event) => event.event_id === selectedEventId.value) || null
+))
+const comparisonRows = computed(() => {
+  const event = selectedEvent.value
+  if (!event || !simResult.value) return []
+  const model = simResult.value.by_stage || {}
+  const realized = event.realized_by_stage || {}
+  const counts = event.realized_n || {}
+  const stages = STAGE_ORDER.filter(
+    (stage) => stage in model || stage in realized,
+  )
+  return stages.map((stage) => {
+    const modelValue = model[stage]
+    const realizedValue = realized[stage]
+    let agree = null
+    if (modelValue !== undefined && realizedValue !== undefined && realizedValue !== null) {
+      agree = Math.sign(modelValue) === Math.sign(realizedValue)
+        || (modelValue === 0 && realizedValue === 0)
+    }
+    return {
+      stage,
+      model: modelValue ?? 0,
+      realized: realizedValue === undefined ? null : realizedValue,
+      n: counts[stage] || 0,
+      agree,
+    }
+  })
+})
 
 function simImpact(nodeId) {
   const row = impactById.value[nodeId]
@@ -468,6 +546,19 @@ function edgeStroke(edge) {
 function clearSimulation() {
   simResult.value = null
   simError.value = ''
+  selectedEventId.value = ''
+}
+
+async function onEventPick() {
+  const event = selectedEvent.value
+  if (!event) {
+    clearSimulation()
+    return
+  }
+  simNodeId.value = event.shocked_node
+  simType.value = event.shock_type || 'supply'
+  simShockPct.value = Math.round((event.shock || 0) * 10000) / 100
+  await runSimulation()
 }
 
 async function runSimulation() {
@@ -541,10 +632,20 @@ async function load() {
     const first = chains.value[0]
     chainKey.value = `${first.chain}|${first.version}`
     payload.value = await getChain(first.chain, first.version)
+    await loadEvents(first.chain, first.version)
   } catch (loadError) {
     error.value = loadError?.message || '产业链数据加载失败'
   } finally {
     loading.value = false
+  }
+}
+
+async function loadEvents(chain, version) {
+  try {
+    const result = await getChainEvents(chain, version)
+    chainEvents.value = result?.events || []
+  } catch {
+    chainEvents.value = []
   }
 }
 
@@ -555,9 +656,11 @@ async function onChainChange() {
   error.value = ''
   selectedId.value = null
   simNodeId.value = ''
+  chainEvents.value = []
   clearSimulation()
   try {
     payload.value = await getChain(chain, version)
+    await loadEvents(chain, version)
   } catch (loadError) {
     error.value = loadError?.message || '产业链数据加载失败'
   } finally {
@@ -840,5 +943,29 @@ onBeforeUnmount(() => {
 .impact-neg-text {
   color: #15803d;
   font-weight: 600;
+}
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.compare-table th {
+  text-align: left;
+  font-weight: 600;
+  color: #475569;
+  padding: 4px 6px 4px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+.compare-table td {
+  padding: 4px 6px 4px 0;
+  border-bottom: 1px dashed #e2e8f0;
+}
+.agree-yes {
+  color: #15803d;
+  font-weight: 700;
+}
+.agree-no {
+  color: #b91c1c;
+  font-weight: 700;
 }
 </style>
