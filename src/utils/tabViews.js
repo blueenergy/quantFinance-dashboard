@@ -76,6 +76,7 @@ const IndexKline = defineAsyncComponent(() => import('../views/IndexKline.vue'))
 const FuturesKline = defineAsyncComponent(() => import('../views/FuturesKline.vue'))
 const EarningsHunter = defineAsyncComponent(() => import('../views/EarningsHunter.vue'))
 const ShenwanIndustryIndex = defineAsyncComponent(() => import('../views/ShenwanIndustryIndex.vue'))
+const HkValuation = defineAsyncComponent(() => import('../views/HkValuation.vue'))
 const StockWorkbench = defineAsyncComponent(() => import('../views/StockWorkbench.vue'))
 const IndustryChain = defineAsyncComponent(() => import('../views/IndustryChain.vue'))
 export const tabViewDefinitions = [
@@ -152,6 +153,12 @@ export const tabViewDefinitions = [
     component: ShenwanIndustryIndex,
     fallbackClass: 'skeleton-table',
     fallbackText: '申万行业研究加载中...',
+  },
+  {
+    id: 'hk-valuation',
+    component: HkValuation,
+    fallbackClass: 'skeleton-table',
+    fallbackText: '港股估值加载中...',
   },
   {
     id: 'ranking',
