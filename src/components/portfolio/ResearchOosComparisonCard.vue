@@ -10,6 +10,7 @@
         <h4>OOS 验证结果</h4>
         <p class="oos-sub">
           selection {{ selectionWindow }} → holdout {{ holdoutWindow }}
+          <template v-if="holdoutPeriods">（{{ holdoutPeriods }} 期）</template>
         </p>
       </div>
       <span class="oos-badge" :class="verdict.tone">{{ verdict.label }}</span>
@@ -18,6 +19,12 @@
     <p v-if="sourceInvalid" class="oos-warn">
       来源任务数据无效（{{ comparison.source_data_quality.label || 'invalid' }}），
       这组 OOS 对比只能作为口径检查，不能作为部署依据。
+    </p>
+
+    <p v-if="shortSample" class="oos-warn">
+      holdout 只有 {{ holdoutPeriods }} 个调仓期（{{ holdoutSpanLabel }}），年化指标不可用，
+      按调仓点计算的最大回撤也会低估；这组结果只能看方向。
+      要当部署依据，先把 selection 结束日提前重跑，让 holdout 覆盖 3 期以上。
     </p>
 
     <div class="table-wrap">
@@ -65,6 +72,17 @@ const sourceInvalid = computed(() => (
 ))
 const selectionWindow = computed(() => windowLabel(props.comparison?.selection_window))
 const holdoutWindow = computed(() => windowLabel(props.comparison?.holdout_window))
+const holdoutPeriods = computed(() => {
+  const value = Number(holdout.value.periods)
+  return Number.isFinite(value) && value > 0 ? value : 0
+})
+const shortSample = computed(() => holdoutPeriods.value > 0 && holdoutPeriods.value < 3)
+const holdoutSpanLabel = computed(() => {
+  const years = Number(holdout.value.span_years)
+  if (!Number.isFinite(years) || years <= 0) return '窗口很短'
+  const days = Math.max(1, Math.round(years * 365))
+  return `约 ${days} 天`
+})
 
 const metricRows = computed(() => [
   { key: 'cumulative_return', label: '累计收益', format: signedPct, tone: signTone },
@@ -86,8 +104,18 @@ const metricRows = computed(() => [
 
 const verdict = computed(() => {
   const excess = Number(holdout.value.index_excess_cumulative_return)
-  const annualized = Number(holdout.value.annualized_excess)
-  if (Number.isFinite(excess) && excess > 0 && Number.isFinite(annualized) && annualized > 0) {
+  const annualizedRaw = holdout.value.annualized_excess
+  const annualized = annualizedRaw == null ? null : Number(annualizedRaw)
+  const annualizedUsable = Number.isFinite(annualized)
+  if (shortSample.value) {
+    if (Number.isFinite(excess) && excess > 0) {
+      return { label: 'holdout 超额为正（样本过短）', tone: 'warning' }
+    }
+    if (Number.isFinite(excess)) {
+      return { label: 'holdout 转负（样本过短）', tone: 'bad' }
+    }
+  }
+  if (Number.isFinite(excess) && excess > 0 && annualizedUsable && annualized > 0) {
     return { label: 'holdout 仍为正', tone: 'good' }
   }
   if (Number.isFinite(excess) && excess <= 0) {

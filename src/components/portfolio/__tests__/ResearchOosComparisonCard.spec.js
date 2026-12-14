@@ -65,6 +65,26 @@ describe('ResearchOosComparisonCard', () => {
     expect(wrapper.text()).toContain('holdout 转负')
   })
 
+  it('flags a holdout that is too short for annualized metrics', () => {
+    const comparison = makeComparison({
+      holdout: {
+        ...makeComparison().holdout,
+        annualized_return: null,
+        annualized_excess: null,
+        cumulative_return: -0.0667,
+        index_excess_cumulative_return: 0.0133,
+        max_drawdown: 0.0,
+        periods: 2,
+        span_years: 0.0383,
+      },
+    })
+    const wrapper = mount(ResearchOosComparisonCard, { props: { comparison } })
+    expect(wrapper.text()).toContain('（2 期）')
+    expect(wrapper.text()).toContain('holdout 只有 2 个调仓期')
+    expect(wrapper.text()).toContain('年化指标不可用')
+    expect(wrapper.text()).toContain('样本过短')
+  })
+
   it('warns when the source result is missing or invalid', () => {
     const missing = mount(ResearchOosComparisonCard, {
       props: { comparison: { source_missing: true } },
