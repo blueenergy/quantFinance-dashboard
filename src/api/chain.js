@@ -51,7 +51,8 @@ export async function interpretChain(chain, version, body) {
 }
 
 export async function getInterpretTask(taskId) {
-  return unwrapData({
+  // /analysis-tasks/{id} returns {task_meta, base_result, ...} at the top level.
+  return request({
     url: `/analysis-tasks/${encodeURIComponent(taskId)}`,
     method: 'get',
   })
