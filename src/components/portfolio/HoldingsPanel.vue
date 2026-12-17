@@ -8,11 +8,9 @@
       :has-holdings="Boolean(latestHoldingRows.length)"
       :liquidate-submitting="liquidateSubmitting"
       :is-live-portfolio="isLivePortfolio"
-      :external-manual-submitting="externalManualSubmitting"
       @load-risk="$emit('load-risk')"
       @open-manual="$emit('open-manual')"
       @open-liquidate="$emit('open-liquidate')"
-      @open-external-manual="$emit('open-external-manual')"
     />
 
     <HoldingsTable
@@ -91,7 +89,6 @@ const props = defineProps({
   tradesBySymbol: { type: Object, default: () => ({}) },
   liquidateSubmitting: { type: Boolean, default: false },
   isLivePortfolio: { type: Boolean, default: false },
-  externalManualSubmitting: { type: Boolean, default: false },
   holdingsRisk: { type: Object, default: null },
   holdingsRiskBySymbol: { type: Object, default: () => ({}) },
   holdingPlanRiskBySymbol: { type: Object, default: () => ({}) },
@@ -117,7 +114,6 @@ const emit = defineEmits([
   'load-risk',
   'open-manual',
   'open-liquidate',
-  'open-external-manual',
   'update-target',
   'open-swap',
   'quick-reduce',

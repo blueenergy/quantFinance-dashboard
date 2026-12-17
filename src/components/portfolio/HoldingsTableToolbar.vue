@@ -34,14 +34,6 @@
           >
             {{ isLivePortfolio ? '实盘一键清仓' : '纸面一键清仓' }}
           </button>
-          <button
-            v-if="isLivePortfolio"
-            type="button"
-            :disabled="externalManualSubmitting"
-            @click="emitAndClose('open-external-manual')"
-          >
-            {{ externalManualSubmitting ? '补录中…' : '补录 miniQMT 手工操作' }}
-          </button>
         </div>
       </details>
     </div>
@@ -58,7 +50,6 @@ const props = defineProps({
   hasHoldings: { type: Boolean, default: false },
   liquidateSubmitting: { type: Boolean, default: false },
   isLivePortfolio: { type: Boolean, default: false },
-  externalManualSubmitting: { type: Boolean, default: false },
   editMode: { type: Boolean, default: false },
 })
 
@@ -66,7 +57,6 @@ const emit = defineEmits([
   'load-risk',
   'open-manual',
   'open-liquidate',
-  'open-external-manual',
   'update:editMode',
 ])
 

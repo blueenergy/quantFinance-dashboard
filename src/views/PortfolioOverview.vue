@@ -52,10 +52,8 @@
       <PortfolioNarrativeCard :narrative="selectedPortfolioDisplay.narrative" />
 
       <PortfolioReconcileBanner
-        v-if="holdingsOutOfSync || manualPositions.length"
+        v-if="holdingsOutOfSync"
         :reconcile-data="reconcileData"
-        :is-live-portfolio="isLivePortfolio"
-        @open-external-manual="openExternalManualModal"
       />
 
       <CurrentPeriodStatus
@@ -223,7 +221,6 @@
           :trades-by-symbol="tradesBySymbol"
           :liquidate-submitting="liquidateSubmitting"
           :is-live-portfolio="isLivePortfolio"
-          :external-manual-submitting="externalManualSubmitting"
           :holdings-risk="holdingsRisk"
           :holdings-risk-by-symbol="holdingsRiskBySymbol"
           :holding-plan-risk-by-symbol="holdingPlanRiskBySymbol"
@@ -246,7 +243,6 @@
           @load-risk="loadHoldingsRisk(true)"
           @open-manual="openManualModal"
           @open-liquidate="openLiquidateModal"
-          @open-external-manual="openExternalManualModal"
           @update-target="setManualTarget"
           @open-swap="openSwapModal"
           @quick-reduce="openQuickReduceModal"
@@ -345,20 +341,6 @@
         @close="showLiquidateModal = false"
         @confirm="submitLiveLiquidate"
       />
-
-      <ExternalManualModal
-        v-model:exclude-after="externalManualExcludeAfter"
-        v-model:pause-lineage="externalManualPauseLineage"
-        :visible="showExternalManualModal"
-        :rows="externalManualRows"
-        :submitting="externalManualSubmitting"
-        :ready="externalManualReady"
-        @close="showExternalManualModal = false"
-        @confirm="submitExternalManual"
-        @add-row="addExternalManualRow"
-        @remove-row="removeExternalManualRow"
-        @update-row="updateExternalManualRow"
-      />
     </template>
     </template>
   </div>
@@ -387,7 +369,6 @@ import SwapModal from '../components/portfolio/SwapModal.vue'
 import FastActionModal from '../components/portfolio/FastActionModal.vue'
 import ManualRebalanceModal from '../components/portfolio/ManualRebalanceModal.vue'
 import LiquidateModal from '../components/portfolio/LiquidateModal.vue'
-import ExternalManualModal from '../components/portfolio/ExternalManualModal.vue'
 import { useHoldingsOps } from '../composables/useHoldingsOps'
 import { usePlanOps } from '../composables/usePlanOps'
 import { useReselectPlanItems } from '../composables/useReselectPlanItems'
@@ -605,11 +586,6 @@ const {
   liquidateSubmitting,
   liquidateExcludeAfter,
   liquidateTargets,
-  showExternalManualModal,
-  externalManualSubmitting,
-  externalManualRows,
-  externalManualExcludeAfter,
-  externalManualPauseLineage,
   benchData,
   benchLoading,
   benchRisk,
@@ -631,9 +607,7 @@ const {
   holdingSharesBySymbol,
   manualChangeRows,
   willPauseAfterManual,
-  externalManualReady,
   holdingsOutOfSync,
-  manualPositions,
   syncManualTargets,
   manualDelta,
   riskRowClass,
@@ -652,11 +626,6 @@ const {
   loadReconcile,
   openLiquidateModal,
   submitLiveLiquidate,
-  openExternalManualModal,
-  addExternalManualRow,
-  removeExternalManualRow,
-  updateExternalManualRow,
-  submitExternalManual,
   effectiveTarget,
   setManualTarget,
   resetHoldingsOpsState,

@@ -1,46 +1,22 @@
 <template>
-  <section class="reconcile-banner" :class="hasDrift ? 'is-drift' : 'is-manual'">
+  <section v-if="hasDrift" class="reconcile-banner is-drift">
     <div class="reconcile-head">
-      <strong>
-        <template v-if="hasDrift">{{ driftTitle }}</template>
-        <template v-else>手工仓<span v-if="manualPositions.length">（{{ manualPositions.length }} 只）</span></template>
-      </strong>
-      <div class="reconcile-actions">
-        <button
-          v-if="manualPositions.length"
-          type="button"
-          class="toggle"
-          @click="manualExpanded = !manualExpanded"
-        >
-          {{ manualExpanded ? '收起明细' : '展开明细' }}
-        </button>
-        <button
-          v-if="hasDrift"
-          type="button"
-          :disabled="!isLivePortfolio"
-          @click="$emit('open-external-manual')"
-        >
-          补录 miniQMT 手工操作
-        </button>
-      </div>
+      <strong>{{ driftTitle }}</strong>
     </div>
     <p class="muted">
       <template v-if="lineageBookDiffs.length">
-        各血缘账本合计与券商持仓不一致：可能是历史跨血缘卖出未归因，或某条血缘账本过期。
+        各血缘账本合计比券商持仓多：可能是历史跨血缘卖出未归因，或某条血缘账本过期。
         下单前请确认，避免一键清仓动用其他策略的份额。
       </template>
-      <template v-else-if="hasDrift">
-        可能是 miniQMT 端手工买卖后系统尚未记录。补录后账本即可与券商对齐。
-      </template>
       <template v-else>
-        券商持有、但策略从未买入的仓位。策略不管理它们，也不计入账实核对告警。
+        系统账本比券商实时持仓多：可能是券商端已卖出但成交尚未同步，或账本记了未成交的卖出。
+        下单前请确认，避免卖出超过实际可卖数量。
       </template>
       <span v-if="reconcileData?.account_synced_at">
         · 券商同步于 {{ formatSyncedAt(reconcileData.account_synced_at) }}
       </span>
     </p>
     <div v-if="diffs.length" class="table-wrap">
-      <p v-if="manualPositions.length" class="group-label">账实差异</p>
       <table class="lineup-table">
         <thead>
           <tr>
@@ -63,7 +39,7 @@
       </table>
     </div>
     <div v-if="lineageBookDiffs.length" class="table-wrap">
-      <p v-if="diffs.length || manualPositions.length" class="group-label">血缘合计差异</p>
+      <p v-if="diffs.length" class="group-label">血缘合计差异</p>
       <table class="lineup-table">
         <thead>
           <tr>
@@ -87,64 +63,33 @@
         </tbody>
       </table>
     </div>
-    <div v-if="manualPositions.length && manualExpanded" class="table-wrap">
-      <p v-if="diffs.length" class="group-label">手工仓</p>
-      <table class="lineup-table">
-        <thead>
-          <tr>
-            <th>代码</th>
-            <th>名称</th>
-            <th>账本股数</th>
-            <th>券商股数</th>
-            <th>差异</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in manualPositions" :key="row.symbol">
-            <td>{{ row.symbol }}</td>
-            <td>{{ row.name || '-' }}</td>
-            <td>{{ row.ledger_shares }}</td>
-            <td>{{ row.account_shares }}</td>
-            <td :class="row.diff > 0 ? 'pos' : 'neg'">{{ formatShareDelta(row.diff) }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
   </section>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { formatShareDelta } from '../../composables/usePortfolioPlanFormat'
 import { formatSyncedAt } from '../../utils/portfolioOverviewFormat'
 
 const props = defineProps({
   reconcileData: { type: Object, default: null },
-  isLivePortfolio: { type: Boolean, default: false },
 })
 
-defineEmits(['open-external-manual'])
-
-// Drift is the alarm: the broker moved and we did not record it. Manual positions
-// are informational: shares the strategy never bought, so there is nothing to
-// re-sync. The drift table stays open; the manual table is collapsed by default
-// (one line + count) so shared accounts do not show a full table on every load.
+// Only negative gaps alarm: the strategy ledger claims more shares than the
+// broker actually holds. A broker position larger than the ledger is manual or
+// outside shares and is intentionally not shown on the strategy overview.
 const diffs = computed(() => props.reconcileData?.diffs || [])
 const lineageBookDiffs = computed(() => props.reconcileData?.lineage_book_diffs || [])
-const manualPositions = computed(() => props.reconcileData?.manual_positions || [])
 const hasDrift = computed(() => diffs.value.length > 0 || lineageBookDiffs.value.length > 0)
 const driftTitle = computed(() => (
   lineageBookDiffs.value.length && !diffs.value.length
     ? '⚠ 血缘账本合计与券商持仓不一致'
     : '⚠ 系统账本与券商实时持仓不一致'
 ))
-const manualExpanded = ref(false)
 const lineageKindLabel = (kind) => (
   kind === 'lineage_excess'
     ? '血缘多计'
-    : kind === 'lineage_short'
-      ? '血缘少计'
-      : kind || '-'
+    : kind || '-'
 )
 </script>
 

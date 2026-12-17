@@ -23,33 +23,32 @@ const tableFunctions = {
 }
 
 describe('PortfolioReconcileBanner', () => {
-  it('renders diffs and emits the manual-entry action', async () => {
+  it('renders negative ledger drift without a manual-entry action', async () => {
     const wrapper = mount(PortfolioReconcileBanner, {
       props: {
-        isLivePortfolio: true,
         reconcileData: {
           account_synced_at: '2026-07-20T01:02:03Z',
           diffs: [{
             symbol: '000001.SZ',
             name: '平安银行',
-            ledger_shares: 100,
-            account_shares: 200,
-            diff: 100,
+            ledger_shares: 200,
+            account_shares: 100,
+            diff: -100,
           }],
         },
       },
     })
 
     expect(wrapper.text()).toContain('000001.SZ')
-    expect(wrapper.text()).toContain('+100')
-    await wrapper.get('button').trigger('click')
-    expect(wrapper.emitted('open-external-manual')).toHaveLength(1)
+    expect(wrapper.text()).toContain('-100')
+    expect(wrapper.text()).toContain('系统账本比券商实时持仓多')
+    expect(wrapper.text()).not.toContain('补录 miniQMT 手工操作')
+    expect(wrapper.findAll('button')).toHaveLength(0)
   })
 
-  it('lists manual positions without raising the mismatch alarm', async () => {
+  it('ignores manual positions above the strategy ledger', () => {
     const wrapper = mount(PortfolioReconcileBanner, {
       props: {
-        isLivePortfolio: true,
         reconcileData: {
           in_sync: true,
           diffs: [],
@@ -64,22 +63,13 @@ describe('PortfolioReconcileBanner', () => {
       },
     })
 
-    // Manual positions are collapsed by default: count in the header, no table.
-    expect(wrapper.text()).toContain('手工仓（1 只）')
-    expect(wrapper.text()).not.toContain('300655.SZ')
-    // No drift -> no alarm, and nothing to re-record.
-    expect(wrapper.text()).not.toContain('不一致')
-    const toggle = wrapper.findAll('button').find((btn) => btn.text().includes('展开明细'))
-    expect(toggle).toBeTruthy()
-    await toggle.trigger('click')
-    expect(wrapper.text()).toContain('300655.SZ')
-    expect(wrapper.text()).toContain('收起明细')
+    expect(wrapper.text()).toBe('')
+    expect(wrapper.findAll('button')).toHaveLength(0)
   })
 
   it('raises the lineage-book alarm from lineage_book_diffs', async () => {
     const wrapper = mount(PortfolioReconcileBanner, {
       props: {
-        isLivePortfolio: true,
         reconcileData: {
           in_sync: true,
           diffs: [],
@@ -99,12 +89,12 @@ describe('PortfolioReconcileBanner', () => {
     expect(wrapper.text()).toContain('血缘账本合计与券商持仓不一致')
     expect(wrapper.text()).toContain('600961.SH')
     expect(wrapper.text()).toContain('血缘多计')
+    expect(wrapper.text()).not.toContain('补录 miniQMT 手工操作')
   })
 
-  it('shows drift and manual positions side by side when both exist', async () => {
+  it('shows ledger drift without listing manual positions', async () => {
     const wrapper = mount(PortfolioReconcileBanner, {
       props: {
-        isLivePortfolio: true,
         reconcileData: {
           in_sync: false,
           diffs: [{
@@ -127,13 +117,8 @@ describe('PortfolioReconcileBanner', () => {
 
     expect(wrapper.text()).toContain('系统账本与券商实时持仓不一致')
     expect(wrapper.text()).toContain('600000.SH')
-    // The manual table is still collapsed while the drift alarm stays open.
-    expect(wrapper.text()).toContain('展开明细')
     expect(wrapper.text()).not.toContain('300655.SZ')
-    const toggle = wrapper.findAll('button').find((btn) => btn.text().includes('展开明细'))
-    await toggle.trigger('click')
-    expect(wrapper.text()).toContain('手工仓')
-    expect(wrapper.text()).toContain('300655.SZ')
+    expect(wrapper.text()).not.toContain('手工仓')
   })
 })
 
@@ -201,7 +186,7 @@ describe('HoldingsTableToolbar', () => {
     hasHoldings: true,
   }
 
-  it('keeps liquidate and manual-entry in more until edit mode', () => {
+  it('keeps liquidate in more until edit mode', () => {
     const wrapper = mount(HoldingsTableToolbar, {
       props: {
         ...baseProps,
@@ -212,7 +197,7 @@ describe('HoldingsTableToolbar', () => {
     expect(wrapper.text()).toContain('手动调仓')
     expect(wrapper.text()).not.toContain('提交手动调仓')
     expect(wrapper.get('.holdings-more').text()).toContain('实盘一键清仓')
-    expect(wrapper.get('.holdings-more').text()).toContain('补录 miniQMT 手工操作')
+    expect(wrapper.get('.holdings-more').text()).not.toContain('补录 miniQMT 手工操作')
     expect(wrapper.find('.holdings-actions > button.danger').exists()).toBe(false)
   })
 
