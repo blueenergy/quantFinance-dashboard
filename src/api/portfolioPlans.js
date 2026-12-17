@@ -227,6 +227,17 @@ export function getLineageLivePositions(planId) {
   return request({ url: `/portfolio-plans/plans/${planId}/lineage-live-positions`, method: 'get' })
 }
 
+// Live per-lineage holdings for the account workbench: returns one row per
+// (symbol, strategy_template_id, params_hash) with shares > 0.
+export async function getAccountLineageHoldings(securitiesAccountId) {
+  const response = await request({
+    url: '/portfolio-plans/account-lineage-holdings',
+    method: 'get',
+    params: { securities_account_id: securitiesAccountId },
+  })
+  return response?.data?.holdings || []
+}
+
 export function getLineageLiveEquity(planId, params = {}) {
   return request({ url: `/portfolio-plans/plans/${planId}/lineage-live-equity`, method: 'get', params })
 }

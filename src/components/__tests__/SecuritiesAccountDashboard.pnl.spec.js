@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
@@ -47,6 +47,10 @@ vi.mock('../../api/trader', () => ({
   deleteTraderCashFlow: vi.fn(async () => ({})),
 }))
 
+vi.mock('../../api/portfolioPlans', () => ({
+  getAccountLineageHoldings: vi.fn(async () => []),
+}))
+
 vi.mock('../../api/trading', () => ({
   getTradeExecutionsBySymbol: vi.fn(async () => []),
   createManualExecution: vi.fn(async () => ({ success: true, order_id: 'manual-test' })),
@@ -61,6 +65,7 @@ vi.mock('../TradeDialog.vue', () => ({
 }))
 
 import SecuritiesAccountDashboard from '../SecuritiesAccountDashboard.vue'
+import { getAccountLineageHoldings } from '../../api/portfolioPlans'
 
 function mountDashboard() {
   return mount(SecuritiesAccountDashboard, {
@@ -117,5 +122,86 @@ describe('账户工作台 持仓盈亏着色', () => {
   it('旧的 red--text / green--text 是 Vuetify 2 语法，Vue 3 下无效果', () => {
     expect(wrapper.findAll('.red--text')).toHaveLength(0)
     expect(wrapper.findAll('.green--text')).toHaveLength(0)
+  })
+})
+
+
+describe('账户工作台 策略组合列', () => {
+  let wrapper
+
+  beforeEach(async () => {
+    getAccountLineageHoldings.mockResolvedValue([
+      {
+        symbol: '300196.SZ',
+        symbol_key: '300196',
+        strategy_template_id: 'growth_cycle_active',
+        params_hash: 'fae740d3aaaaaaaa',
+        params_hash_short: 'fae740d3',
+        strategy_name: '成长周期',
+        shares: 1700,
+        paused: false,
+      },
+      {
+        symbol: '300196.SZ',
+        symbol_key: '300196',
+        strategy_template_id: 'csi1000_momentum',
+        params_hash: '7cd2a2143a5fbbbb',
+        params_hash_short: '7cd2a214',
+        strategy_name: '中证1000动量',
+        shares: 800,
+        paused: true,
+      },
+    ])
+    wrapper = mountDashboard()
+    await flushPromises()
+  })
+
+  afterEach(() => {
+    getAccountLineageHoldings.mockResolvedValue([])
+  })
+
+  function positionRow(symbol) {
+    return wrapper.findAll('tr').find(row => row.text().includes(symbol))
+  }
+
+  it('同一股票命中多个策略血缘时分别显示，并带上股数与暂停标记', () => {
+    const row = positionRow('300196.SZ')
+    expect(row).toBeTruthy()
+    const links = row.findAll('a.lineage-holder-link')
+    expect(links).toHaveLength(2)
+    expect(links[0].text()).toContain('成长周期 #fae740d3')
+    expect(links[0].text()).toContain('1,700股')
+    expect(links[1].text()).toContain('中证1000动量 #7cd2a214')
+    expect(links[1].text()).toContain('800股')
+    expect(links[1].text()).toContain('已暂停')
+  })
+
+  it('策略链接携带组合总览深链参数并打开持仓面板', async () => {
+    const links = positionRow('300196.SZ').findAll('a.lineage-holder-link')
+    expect(links[0].attributes('href')).toBe(
+      '/?tab=portfolio-overview&strategy=growth_cycle_active&params_hash=fae740d3aaaaaaaa&panel=holdings',
+    )
+    const events = []
+    const listener = event => events.push(event.detail)
+    window.addEventListener('app:navigate', listener)
+    await links[0].trigger('click')
+    window.removeEventListener('app:navigate', listener)
+    expect(events).toEqual([
+      {
+        tab: 'portfolio-overview',
+        params: {
+          strategy: 'growth_cycle_active',
+          params_hash: 'fae740d3aaaaaaaa',
+          panel: 'holdings',
+        },
+      },
+    ])
+  })
+
+  it('没有策略持仓的股票显示破折号', () => {
+    const row = positionRow('000951.SZ')
+    expect(row).toBeTruthy()
+    expect(row.findAll('a.lineage-holder-link')).toHaveLength(0)
+    expect(row.find('.lineage-empty').exists()).toBe(true)
   })
 })

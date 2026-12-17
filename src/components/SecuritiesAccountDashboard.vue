@@ -312,6 +312,26 @@
           :sort-by="[{ key: 'market_value', order: 'desc' }]"
           :row-props="positionRowProps"
         >
+          <template #item.lineage_holders="{ item }">
+            <div v-if="lineageHoldersFor(item.raw.symbol).length" class="lineage-holder-list">
+              <AppLink
+                v-for="holder in lineageHoldersFor(item.raw.symbol)"
+                :key="`${holder.strategy_template_id}:${holder.params_hash}`"
+                tab="portfolio-overview"
+                :params="lineageLinkParams(holder)"
+                class="lineage-holder-link"
+                :title="lineageHolderTitle(holder)"
+              >
+                {{ lineageHolderLabel(holder) }}
+                <span v-if="holder.paused" class="lineage-paused">已暂停</span>
+              </AppLink>
+            </div>
+            <span
+              v-else
+              class="lineage-empty is-flat"
+              title="无策略组合持仓（手工/未归因）"
+            >—</span>
+          </template>
           <template #item.profit_loss_ratio="{ item }">
             <span v-if="hasPnl(item.raw.profit_loss_ratio)" :class="pnlClass(item.raw.profit_loss_ratio)">
               {{ formatSignedPercent(item.raw.profit_loss_ratio) }}
@@ -598,9 +618,12 @@ import {
   getTradeSignals,
   getTraderHeartbeats,
 } from '../api/trader'
+import { getAccountLineageHoldings } from '../api/portfolioPlans'
 import { getTradeExecutionsBySymbol } from '../api/trading'
 import { useVisibilityAwarePolling } from '../composables/useVisibilityAwarePolling.js'
 import { assetTypeForPosition, priceDigitsForAsset } from '../utils/assetPriceFormat.js'
+import { overviewDeepLinkParams } from '../utils/portfolioOverviewFormat.js'
+import AppLink from './common/AppLink.vue'
 import TradeDialog from './TradeDialog.vue'
 import ManualExecutionDialog from './ManualExecutionDialog.vue'
 
@@ -638,11 +661,14 @@ const cashFlowDirections = [
 
 // 持仓数据
 const positions = ref([])
+// 当前账户各策略血缘的实时持仓（每行一个 symbol+lineage）
+const lineageHoldings = ref([])
 
 // 持仓表头
 const positionHeaders = [
   { title: '股票代码', key: 'symbol' },
   { title: '股票名称', key: 'stock_name' },
+  { title: '策略组合', key: 'lineage_holders', sortable: false },
   { title: '持仓数量', key: 'quantity' },
   { title: '可用数量', key: 'available_qty' },
   { title: '冻结数量', key: 'frozen_qty' },
@@ -952,6 +978,55 @@ const enrichedPositions = computed(() => {
   });
 })
 
+// 策略组合列：按股票代码归并，同一股票多个策略血缘分别展示为可点击链接。
+// 后端 symbol 与 broker 持仓 symbol 可能一个带交易所后缀、一个不带，统一按基础代码匹配。
+function normalizedSymbolKey(symbol) {
+  return String(symbol || '').trim().split('.')[0]
+}
+
+const lineageHoldersBySymbol = computed(() => {
+  const grouped = new Map()
+  for (const holder of lineageHoldings.value) {
+    if (!holder || !holder.strategy_template_id || !holder.params_hash) continue
+    const key = normalizedSymbolKey(holder.symbol_key || holder.symbol)
+    if (!key) continue
+    if (!grouped.has(key)) grouped.set(key, [])
+    grouped.get(key).push(holder)
+  }
+  for (const holders of grouped.values()) {
+    holders.sort((a, b) => Number(b.shares || 0) - Number(a.shares || 0))
+  }
+  return grouped
+})
+
+function lineageHoldersFor(symbol) {
+  return lineageHoldersBySymbol.value.get(normalizedSymbolKey(symbol)) || []
+}
+
+function formatLineageShares(value) {
+  const shares = Number(value || 0)
+  if (!Number.isFinite(shares)) return '0'
+  return shares.toLocaleString('zh-CN')
+}
+
+function lineageHolderLabel(holder) {
+  const name = holder.strategy_name || holder.strategy_template_id || '策略'
+  const hash = holder.params_hash_short || String(holder.params_hash || '').slice(0, 8)
+  const shares = formatLineageShares(holder.shares)
+  return hash ? `${name} #${hash}（${shares}股）` : `${name}（${shares}股）`
+}
+
+function lineageHolderTitle(holder) {
+  const name = holder.strategy_name || holder.strategy_template_id || '策略'
+  const hash = holder.params_hash || ''
+  const paused = holder.paused ? ' · 已暂停' : ''
+  return `${name}${hash ? ` #${hash}` : ''} · 持仓 ${formatLineageShares(holder.shares)} 股${paused}`
+}
+
+function lineageLinkParams(holder) {
+  return overviewDeepLinkParams(holder, { panel: 'holdings' })
+}
+
 // 行左侧色条：按浮盈正负给每行打标记（红=浮盈，绿=浮亏，灰=持平）
 // Vuetify 的 row-props 是单对象传参 { item, index, internalItem }，不是位置参数。
 const positionRowProps = ({ item }) => {
@@ -1188,6 +1263,23 @@ async function loadPositions() {
     console.error('获取持仓数据失败:', error)
     if (accountId !== selectedAccountId.value) return
     positions.value = []
+  }
+}
+
+async function loadLineageHoldings() {
+  const accountId = selectedAccountId.value
+  if (isObservationMode.value || !accountId) {
+    lineageHoldings.value = []
+    return
+  }
+  try {
+    const rows = await getAccountLineageHoldings(accountId)
+    if (accountId !== selectedAccountId.value) return
+    lineageHoldings.value = Array.isArray(rows) ? rows : []
+  } catch (error) {
+    console.error('获取策略组合持仓失败:', error)
+    if (accountId !== selectedAccountId.value) return
+    lineageHoldings.value = []
   }
 }
 
@@ -1430,6 +1522,7 @@ async function refreshData() {
   await Promise.all([
     loadOverview(),
     loadPositions(),
+    loadLineageHoldings(),
     loadAccountEquity(),
     loadCashFlows()
   ])
@@ -1809,5 +1902,39 @@ async function openHistoryDialog(position) {
 }
 .price-source-note.is-stale {
   color: #c77700;
+}
+
+/* 账户工作台「策略组合」列：一个策略血缘一个小胶囊链接 */
+.lineage-holder-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 320px;
+}
+.lineage-holder-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-primary), 0.1);
+  color: rgb(var(--v-theme-primary));
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.lineage-holder-link:hover {
+  text-decoration: underline;
+}
+.lineage-paused {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(var(--v-theme-warning), 0.18);
+  color: rgb(var(--v-theme-warning));
+  font-size: 11px;
+  line-height: 1.4;
+}
+.lineage-empty {
+  cursor: default;
 }
 </style>
