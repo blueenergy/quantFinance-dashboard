@@ -1066,6 +1066,57 @@
   color: var(--lp-blueviolet);
 }
 
+.landing-library-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-top: 20px;
+  padding: 22px 26px;
+  border: 1px solid var(--lp-border);
+  border-radius: 20px;
+  background:
+    radial-gradient(480px 180px at 12% 0%, rgba(147, 112, 219, 0.12), transparent 70%),
+    var(--lp-surface);
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.landing-library-band:hover {
+  transform: translateY(-4px);
+  border-color: #d5cbee;
+  box-shadow: 0 26px 52px -30px rgba(45, 27, 105, 0.5);
+}
+
+.landing-library-band__kicker {
+  flex: 0 0 100%;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--lp-blueviolet);
+}
+
+.landing-library-band__title {
+  font-size: clamp(19px, 2.2vw, 24px);
+  font-weight: 800;
+  color: var(--lp-text);
+}
+
+.landing-library-band__desc {
+  flex: 1 1 260px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--lp-text-muted);
+}
+
+.landing-library-band__arrow {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--lp-blueviolet);
+  white-space: nowrap;
+}
+
 .landing-research__all {
   display: inline-flex;
   margin-top: 20px;
@@ -1094,6 +1145,10 @@
 
   .landing-research-card__body {
     padding: 24px 22px 28px;
+  }
+
+  .landing-library-band {
+    padding: 18px 20px;
   }
 }
 

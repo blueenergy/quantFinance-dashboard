@@ -352,6 +352,18 @@
               <span class="landing-research-card__more">阅读全文 <span aria-hidden="true">→</span></span>
             </div>
           </a>
+          <a
+            v-for="library in researchLibraries"
+            :key="library.key"
+            class="landing-library-band"
+            :href="library.href"
+            data-reveal
+          >
+            <span class="landing-library-band__kicker">{{ library.kicker }}</span>
+            <span class="landing-library-band__title">{{ library.title }}</span>
+            <span class="landing-library-band__desc">{{ library.desc }}</span>
+            <span class="landing-library-band__arrow">{{ library.arrow }}</span>
+          </a>
         </div>
 
         <a class="landing-research__all" href="/articles/">全部文章 →</a>
@@ -401,6 +413,7 @@
           <ul>
             <li><a href="/articles/">全部文章</a></li>
             <li><a href="/articles/national-team/">国家队动向</a></li>
+            <li><a href="/articles/buffett/">巴菲特致股东信</a></li>
           </ul>
         </div>
         <div>
@@ -549,6 +562,19 @@ const FALLBACK_RESEARCH_ARTICLES = [
 
 const researchArticles = ref(FALLBACK_RESEARCH_ARTICLES)
 
+const FALLBACK_RESEARCH_LIBRARIES = [
+  {
+    key: 'buffett',
+    href: '/articles/buffett/',
+    kicker: '资料库 · 免费阅读',
+    title: '巴菲特致股东信',
+    desc: '1957—2022 · 85 封中文译本 · 75 封英文原文 · 支持中英对照',
+    arrow: '进入书信库 →',
+  },
+]
+
+const researchLibraries = ref(FALLBACK_RESEARCH_LIBRARIES)
+
 function normalizeResearchArticle(article) {
   const meta = [
     article.kind_label,
@@ -570,6 +596,22 @@ function normalizeResearchArticle(article) {
   }
 }
 
+function normalizeResearchLibrary(library) {
+  const parts = []
+  if (library.year_start && library.year_end) parts.push(`${library.year_start}—${library.year_end}`)
+  if (library.count) parts.push(`${library.count} 封中文译本`)
+  if (library.count_en) parts.push(`${library.count_en} 封英文原文`)
+  if (library.count && library.count_en) parts.push('支持中英对照')
+  return {
+    key: library.key || library.url,
+    href: library.url || `/articles/${library.key}/`,
+    kicker: '资料库 · 免费阅读',
+    title: library.title || library.title_en || '资料库',
+    desc: parts.join(' · '),
+    arrow: '进入资料库 →',
+  }
+}
+
 async function loadResearchArticles() {
   try {
     const response = await fetch('/articles/content.json', { cache: 'no-store' })
@@ -578,9 +620,16 @@ async function loadResearchArticles() {
     const articles = Array.isArray(manifest?.articles)
       ? manifest.articles.filter((article) => article?.status === 'active' && article?.slug && article?.title)
       : []
-    if (!articles.length) return
-    articles.sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
-    researchArticles.value = articles.slice(0, 3).map(normalizeResearchArticle)
+    if (articles.length) {
+      articles.sort((a, b) => String(b.published_at || '').localeCompare(String(a.published_at || '')))
+      researchArticles.value = articles.slice(0, 3).map(normalizeResearchArticle)
+    }
+    const libraries = Array.isArray(manifest?.libraries)
+      ? manifest.libraries.filter((library) => library && (library.title || library.title_en) && (library.url || library.key))
+      : []
+    if (libraries.length) {
+      researchLibraries.value = libraries.map(normalizeResearchLibrary)
+    }
   } catch {
     // Keep the bundled fallback until the content archive is mounted.
   }
