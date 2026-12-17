@@ -74,6 +74,70 @@ const CONSTRUCTION_SHORT = {
   industry_capped: '行业帽',
 }
 
+const CONSTRUCTION_CARD_LABELS = {
+  industry_neutral: '行业中性',
+  industry_capped: '行业帽',
+}
+
+const MODEL_CADENCE_RE = /-\d+d$/
+
+/** Like shortModelName, but keeps the model version (v1/v2) for card titles. */
+export function friendlyModelName(modelId) {
+  let text = String(modelId || '').trim()
+  if (!text) return ''
+  text = text.replace(MODEL_PREFIX_RE, '')
+  text = text.replace(MODEL_UNIVERSE_RE, '')
+  text = text.replace(MODEL_CADENCE_RE, '')
+  return text
+}
+
+/**
+ * Friendly card title: curated narrative title first, then model-derived label,
+ * then the raw strategy name. Cards can share strategy_name, so this is what
+ * separates raw5 / sleeve / defensive lineages at a glance.
+ */
+export function cardDisplayName(portfolio) {
+  const narrativeTitle = String(portfolio?.narrative?.title || '').trim()
+  if (narrativeTitle) return narrativeTitle
+  const who = friendlyModelName(portfolio?.model_id)
+  if (who) {
+    const parts = [who]
+    const universe = String(portfolio?.universe_index || '').trim()
+    if (universe && universe !== DEFAULT_UNIVERSE) parts.push(universe)
+    if (portfolio?.top_n != null) parts.push(`Top${portfolio.top_n}`)
+    if (portfolio?.rebalance_days != null) parts.push(`${portfolio.rebalance_days}日`)
+    if (portfolio?.holding_buffer_n != null) {
+      parts.push(`缓冲${portfolio.holding_buffer_n}`)
+    } else {
+      const construction = CONSTRUCTION_CARD_LABELS[String(portfolio?.construction_mode || '')]
+      if (construction) parts.push(construction)
+    }
+    return parts.join(' · ')
+  }
+  return String(portfolio?.strategy_name || '').trim()
+    || String(portfolio?.strategy_template_id || '').trim()
+    || '-'
+}
+
+/** Map portfolioKey -> unique card title, suffixing colliding titles with #hash. */
+export function resolveCardDisplayNames(cards) {
+  const list = Array.isArray(cards) ? cards : []
+  const titles = list.map(cardDisplayName)
+  const counts = new Map()
+  titles.forEach((title) => counts.set(title, (counts.get(title) || 0) + 1))
+  const map = new Map()
+  list.forEach((card, index) => {
+    const base = titles[index]
+    let title = base
+    if ((counts.get(base) || 0) > 1) {
+      const hash = String(card?.params_hash_short || card?.params_hash || '').slice(0, 8)
+      if (hash) title = `${base} #${hash}`
+    }
+    map.set(portfolioKey(card), title)
+  })
+  return map
+}
+
 /** Strip the noise that every model id shares so a dropdown can show it. */
 export function shortModelName(modelId) {
   let text = String(modelId || '').trim()

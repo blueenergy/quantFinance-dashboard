@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { buildEquitySparkline, cardDurationDays, formatCardDate } from '../portfolioCardView'
+import {
+  buildEquitySparkline,
+  cardDurationDays,
+  formatCardDate,
+  rebalanceHint,
+} from '../portfolioCardView'
 
 describe('portfolio card view helpers', () => {
   it('formats card dates and lineage duration', () => {
@@ -40,5 +45,32 @@ describe('portfolio card view helpers', () => {
     const empty = buildEquitySparkline([])
     expect(empty.coords).toEqual([])
     expect(empty.up).toBe(false)
+  })
+})
+
+describe('rebalanceHint', () => {
+  it('formats remaining trading days and the next date', () => {
+    expect(rebalanceHint({
+      remaining_trading_days: 12,
+      next_rebalance_date: '20270105',
+      rebalance_days: 20,
+      elapsed_trading_days: 8,
+    })).toEqual({
+      value: '还剩 12 个交易日 · 01-05',
+      title: '下次调仓日 20270105 · 周期 20 交易日 · 已过 8 交易日',
+    })
+  })
+
+  it('marks a due cycle and hides countdown for paused lineages', () => {
+    expect(rebalanceHint({
+      remaining_trading_days: 0,
+      next_rebalance_date: '20261221',
+    })?.value).toBe('已到调仓日 · 12-21')
+    expect(rebalanceHint({
+      paused: true,
+      remaining_trading_days: 2,
+      next_rebalance_date: '20261221',
+    })).toEqual({ value: '已暂停', title: '' })
+    expect(rebalanceHint({})).toBeNull()
   })
 })

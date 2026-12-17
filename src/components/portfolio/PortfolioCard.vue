@@ -10,7 +10,7 @@
   >
     <header class="card-head">
       <span class="venue-badge" :class="`venue-${card.execution_venue}`">{{ venueLabel }}</span>
-      <strong class="strategy-name" :title="card.param_summary || ''">{{ displayName }}</strong>
+      <strong class="strategy-name" :title="nameTooltip">{{ displayName }}</strong>
       <span v-if="card.paused" class="state-badge paused">已暂停</span>
       <span v-if="statusBadge" class="state-badge" :class="statusBadge.tone">{{ statusBadge.label }}</span>
     </header>
@@ -38,6 +38,9 @@
       <span>持股 <em>{{ card.holding_count ?? '-' }}</em></span>
       <span>运行 <em>{{ durationDays ?? '-' }}</em> 天</span>
       <span>截至 <em>{{ formatCardDate(card.as_of_date) }}</em></span>
+      <span v-if="rebalanceMeta" class="rebalance-meta" :title="rebalanceMeta.title">
+        距调仓 <em>{{ rebalanceMeta.value }}</em>
+      </span>
     </div>
 
     <div class="card-metrics">
@@ -98,24 +101,36 @@
 <script setup>
 import { computed } from 'vue'
 import { money, num } from '../../composables/usePortfolioPlanFormat'
-import { executionVenueLabel } from '../../utils/portfolioOverviewFormat'
+import { executionVenueLabel, cardDisplayName } from '../../utils/portfolioOverviewFormat'
 import { computeEquityPerformance } from '../../utils/portfolioPerformance'
 import {
   buildEquitySparkline,
   cardDurationDays,
   formatCardDate,
+  rebalanceHint,
 } from '../../utils/portfolioCardView'
 
 const props = defineProps({
   card: { type: Object, required: true },
+  displayName: { type: String, default: '' },
 })
 
 defineEmits(['select'])
 
 const venueLabel = computed(() => executionVenueLabel(props.card.execution_venue))
 const displayName = computed(() => (
-  props.card.strategy_name || props.card.strategy_template_id || '-'
+  props.displayName
+  || cardDisplayName(props.card)
 ))
+const nameTooltip = computed(() => {
+  const parts = []
+  if (props.card.strategy_name) parts.push(`策略：${props.card.strategy_name}`)
+  if (props.card.model_id) parts.push(`模型：${props.card.model_id}`)
+  if (props.card.param_summary) parts.push(`参数：${props.card.param_summary}`)
+  if (props.card.params_hash) parts.push(`血缘：#${props.card.params_hash}`)
+  return parts.join('\n')
+})
+const rebalanceMeta = computed(() => rebalanceHint(props.card))
 const performance = computed(() => computeEquityPerformance(
   props.card.equity_rows || [],
   { initialCapital: props.card.initial_capital },

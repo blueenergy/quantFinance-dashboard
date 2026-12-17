@@ -26,6 +26,46 @@ export function formatCardDate(value) {
   return text || '-'
 }
 
+/**
+ * Rebalance countdown shown in the card meta row.
+ * Paused lineages show 已暂停 instead of a stale countdown.
+ *
+ * @param {Record<string, any> | null | undefined} card
+ * @returns {{ value: string, title: string } | null}
+ */
+export function rebalanceHint(card) {
+  if (!card) return null
+  if (card.paused) return { value: '已暂停', title: '' }
+  const remainingRaw = card.remaining_trading_days
+  const hasRemaining = remainingRaw !== null
+    && remainingRaw !== undefined
+    && remainingRaw !== ''
+    && Number.isFinite(Number(remainingRaw))
+  const date = formatCardDate(card.next_rebalance_date)
+  const hasDate = Boolean(card.next_rebalance_date) && date !== '-'
+  if (!hasRemaining && !hasDate) return null
+
+  let value
+  if (hasRemaining) {
+    const remaining = Number(remainingRaw)
+    if (remaining > 0) {
+      value = hasDate
+        ? `还剩 ${remaining} 个交易日 · ${date}`
+        : `还剩 ${remaining} 个交易日`
+    } else {
+      value = hasDate ? `已到调仓日 · ${date}` : '已到调仓日'
+    }
+  } else {
+    value = `下次 ${date}`
+  }
+
+  const details = []
+  if (hasDate) details.push(`下次调仓日 ${card.next_rebalance_date}`)
+  if (card.rebalance_days != null) details.push(`周期 ${card.rebalance_days} 交易日`)
+  if (card.elapsed_trading_days != null) details.push(`已过 ${card.elapsed_trading_days} 交易日`)
+  return { value, title: details.join(' · ') }
+}
+
 function downsample(values, maxPoints) {
   const out = []
   for (let index = 0; index < maxPoints; index += 1) {

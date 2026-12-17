@@ -88,6 +88,74 @@ describe('PortfolioCard', () => {
     })
     expect(wrapper.text()).toContain('研究无效')
   })
+
+  it('renders friendly card titles and colliding lineage hashes', () => {
+    const cards = [
+      makeCard({
+        strategy_name: 'CSI1000 模型评分 Top20 20日',
+        params_hash: 'hash-raw5',
+        params_hash_short: 'hash-raw',
+        model_id: 'research-csi1000-clean-raw5',
+        narrative: { title: 'raw5 实盘主策略（Top20 · 20日）' },
+      }),
+      makeCard({
+        strategy_name: 'CSI1000 模型评分 Top20 20日',
+        params_hash: 'hash-same',
+        params_hash_short: 'hash-sam',
+        model_id: 'sleeve-quality-lowrisk-v2',
+        top_n: 20,
+        rebalance_days: 20,
+        holding_buffer_n: 40,
+      }),
+      makeCard({
+        strategy_name: 'CSI1000 模型评分 Top20 20日',
+        params_hash: 'hash-same-a',
+        params_hash_short: 'hash-saa',
+        model_id: 'sleeve-quality-lowrisk-v2',
+        top_n: 20,
+        rebalance_days: 20,
+      }),
+      makeCard({
+        strategy_name: 'CSI1000 模型评分 Top20 20日',
+        params_hash: 'hash-same-b',
+        params_hash_short: 'hash-sab',
+        model_id: 'sleeve-quality-lowrisk-v2',
+        top_n: 20,
+        rebalance_days: 20,
+      }),
+    ]
+    const wrapper = mount(PortfolioBoard, { props: { cards } })
+    const titles = wrapper.findAll('.strategy-name').map((node) => node.text())
+    expect(titles).toContain('raw5 实盘主策略（Top20 · 20日）')
+    expect(titles).toContain('quality-lowrisk-v2 · Top20 · 20日 · 缓冲40')
+    expect(titles).toContain('quality-lowrisk-v2 · Top20 · 20日 #hash-saa')
+    expect(titles).toContain('quality-lowrisk-v2 · Top20 · 20日 #hash-sab')
+  })
+
+  it('shows rebalance countdown and hides it for paused cards', () => {
+    const wrapper = mount(PortfolioCard, {
+      props: {
+        card: makeCard({
+          remaining_trading_days: 12,
+          next_rebalance_date: '20270105',
+        }),
+      },
+    })
+    expect(wrapper.text()).toContain('距调仓')
+    expect(wrapper.text()).toContain('还剩 12 个交易日 · 01-05')
+
+    const paused = mount(PortfolioCard, {
+      props: {
+        card: makeCard({
+          paused: true,
+          remaining_trading_days: 2,
+          next_rebalance_date: '20261221',
+        }),
+      },
+    })
+    expect(paused.text()).toContain('距调仓 已暂停')
+    expect(paused.text()).not.toContain('还剩 2 个交易日')
+  })
 })
 
 describe('PortfolioBoard', () => {

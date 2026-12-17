@@ -32,6 +32,7 @@
         v-for="card in visibleCards"
         :key="cardKey(card)"
         :card="card"
+        :display-name="displayNames.get(cardKey(card)) || ''"
         @select="$emit('select', $event)"
       />
     </div>
@@ -46,6 +47,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import PortfolioCard from './PortfolioCard.vue'
+import { resolveCardDisplayNames } from '../../utils/portfolioOverviewFormat'
 
 const props = defineProps({
   cards: { type: Array, default: () => [] },
@@ -63,6 +65,7 @@ const filters = [
   { id: 'paused', label: '已暂停' },
 ]
 const activeFilter = ref('all')
+const displayNames = computed(() => resolveCardDisplayNames(props.cards))
 
 const counts = computed(() => ({
   all: props.cards.length,
