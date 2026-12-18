@@ -56,7 +56,7 @@
             <td :title="holdingPriceTitle(row)">{{ num(row.last_price) }}</td>
             <td>{{ money(row.market_value) }}</td>
             <td :class="signClass(holdingTotalPnl(row))" :title="holdingPnlTitle(row)">
-              {{ signedMoney(holdingTotalPnl(row)) }}
+              {{ signedMoney(holdingTotalPnl(row)) }}<span v-if="holdingPnlPct(row) !== null" class="pnl-pct">({{ signedPct(holdingPnlPct(row)) }})</span>
             </td>
             <td :class="signClass(row.day_pnl)" :title="holdingDayPnlTitle(row)">
               {{ signedMoney(row.day_pnl) }}
@@ -210,6 +210,7 @@ import {
   riskDisplaySeverity,
   riskSeverityLabel,
   signClass,
+  signedPct,
 } from '../../composables/usePortfolioPlanFormat'
 
 const props = defineProps({
@@ -286,11 +287,39 @@ function holdingTotalPnl(row) {
   return numericOrZero(row?.realized_pnl) + numericOrZero(row?.unrealized_pnl)
 }
 
+/**
+ * Floating P&L percentage (decimal, e.g. 0.1 = +10.00%) for the 盈亏 cell.
+ * Prefers the backend field; falls back to last_price / avg_cost so older
+ * payloads still render a percentage.
+ */
+function holdingPnlPct(row) {
+  const explicit = Number(row?.unrealized_pnl_pct)
+  if (row?.unrealized_pnl_pct !== null
+    && row?.unrealized_pnl_pct !== undefined
+    && row?.unrealized_pnl_pct !== ''
+    && Number.isFinite(explicit)) {
+    return explicit
+  }
+  const avgCost = Number(row?.avg_cost)
+  const lastPrice = Number(row?.last_price)
+  if (Number.isFinite(avgCost) && avgCost > 0 && Number.isFinite(lastPrice) && lastPrice > 0) {
+    return lastPrice / avgCost - 1
+  }
+  const unrealized = Number(row?.unrealized_pnl)
+  const shares = Number(row?.shares)
+  if (Number.isFinite(unrealized) && Number.isFinite(shares) && shares > 0 && avgCost > 0) {
+    return unrealized / (avgCost * shares)
+  }
+  return null
+}
+
 function holdingPnlTitle(row) {
+  const pnlPct = holdingPnlPct(row)
   return [
     `已实现：${props.signedMoney(numericOrZero(row?.realized_pnl))}`,
     `浮动：${props.signedMoney(numericOrZero(row?.unrealized_pnl))}`,
     `合计：${props.signedMoney(holdingTotalPnl(row))}`,
+    ...(pnlPct === null ? [] : [`盈亏比例：${signedPct(pnlPct)}`]),
   ].join('\n')
 }
 

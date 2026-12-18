@@ -154,6 +154,20 @@ describe('HoldingsTable', () => {
     expect(wrapper.text()).toContain('600000.SH')
     expect(wrapper.text()).toContain('浦发银行')
     expect(wrapper.text()).toContain('1,100')
+    expect(wrapper.find('.pnl-pct').text()).toBe('(+10.00%)')
+  })
+
+  it('uses the backend unrealized_pnl_pct when present', async () => {
+    const wrapper = mount(HoldingsTable, {
+      props: {
+        ...tableFunctions,
+        latestHoldingRows: [{ ...row, unrealized_pnl_pct: -0.1234 }],
+      },
+      global: {
+        stubs: { AppLink: { template: '<a><slot /></a>' } },
+      },
+    })
+    expect(wrapper.find('.pnl-pct').text()).toBe('(-12.34%)')
   })
 
   it('hides target shares and fast actions until edit mode', async () => {
