@@ -92,7 +92,7 @@ import request from '../utils/request'
 
 const GROUP_LABELS = {
   overview: '总览', market: '盘面', macro: '宏观', stock: '个股',
-  screening: '选股', strategy: '策略', trading: '交易', system: '系统',
+  screening: '选股', strategy: '策略', trading: '交易', data: '数据', system: '系统',
 }
 
 const STATE_LABELS = {

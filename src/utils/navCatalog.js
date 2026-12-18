@@ -14,6 +14,7 @@ export const NAV_GROUPS = [
   { id: 'screening', label: '选股' },
   { id: 'strategy', label: '策略' },
   { id: 'trading', label: '交易' },
+  { id: 'data', label: '数据' },
   { id: 'system', label: '系统' },
 ]
 
@@ -96,10 +97,12 @@ export const NAV_TABS = [
   { id: 'intraday-t0', name: '🔄 日内T+0', group: 'trading' },
   { id: 'securities', name: '💼 账户工作台', group: 'trading' },
 
+  // 数据
+  { id: 'data-catalog', name: '🗂️ 数据目录', group: 'data' },
+
   // 系统
   { id: 'user-profile', name: '👤 用户配置', group: 'system' },
   { id: 'analysis-task-queue', name: '🗂️ 分析任务队列', group: 'system' },
-  { id: 'data-catalog', name: '🗂️ 数据目录', group: 'system' },
   { id: 'admin', name: '🛠️ 管理后台', group: 'system', adminOnly: true },
 ]
 

@@ -182,7 +182,7 @@
         </template>
 
         <!-- 管理员显示：极简管理仪表板说明 -->
-        <div v-if="isAuthenticated && user?.is_admin" class="admin-welcome">
+        <div v-if="isAuthenticated && user?.is_admin && activeTab === 'admin'" class="admin-welcome">
           <div class="welcome-card">
             <h2>系统管理控制台</h2>
             <p>悟空量化金融智能助手管理后台</p>
