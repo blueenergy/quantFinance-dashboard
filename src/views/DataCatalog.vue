@@ -193,9 +193,9 @@
                         <b>{{ row.runtime ? formatBytes(row.runtime.data_size_bytes) : '—' }}</b>
                         <em>大小</em>
                       </span>
-                      <span class="dc-stat-pair">
-                        <b>{{ row.runtime?.latest_date || '—' }}</b>
-                        <em>最新</em>
+                      <span class="dc-stat-pair dc-stat-pair--range">
+                        <b>{{ dateRangeLabel(row.runtime) }}</b>
+                        <em>日期范围</em>
                       </span>
                       <span
                         v-if="row.runtime"
@@ -351,6 +351,10 @@
                   <div class="dc-runtime-item">
                     <span class="dc-meta-label">索引数</span>
                     <span class="dc-runtime-value">{{ detail.runtime.index_count ?? '—' }}</span>
+                  </div>
+                  <div class="dc-runtime-item">
+                    <span class="dc-meta-label">起始日期</span>
+                    <span class="dc-runtime-value">{{ detail.runtime.earliest_date || '—' }}</span>
                   </div>
                   <div class="dc-runtime-item">
                     <span class="dc-meta-label">最新日期</span>
@@ -651,6 +655,12 @@ function statusClass(status) {
     experiment: status === 'experiment', cleanup: status === 'cleanup_candidate',
     unreviewed: status === 'unreviewed',
   }
+}
+function dateRangeLabel(runtime) {
+  const start = runtime?.earliest_date
+  const end = runtime?.latest_date
+  if (start && end) return `${start} ~ ${end}`
+  return end || start || '—'
 }
 function formatNumber(value) {
   return typeof value === 'number' ? value.toLocaleString('zh-CN') : '—'
@@ -1340,6 +1350,11 @@ onUnmounted(() => {
   font-variant-numeric: tabular-nums;
   color: var(--dc-text);
   white-space: nowrap;
+}
+
+.dc-stat-pair--range b {
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
 }
 
 .dc-stat-pair em {
