@@ -75,7 +75,7 @@
       </table>
     </div>
     <p v-if="displayRows.length" class="muted combo-note">
-      成交明细按 <strong>FIFO（先进先出）</strong> 将每笔卖出与对应买入批次配对，一行为一段往返；未平仓部分以“持有中”行按最新价估算浮动盈亏。
+      已平仓按卖出日倒序排列，持有中按买入日倒序。成交明细按 <strong>FIFO（先进先出）</strong> 将每笔卖出与对应买入批次配对，一行为一段往返；未平仓部分以“持有中”行按最新价估算浮动盈亏。
       <template v-if="isLive">
         上方汇总卡片的「已实现盈亏」按<strong>加权平均成本法</strong>计算，与本表净盈亏合计在分批建仓/部分卖出时口径不同，全部平仓后两者一致。
       </template>
@@ -90,6 +90,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { money, num, signClass } from '../../composables/usePortfolioPlanFormat'
+import { sortTradeHistoryRows } from '../../utils/portfolioTradeHistoryOrder.js'
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -100,9 +101,12 @@ const props = defineProps({
 const expanded = ref(false)
 const showAll = ref(false)
 
-const displayRows = computed(() =>
-  showAll.value ? props.rows : props.rows.filter((row) => row.status !== 'open'),
-)
+const displayRows = computed(() => {
+  // The API returns FIFO rows grouped by symbol; present them in a predictable
+  // chronological order without changing the pairing itself.
+  const rows = showAll.value ? props.rows : props.rows.filter((row) => row.status !== 'open')
+  return sortTradeHistoryRows(rows)
+})
 
 const displayTotals = computed(() => {
   let netPnl = 0
