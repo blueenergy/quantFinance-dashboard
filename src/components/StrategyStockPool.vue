@@ -62,7 +62,8 @@
                 <th>名称</th>
                 <th>行业</th>
                 <th class="col-num">买入价</th>
-                <th class="col-num">路径收益</th>
+                <th class="col-num" title="该信号买入到卖出的价格收益；未平仓按最新收盘价估算，不含手续费。">信号收益</th>
+                <th class="col-num" title="该股票按策略回测的账户累计收益，不是单笔信号收益。">路径收益</th>
                 <th class="col-num">胜率</th>
                 <th v-if="showSharpe" class="col-num">夏普</th>
                 <th class="col-action"></th>
@@ -95,6 +96,10 @@
                   <span v-else class="muted-metric">—</span>
                 </td>
                 <td class="col-num">{{ formatPrice(stock.price) }}</td>
+                <td class="col-num" :class="returnClass(stock.signal_return)" :title="signalReturnTitle(stock)">
+                  {{ formatSignedPct(stock.signal_return) }}
+                  <span v-if="stock.signal_status === 'open'" class="signal-open-chip">持仓</span>
+                </td>
                 <td class="col-num" :class="returnClass(stock.hist_return)">{{ formatSignedPct(stock.hist_return) }}</td>
                 <td class="col-num">{{ formatPercentage(stock.hist_win_rate) }}</td>
                 <td v-if="showSharpe" class="col-num">{{ formatSharpe(stock.hist_sharpe_ratio) }}</td>
@@ -468,6 +473,22 @@ const formatSharpe = (val) => {
   return n.toFixed(2)
 }
 
+function signalReturnTitle(stock) {
+  const value = stock?.signal_return
+  const hasValue = value !== null && value !== undefined && Number.isFinite(Number(value))
+  const date = formatDisplayDate(stock?.signal_exit_date || '')
+  if (!hasValue) {
+    return stock?.signal_status === 'open' ? '持仓中（暂无最新收盘价）' : '暂无信号收益数据'
+  }
+  if (stock?.signal_status === 'closed') {
+    return date ? `已平仓（${date}）：该信号买价 → 卖价的价格收益，不含手续费` : '已平仓：该信号买价 → 卖价的价格收益，不含手续费'
+  }
+  if (stock?.signal_status === 'open') {
+    return date ? `持仓中：按 ${date} 收盘价估算市值收益，含已实现部分` : '持仓中：按最新收盘价估算市值收益'
+  }
+  return '该信号买价到卖价的价格收益，不含手续费'
+}
+
 const returnClass = (val) => {
   const n = Number(val)
   if (!Number.isFinite(n) || n === 0) return 'return-flat'
@@ -831,6 +852,19 @@ select {
 .return-pos { color: #15803d; font-weight: 700; }
 .return-neg { color: #dc2626; font-weight: 700; }
 .return-flat { color: var(--text-muted); }
+
+.signal-open-chip {
+  display: inline-flex;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
 
 .muted-metric {
   color: var(--text-muted);

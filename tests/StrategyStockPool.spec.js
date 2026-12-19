@@ -278,4 +278,44 @@ describe('StrategyStockPool', () => {
     expect(wrapper.vm.selectedStock.name).toBe('藏格矿业')
     expect(wrapper.text()).toContain('夏普')
   })
+
+  it('shows both signal return and path return columns', async () => {
+    requestMock.mockImplementation((config) => {
+      const url = urlOf([config])
+      if (url.includes('stocks')) {
+        return Promise.resolve({
+          success: true,
+          stocks: [
+            {
+              symbol: '000001.SZ', name: '平安银行', strategy: 'hidden_dragon', date: '20260824',
+              price: 10, signal_return: 0.15, signal_status: 'open', signal_exit_date: '20260825',
+              hist_return: 0.4, hist_win_rate: 0.6,
+            },
+            {
+              symbol: '000002.SZ', name: '万科A', strategy: 'hidden_dragon', date: '20260820',
+              price: 20, signal_return: -0.05, signal_status: 'closed', signal_exit_date: '20260822',
+              hist_return: 0.2, hist_win_rate: 0.5,
+            },
+          ],
+        })
+      }
+      if (url.includes('presets')) return Promise.resolve({ success: true, presets: [] })
+      if (url.includes('params')) return Promise.resolve({ success: true, found: false, params: null })
+      if (url.includes('chart-context')) {
+        return Promise.resolve({ success: true, kline: { records: [] }, markers: [], forward_returns: { horizons: [] } })
+      }
+      return Promise.reject(new Error('Unexpected API call: ' + url))
+    })
+
+    wrapper = mount(StrategyStockPool)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('信号收益')
+    expect(wrapper.text()).toContain('路径收益')
+    expect(wrapper.text()).toContain('+15.0%')
+    expect(wrapper.text()).toContain('+40.0%')
+    expect(wrapper.text()).toContain('-5.0%')
+    expect(wrapper.text()).toContain('+20.0%')
+    expect(wrapper.findAll('.signal-open-chip')).toHaveLength(1)
+  })
 })
