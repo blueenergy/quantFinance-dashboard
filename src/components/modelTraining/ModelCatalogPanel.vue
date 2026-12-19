@@ -102,7 +102,7 @@
               </span>
             </td>
             <td>{{ validationLabel(model) }}</td>
-            <td>{{ gateLabel(model) }}</td>
+            <td>{{ modelGateLabel(model) }}</td>
             <td>
               {{ model.health?.last_prediction_date || '-' }}
               <small v-if="model.health?.stale_days" class="stale-days">
@@ -123,6 +123,8 @@
 </template>
 
 <script setup>
+import { modelGateLabel } from '../../utils/modelTrainingView'
+
 const props = defineProps({
   summary: { type: Object, default: null },
   models: { type: Array, default: () => [] },
@@ -181,13 +183,6 @@ function validationLabel(model) {
   const validation = model.validation
   if (!validation) return '-'
   return `${validation.protocol || '-'} / ${validation.verdict || '-'}`
-}
-
-function gateLabel(model) {
-  const gate = model.operational_gate
-  if (!gate) return '-'
-  if (gate.passed) return 'pass'
-  return gate.reason ? `fail · ${gate.reason}` : 'fail'
 }
 
 function healthLabel(status) {

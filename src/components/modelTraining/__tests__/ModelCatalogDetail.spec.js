@@ -10,7 +10,13 @@ const model = {
   state: 'live',
   accepted: true,
   accepted_reasons: ['live', 'shadow'],
-  operational_gate: { passed: false, reason: 'insufficient_universes' },
+  operational_gate: { passed: false, reason: 'insufficient_universes', scope: 'single_pool' },
+  effective_promotion: {
+    passed: false,
+    reason: 'insufficient_universes',
+    scope: 'group',
+    single_pool_passed: true,
+  },
   latest_validation: { protocol: 'portfolio_oos', verdict: 'weak' },
   health: { last_prediction_date: '20261116', stale_days: 0 },
   state_history: [
@@ -85,12 +91,14 @@ describe('ModelCatalogDetail', () => {
     const text = wrapper.text()
     expect(text).toContain('research-csi1000-clean-raw5')
     expect(text).toContain('实盘')
-    expect(text).toContain('training_gate=fail')
+    expect(text).toContain('晋升门禁=fail')
+    expect(text).toContain('晋升门禁（effective）')
+    expect(text).toContain('单池诊断')
     expect(text).toContain('portfolio_oos')
     expect(text).toContain('21')
     expect(text).toContain('25.14%')
     expect(text).toContain('21 same-grid periods; small sample')
-    expect(text).toContain('state 与 training gate 不一致')
+    expect(text).toContain('state 与晋升门禁不一致')
     expect(text).toContain('live_artifact')
     expect(text).toContain('factor_incremental_experiment')
   })
@@ -107,6 +115,7 @@ describe('ModelCatalogDetail', () => {
       accepted: false,
       accepted_reasons: [],
       operational_gate: null,
+      effective_promotion: null,
       latest_validation: null,
       state_flags: {},
       validation_runs: [],

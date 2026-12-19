@@ -18,6 +18,12 @@ const models = [
     accepted: true,
     validation: { protocol: 'portfolio_oos', verdict: 'weak' },
     operational_gate: { passed: false, reason: 'insufficient_universes' },
+    effective_promotion: {
+      passed: false,
+      reason: 'insufficient_universes',
+      scope: 'group',
+      single_pool_passed: true,
+    },
     health: {
       last_prediction_date: '20261116',
       date_count: 134,
@@ -64,7 +70,8 @@ describe('ModelCatalogPanel', () => {
     expect(text).toContain('已验收')
     expect(text).toContain('research-csi1000-clean-raw5')
     expect(text).toContain('portfolio_oos / weak')
-    expect(text).toContain('fail · insufficient_universes')
+    expect(text).toContain('晋升 · fail · insufficient_universes')
+    expect(text).toContain('旧快照 · fail · insufficient_universes')
     expect(text).toContain('449413')
   })
 

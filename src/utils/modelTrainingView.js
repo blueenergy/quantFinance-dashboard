@@ -40,8 +40,10 @@ const PROMOTION_REASON_LABELS = {
   insufficient_walk_forward_folds: 'walk-forward 折数不足',
   no_ic: '无有效 IC',
   ic_below_baseline: 'IC 未超过规则基线',
-  insufficient_universes: '单任务未登记多池（请查看下方双池晋升）',
+  insufficient_universes: '单池已通过，等待另一指数池完成双池晋升',
   permutation_failed: '置换检验未通过',
+  passed: '已通过',
+  legacy_gate_unverified: '旧结果缺少可复核证据，需重训',
 }
 
 export function mlJobProgressStageLabel(job) {
@@ -56,6 +58,43 @@ export function promotionReasonLabel(reason) {
 
 export function promotionPassed(promotion) {
   return Boolean(promotion?.passed)
+}
+
+export function promotionScopeLabel(scope) {
+  if (scope === 'group') return '双池'
+  if (scope === 'single_pool') return '单池'
+  return ''
+}
+
+export function effectivePromotionLabel(effective) {
+  if (!effective) return ''
+  const passed = Boolean(effective.passed)
+  const scope = promotionScopeLabel(effective.scope)
+  const scopeText = scope ? `（${scope}）` : ''
+  if (passed) return `晋升门禁：已通过${scopeText}`
+  const reason = promotionReasonLabel(effective.reason)
+  return `晋升门禁：未通过${scopeText}${reason ? ` — ${reason}` : ''}`
+}
+
+export function resolveModelGate(model) {
+  if (model?.effective_promotion) {
+    return { gate: model.effective_promotion, source: 'effective' }
+  }
+  if (model?.operational_gate) {
+    return {
+      gate: model.operational_gate,
+      source: model.operational_gate.scope ? 'single_pool' : 'legacy',
+    }
+  }
+  return { gate: null, source: null }
+}
+
+export function modelGateLabel(model) {
+  const { gate, source } = resolveModelGate(model)
+  if (!gate) return '-'
+  const prefix = source === 'effective' ? '晋升' : source === 'single_pool' ? '单池' : '旧快照'
+  if (gate.passed) return `${prefix} · pass`
+  return `${prefix} · fail${gate.reason ? ` · ${gate.reason}` : ''}`
 }
 
 export function groupPromotionLabel(group) {

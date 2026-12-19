@@ -24,11 +24,20 @@
           <small v-if="model.accepted_reasons?.length">{{ model.accepted_reasons.join(' + ') }}</small>
         </div>
         <div>
-          <span>training gate</span>
-          <strong :class="{ 'gate-fail': model.operational_gate && !model.operational_gate.passed }">
-            {{ gateLabel }}
+          <span>晋升门禁（effective）</span>
+          <strong :class="{ 'gate-fail': effectiveGate && !effectiveGate.passed }">
+            {{ effectiveGateLabel }}
           </strong>
-          <small v-if="model.operational_gate?.reason">{{ model.operational_gate.reason }}</small>
+          <small v-if="effectiveGate?.reason">
+            {{ effectiveGate.reason }}<span v-if="effectiveGateScope"> · {{ effectiveGateScope }}</span>
+          </small>
+        </div>
+        <div>
+          <span>{{ singlePoolGateTitle }}</span>
+          <strong :class="{ 'gate-fail': singlePoolGate && !singlePoolGate.passed }">
+            {{ singlePoolGateLabel }}
+          </strong>
+          <small v-if="singlePoolGate?.reason">{{ singlePoolGate.reason }}</small>
         </div>
         <div>
           <span>最新验证</span>
@@ -50,7 +59,7 @@
       </div>
 
       <p v-if="gateConflict" class="gate-warning">
-        state 与 training gate 不一致：{{ gateConflict }}
+        state 与晋升门禁不一致：{{ gateConflict }}
       </p>
 
       <section class="detail-section">
@@ -348,17 +357,39 @@ function formatDrift(value) {
   return Number.isFinite(number) ? number.toFixed(2) : '-'
 }
 
-const gateLabel = computed(() => {
-  if (!props.model?.operational_gate) return '-'
-  return props.model.operational_gate.passed ? 'pass' : 'fail'
+const effectiveGate = computed(() => props.model?.effective_promotion || null)
+const singlePoolGate = computed(() => props.model?.operational_gate || null)
+
+const effectiveGateLabel = computed(() => {
+  if (!effectiveGate.value) return '-'
+  return effectiveGate.value.passed ? 'pass' : 'fail'
+})
+
+const effectiveGateScope = computed(() => {
+  const scope = effectiveGate.value?.scope
+  if (scope === 'group') return '双池'
+  if (scope === 'single_pool') return '单池'
+  return ''
+})
+
+const singlePoolGateTitle = computed(() => {
+  const gate = singlePoolGate.value
+  if (!gate) return '单池诊断'
+  return gate.scope ? '单池诊断' : '旧结果门禁快照'
+})
+
+const singlePoolGateLabel = computed(() => {
+  if (!singlePoolGate.value) return '-'
+  return singlePoolGate.value.passed ? 'pass' : 'fail'
 })
 
 const gateConflict = computed(() => {
   const model = props.model
-  if (!model?.operational_gate) return ''
+  const gate = effectiveGate.value || singlePoolGate.value
+  if (!gate) return ''
   if (!['live', 'shadow'].includes(model.state)) return ''
-  if (model.operational_gate.passed) return ''
-  return `${model.state} 但 training_gate=fail (${model.operational_gate.reason || 'unknown'})；需在 state_history 中写明 override 依据`
+  if (gate.passed) return ''
+  return `${model.state} 但晋升门禁=fail (${gate.reason || 'unknown'})；需在 state_history 中写明 override 依据`
 })
 
 const featureLabel = computed(() => {

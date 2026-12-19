@@ -183,21 +183,37 @@
               <p v-if="dshHint" class="muted dsh-hint">{{ dshHint }}</p>
               <template v-if="resultDetail">
                 <div
+                  v-if="promotionContext?.effective"
+                  class="promotion-banner promotion-banner-effective"
+                  :class="promotionPassed(promotionContext.effective) ? 'pass' : 'fail'"
+                >
+                  <strong>{{ effectivePromotionLabel(promotionContext.effective) }}</strong>
+                  <p class="promotion-hint muted">
+                    effective 是唯一权威门禁：双池晋升 / 进入 Shadow 以此为准；下方为单池诊断与双池明细。
+                  </p>
+                </div>
+                <div
                   class="promotion-banner"
                   :class="promotionPassed(promotionContext?.single_pool) ? 'pass' : 'fail'"
                 >
-                  <strong>
-                    本指数：
-                    {{ promotionPassed(promotionContext?.single_pool) ? '已过线' : '未过线' }}
-                  </strong>
-                  <span v-if="!promotionPassed(promotionContext?.single_pool) && promotionContext?.single_pool?.reason">
-                    — {{ promotionReasonLabel(promotionContext.single_pool.reason) }}
-                  </span>
-                  <span
-                    v-else-if="!promotionContext && !promotionPassed(resultDetail.promotion) && resultDetail.promotion?.reason"
-                  >
-                    — {{ promotionReasonLabel(resultDetail.promotion.reason) }}
-                  </span>
+                  <template v-if="promotionContext?.single_pool">
+                    <strong>
+                      单池诊断：
+                      {{ promotionPassed(promotionContext.single_pool) ? '已过线' : '未过线' }}
+                    </strong>
+                    <span v-if="!promotionPassed(promotionContext.single_pool) && promotionContext.single_pool?.reason">
+                      — {{ promotionReasonLabel(promotionContext.single_pool.reason) }}
+                    </span>
+                  </template>
+                  <template v-else>
+                    <strong>
+                      旧结果门禁快照：
+                      {{ promotionPassed(resultDetail.promotion) ? '通过' : '未通过' }}
+                    </strong>
+                    <span v-if="!promotionPassed(resultDetail.promotion) && resultDetail.promotion?.reason">
+                      — {{ promotionReasonLabel(resultDetail.promotion.reason) }}
+                    </span>
+                  </template>
                 </div>
                 <div
                   v-if="promotionContext?.group"
@@ -356,6 +372,7 @@ import {
   mlJobProgressStageLabel,
   formatGroupMemberLine,
   groupPromotionLabel,
+  effectivePromotionLabel,
   promotionPassed,
   promotionReasonLabel,
 } from '../utils/modelTrainingView'

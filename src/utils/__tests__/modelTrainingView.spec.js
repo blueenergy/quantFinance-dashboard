@@ -4,7 +4,9 @@ import {
   buildModelTrainingParamRows,
   maxAbsIcForChart,
   formatDatasetSnapshotLabel,
+  effectivePromotionLabel,
   groupPromotionLabel,
+  modelGateLabel,
   promotionReasonLabel,
   promotionPassed,
 } from '../modelTrainingView'
@@ -36,8 +38,31 @@ describe('modelTrainingView', () => {
 
   it('maps promotion reasons to Chinese labels', () => {
     expect(promotionReasonLabel('permutation_failed')).toContain('置换')
+    expect(promotionReasonLabel('insufficient_universes')).toContain('双池')
     expect(promotionPassed({ passed: true })).toBe(true)
     expect(promotionPassed({ passed: false })).toBe(false)
+  })
+
+  it('formats effective promotion and prefers it over stored operational gate', () => {
+    expect(
+      effectivePromotionLabel({ passed: true, reason: 'passed', scope: 'group' }),
+    ).toBe('晋升门禁：已通过（双池）')
+    expect(
+      effectivePromotionLabel({ passed: false, reason: 'insufficient_universes', scope: 'group' }),
+    ).toContain('晋升门禁：未通过（双池）')
+
+    expect(
+      modelGateLabel({
+        effective_promotion: { passed: false, reason: 'insufficient_universes', scope: 'group' },
+        operational_gate: { passed: true, scope: 'single_pool' },
+      }),
+    ).toBe('晋升 · fail · insufficient_universes')
+    expect(modelGateLabel({ operational_gate: { passed: true, scope: 'single_pool' } })).toBe(
+      '单池 · pass',
+    )
+    expect(modelGateLabel({ operational_gate: { passed: false, reason: 'insufficient_universes' } })).toBe(
+      '旧快照 · fail · insufficient_universes',
+    )
   })
 
   it('builds param rows from job params', () => {
