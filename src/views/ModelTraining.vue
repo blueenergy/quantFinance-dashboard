@@ -10,7 +10,7 @@
       </div>
       <div class="header-actions">
         <button type="button" @click="openCreateDrawer">新建训练</button>
-        <button type="button" :disabled="loading || catalogLoading || shadowRunsLoading" @click="refreshCurrentView">刷新</button>
+        <button type="button" :disabled="loading || catalogLoading || shadowRunsLoading || periodicLoading" @click="refreshCurrentView">刷新</button>
       </div>
     </header>
 
@@ -31,10 +31,17 @@
       </button>
       <button
         type="button"
+        :class="{ active: activeView === 'periodic' }"
+        @click="activeView = 'periodic'"
+      >
+        周期训练
+      </button>
+      <button
+        type="button"
         :class="{ active: activeView === 'shadow-runs' }"
         @click="activeView = 'shadow-runs'"
       >
-        每日运行
+        运行记录
       </button>
     </div>
 
@@ -42,8 +49,17 @@
     <p v-if="activeView === 'jobs' && errorMessage" class="error">{{ errorMessage }}</p>
     <p v-if="activeView === 'catalog' && catalogError" class="error">{{ catalogError }}</p>
 
+    <ModelPeriodicTasksPanel
+      v-if="activeView === 'periodic'"
+      :profiles="periodicProfiles"
+      :schedules="periodicSchedules"
+      :loading="periodicLoading"
+      :error-message="periodicError"
+      @refresh="() => loadPeriodicTasks()"
+    />
+
     <ModelShadowRunsPanel
-      v-if="activeView === 'shadow-runs'"
+      v-else-if="activeView === 'shadow-runs'"
       :runs="filteredShadowRuns"
       :model-options="shadowRunModelOptions"
       :loading="shadowRunsLoading"
@@ -316,6 +332,7 @@ import '../assets/styles/portfolio-research.css'
 import '../assets/styles/model-training.css'
 import ModelCatalogDetail from '../components/modelTraining/ModelCatalogDetail.vue'
 import ModelCatalogPanel from '../components/modelTraining/ModelCatalogPanel.vue'
+import ModelPeriodicTasksPanel from '../components/modelTraining/ModelPeriodicTasksPanel.vue'
 import ModelShadowRunsPanel from '../components/modelTraining/ModelShadowRunsPanel.vue'
 import ModelTrainingCreateDrawer from '../components/modelTraining/ModelTrainingCreateDrawer.vue'
 import ModelTrainingFoldPanel from '../components/modelTraining/ModelTrainingFoldPanel.vue'
@@ -324,6 +341,7 @@ import ModelTrainingRetrainDialog from '../components/modelTraining/ModelTrainin
 import { retrainModelTrainingJob } from '../api/modelTraining'
 import { formatResearchApiError } from '../utils/portfolioResearchPayload'
 import { useDshHandoff } from '../composables/useDshHandoff'
+import { useModelPeriodicTasks } from '../composables/useModelPeriodicTasks'
 import { useModelRegistry } from '../composables/useModelRegistry'
 import { useModelShadowRuns } from '../composables/useModelShadowRuns'
 import { useModelTrainingDetail } from '../composables/useModelTrainingDetail'
@@ -447,6 +465,14 @@ function onRegistryFiltersUpdate(patch) {
 }
 
 const {
+  shadowProfiles: periodicProfiles,
+  retrainSchedules: periodicSchedules,
+  loading: periodicLoading,
+  errorMessage: periodicError,
+  loadPeriodicTasks,
+} = useModelPeriodicTasks()
+
+const {
   filteredRuns: filteredShadowRuns,
   modelOptions: shadowRunModelOptions,
   loading: shadowRunsLoading,
@@ -464,6 +490,7 @@ async function onRegistryTransition(payload) {
 
 async function refreshCurrentView() {
   if (activeView.value === 'catalog') await refreshCatalog()
+  else if (activeView.value === 'periodic') await loadPeriodicTasks()
   else if (activeView.value === 'shadow-runs') await loadShadowRuns()
   else await refreshAll()
 }
@@ -528,7 +555,7 @@ onMounted(async () => {
       isNarrow.value = e.matches
     })
   }
-  await Promise.all([loadJobs(), refreshCatalog(), loadShadowRuns()])
+  await Promise.all([loadJobs(), refreshCatalog(), loadPeriodicTasks(), loadShadowRuns()])
 })
 
 onUnmounted(() => {

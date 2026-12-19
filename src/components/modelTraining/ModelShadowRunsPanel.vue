@@ -2,10 +2,10 @@
   <section class="card shadow-runs-card">
     <div class="runs-toolbar">
       <div>
-        <h3>每日重训 / 推理</h3>
+        <h3>运行记录</h3>
         <p class="muted">
-          quant-model-trainer 的 shadow batch 运行记录：walk-forward 每日重训、全样本重训、
-          已保存 artifact 仅推理。手动提交的研究训练见「训练任务」。
+          quant-model-trainer 的 shadow batch 执行实例（每日重训 / 推理）。周期计划见「周期训练」；
+          手动提交的研究训练见「训练任务」。
         </p>
       </div>
       <div class="runs-filters">

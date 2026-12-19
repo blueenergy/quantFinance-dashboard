@@ -76,7 +76,7 @@ describe('ModelShadowRunsPanel', () => {
   it('renders execution types alongside shadow run rows', () => {
     const wrapper = mountPanel()
     const text = wrapper.text()
-    expect(text).toContain('每日重训 / 推理')
+    expect(text).toContain('运行记录')
     expect(text).toContain('walk-forward 重训')
     expect(text).toContain('全样本重训')
     expect(text).toContain('仅推理')

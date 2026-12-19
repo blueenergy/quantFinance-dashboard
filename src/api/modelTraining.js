@@ -16,6 +16,10 @@ export function listModelShadowRuns(params = {}) {
   return request({ url: '/model-training/shadow-runs', method: 'get', params })
 }
 
+export function listPeriodicModelTasks() {
+  return request({ url: '/model-training/periodic-tasks', method: 'get' })
+}
+
 export function createModelTrainingJob(data) {
   return request({ url: '/model-training/jobs', method: 'post', data })
 }
