@@ -39,3 +39,10 @@ export function retrainModelTrainingJob(jobId, data) {
     data,
   })
 }
+
+export function deleteModelTrainingJob(jobId) {
+  return request({
+    url: `/model-training/jobs/${encodeURIComponent(jobId)}`,
+    method: 'delete',
+  })
+}

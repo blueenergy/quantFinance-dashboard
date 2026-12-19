@@ -132,7 +132,7 @@
                 </button>
                 <button
                   type="button"
-                  title="让 DSH 只读诊断这个训练任务（不会自动创建任务）"
+                  title="让 DSH 诊断这个训练任务（创建任务需显式确认）"
                   @click="askDshAboutSelectedJob"
                 >
                   问 DSH
@@ -150,6 +150,15 @@
                   @click="openRetrainDialog"
                 >
                   重训新版本
+                </button>
+                <button
+                  type="button"
+                  class="danger"
+                  :disabled="deleteLoading || selectedJob.status === 'pending' || selectedJob.status === 'running'"
+                  :title="deleteDisabledReason"
+                  @click="deleteJob"
+                >
+                  {{ deleteLoading ? '删除中...' : '删除任务' }}
                 </button>
               </div>
             </div>
@@ -341,6 +350,8 @@ const {
   selectedJob,
   resultDetail,
   promotionContext,
+  deleteLoading,
+  deleteDisabledReason,
   detailMaximized,
   detailBodyRef,
   mobileShowDetail,
@@ -351,10 +362,15 @@ const {
   exitDetailFullscreen,
   backToList,
   selectJob,
+  deleteJob,
 } = useModelTrainingDetail({
-  setErrorMessage: (value) => {
-    jobsApi.errorMessage.value = value
+  setMessage: (value) => {
+    if (jobsApi) jobsApi.message.value = value
   },
+  setErrorMessage: (value) => {
+    if (jobsApi) jobsApi.errorMessage.value = value
+  },
+  loadJobs: () => (jobsApi ? jobsApi.loadJobs() : Promise.resolve()),
 })
 
 const {

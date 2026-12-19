@@ -55,7 +55,7 @@ export function buildDshModelTrainingPrompt(jobId, jobName = '') {
   if (!value || value === '-') return ''
   const label = String(jobName || '').trim()
   const display = label ? `${label}（job_id: ${value}）` : `job_id: ${value}`
-  return `加载 model-training-diagnosis skill，诊断模型工厂训练任务 ${display}：先读 model_training_options 与 model_training_result，给出一句话结论、关键证据、归因假设和按优先级排序的下一步实验参数 diff。只读诊断，不要创建或重训任务。`
+  return `加载 model-training-diagnosis skill，诊断模型工厂训练任务 ${display}：先读 model_training_options 与 model_training_result，给出一句话结论、关键证据、归因假设和按优先级排序的下一步实验参数 diff。先只读诊断，不要自动创建或重训任务；如果我确认要执行建议，再走 prepare_model_training_job → 我显式确认 → submit_model_training_job 流程。`
 }
 
 export function buildDshDailyBriefPrompt(symbol, name = '') {
