@@ -84,6 +84,9 @@ describe('StrategyStockPool chart pane', () => {
     expect(wrapper.text()).toContain('+1日')
     expect(wrapper.find('.kline-stub').exists()).toBe(true)
     expect(wrapper.vm.selectedStock.symbol).toBe('000001.SZ')
+    const workbenchLink = wrapper.find('.chart-workbench-link')
+    expect(workbenchLink.exists()).toBe(true)
+    expect(workbenchLink.attributes('href')).toBe('/?tab=stock-workbench&symbol=000001.SZ')
 
     const chartCalls = requestMock.mock.calls.filter(([cfg]) => urlOf([cfg]).includes('chart-context'))
     expect(chartCalls.length).toBeGreaterThanOrEqual(1)
@@ -94,6 +97,7 @@ describe('StrategyStockPool chart pane', () => {
     await flushPromises()
 
     expect(wrapper.vm.selectedStock.symbol).toBe('000002.SZ')
+    expect(wrapper.find('.chart-workbench-link').attributes('href')).toBe('/?tab=stock-workbench&symbol=000002.SZ')
     expect(wrapper.find('.industry-chip-lg').exists()).toBe(false)
     expect(requestMock.mock.calls.some(([cfg]) => urlOf([cfg]).includes('backtest-result'))).toBe(false)
 

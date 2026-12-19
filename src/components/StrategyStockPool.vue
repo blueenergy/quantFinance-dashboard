@@ -122,14 +122,24 @@
               </h2>
               <p class="chart-disclaimer">{{ chartDisclaimer || '含信号日之后走势，仅供事后验证。' }}</p>
             </div>
-            <button
-              type="button"
-              class="view-btn chart-backtest-btn"
-              :disabled="!selectedStock"
-              @click="selectedStock && openBacktestDetail(selectedStock)"
-            >
-              查看完整回测
-            </button>
+            <div class="chart-pane-actions">
+              <AppLink
+                v-if="selectedStock?.symbol"
+                class="chart-workbench-link"
+                tab="stock-workbench"
+                :params="{ symbol: selectedStock.symbol }"
+              >
+                个股工作台 →
+              </AppLink>
+              <button
+                type="button"
+                class="view-btn chart-backtest-btn"
+                :disabled="!selectedStock"
+                @click="selectedStock && openBacktestDetail(selectedStock)"
+              >
+                查看完整回测
+              </button>
+            </div>
           </header>
 
           <div v-if="forwardReturns?.horizons?.length" class="forward-strip">
@@ -192,6 +202,7 @@ import {
 import request from '../utils/request'
 import BacktestDeployActions from './BacktestDeployActions.vue'
 import BacktestResultDetailModal from './BacktestResultDetailModal.vue'
+import AppLink from './common/AppLink.vue'
 import StockKLineChart from './StockKLineChart.vue'
 
 // 监听来自App的策略上下文恢复事件
@@ -890,6 +901,32 @@ select {
   margin: 4px 0 0;
   color: #b45309;
   font-size: 12px;
+}
+
+.chart-pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.chart-workbench-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #c4b5fd;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chart-workbench-link:hover {
+  background: #8a2be2;
+  border-color: #8a2be2;
+  color: #fff;
 }
 
 .chart-backtest-btn {
