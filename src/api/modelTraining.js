@@ -12,6 +12,10 @@ export function listPredictionModels(params = {}) {
   return request({ url: '/model-training/prediction-models', method: 'get', params })
 }
 
+export function listModelShadowRuns(params = {}) {
+  return request({ url: '/model-training/shadow-runs', method: 'get', params })
+}
+
 export function createModelTrainingJob(data) {
   return request({ url: '/model-training/jobs', method: 'post', data })
 }

@@ -10,7 +10,7 @@
       </div>
       <div class="header-actions">
         <button type="button" @click="openCreateDrawer">新建训练</button>
-        <button type="button" :disabled="loading || catalogLoading" @click="refreshCurrentView">刷新</button>
+        <button type="button" :disabled="loading || catalogLoading || shadowRunsLoading" @click="refreshCurrentView">刷新</button>
       </div>
     </header>
 
@@ -29,13 +29,34 @@
       >
         训练任务
       </button>
+      <button
+        type="button"
+        :class="{ active: activeView === 'shadow-runs' }"
+        @click="activeView = 'shadow-runs'"
+      >
+        每日重训
+      </button>
     </div>
 
     <p v-if="activeView === 'jobs' && message" class="message">{{ message }}</p>
     <p v-if="activeView === 'jobs' && errorMessage" class="error">{{ errorMessage }}</p>
     <p v-if="activeView === 'catalog' && catalogError" class="error">{{ catalogError }}</p>
 
-    <section v-if="activeView === 'catalog'" class="catalog-workspace">
+    <ModelShadowRunsPanel
+      v-if="activeView === 'shadow-runs'"
+      :runs="filteredShadowRuns"
+      :model-options="shadowRunModelOptions"
+      :loading="shadowRunsLoading"
+      :error-message="shadowRunsError"
+      :model-filter="shadowRunModelFilter"
+      :status-filter="shadowRunStatusFilter"
+      :now-ms="nowMs"
+      @update:model-filter="shadowRunModelFilter = $event"
+      @update:status-filter="shadowRunStatusFilter = $event"
+      @refresh="() => loadShadowRuns()"
+    />
+
+    <section v-else-if="activeView === 'catalog'" class="catalog-workspace">
       <ModelCatalogPanel
         :summary="registrySummary"
         :models="registryModels"
@@ -276,6 +297,7 @@ import '../assets/styles/portfolio-research.css'
 import '../assets/styles/model-training.css'
 import ModelCatalogDetail from '../components/modelTraining/ModelCatalogDetail.vue'
 import ModelCatalogPanel from '../components/modelTraining/ModelCatalogPanel.vue'
+import ModelShadowRunsPanel from '../components/modelTraining/ModelShadowRunsPanel.vue'
 import ModelTrainingCreateDrawer from '../components/modelTraining/ModelTrainingCreateDrawer.vue'
 import ModelTrainingFoldPanel from '../components/modelTraining/ModelTrainingFoldPanel.vue'
 import ModelTrainingJobList from '../components/modelTraining/ModelTrainingJobList.vue'
@@ -283,6 +305,7 @@ import ModelTrainingRetrainDialog from '../components/modelTraining/ModelTrainin
 import { retrainModelTrainingJob } from '../api/modelTraining'
 import { formatResearchApiError } from '../utils/portfolioResearchPayload'
 import { useModelRegistry } from '../composables/useModelRegistry'
+import { useModelShadowRuns } from '../composables/useModelShadowRuns'
 import { useModelTrainingDetail } from '../composables/useModelTrainingDetail'
 import { useModelTrainingForm } from '../composables/useModelTrainingForm'
 import { useModelTrainingJobs } from '../composables/useModelTrainingJobs'
@@ -389,6 +412,16 @@ function onRegistryFiltersUpdate(patch) {
   registryFilters.value = { ...registryFilters.value, ...patch }
 }
 
+const {
+  filteredRuns: filteredShadowRuns,
+  modelOptions: shadowRunModelOptions,
+  loading: shadowRunsLoading,
+  errorMessage: shadowRunsError,
+  modelFilter: shadowRunModelFilter,
+  statusFilter: shadowRunStatusFilter,
+  loadShadowRuns,
+} = useModelShadowRuns()
+
 async function onRegistryTransition(payload) {
   if (!selectedModelId.value) return
   await registryTransitionModel(selectedModelId.value, payload)
@@ -396,6 +429,7 @@ async function onRegistryTransition(payload) {
 
 async function refreshCurrentView() {
   if (activeView.value === 'catalog') await refreshCatalog()
+  else if (activeView.value === 'shadow-runs') await loadShadowRuns()
   else await refreshAll()
 }
 
@@ -459,7 +493,7 @@ onMounted(async () => {
       isNarrow.value = e.matches
     })
   }
-  await Promise.all([loadJobs(), refreshCatalog()])
+  await Promise.all([loadJobs(), refreshCatalog(), loadShadowRuns()])
 })
 
 onUnmounted(() => {
