@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { listModelShadowRuns } from '../api/modelTraining'
 import { formatResearchApiError } from '../utils/portfolioResearchPayload'
+import { shadowRunExecutionType } from '../utils/modelShadowRunType'
 
 export function useModelShadowRuns() {
   const runs = ref([])
@@ -8,6 +9,7 @@ export function useModelShadowRuns() {
   const errorMessage = ref('')
   const modelFilter = ref('')
   const statusFilter = ref('')
+  const executionFilter = ref('')
   let pollTimer = null
 
   const modelOptions = computed(() => {
@@ -23,6 +25,7 @@ export function useModelShadowRuns() {
     const modelId = run.model_id || run.params?.model_id || ''
     if (modelFilter.value && modelId !== modelFilter.value) return false
     if (statusFilter.value && run.status !== statusFilter.value) return false
+    if (executionFilter.value && shadowRunExecutionType(run) !== executionFilter.value) return false
     return true
   }))
 
@@ -74,6 +77,7 @@ export function useModelShadowRuns() {
     errorMessage,
     modelFilter,
     statusFilter,
+    executionFilter,
     hasRunning,
     loadShadowRuns,
   }

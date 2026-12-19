@@ -34,7 +34,7 @@
         :class="{ active: activeView === 'shadow-runs' }"
         @click="activeView = 'shadow-runs'"
       >
-        每日重训
+        每日运行
       </button>
     </div>
 
@@ -50,9 +50,11 @@
       :error-message="shadowRunsError"
       :model-filter="shadowRunModelFilter"
       :status-filter="shadowRunStatusFilter"
+      :execution-filter="shadowRunExecutionFilter"
       :now-ms="nowMs"
       @update:model-filter="shadowRunModelFilter = $event"
       @update:status-filter="shadowRunStatusFilter = $event"
+      @update:execution-filter="shadowRunExecutionFilter = $event"
       @refresh="() => loadShadowRuns()"
     />
 
@@ -435,6 +437,7 @@ const {
   errorMessage: shadowRunsError,
   modelFilter: shadowRunModelFilter,
   statusFilter: shadowRunStatusFilter,
+  executionFilter: shadowRunExecutionFilter,
   loadShadowRuns,
 } = useModelShadowRuns()
 

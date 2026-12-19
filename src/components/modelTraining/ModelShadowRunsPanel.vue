@@ -2,13 +2,23 @@
   <section class="card shadow-runs-card">
     <div class="runs-toolbar">
       <div>
-        <h3>每日重训</h3>
+        <h3>每日重训 / 推理</h3>
         <p class="muted">
-          quant-model-trainer 的 shadow batch 运行记录（含 walk-forward 每日 refit）。
-          手动提交的研究训练见「训练任务」。
+          quant-model-trainer 的 shadow batch 运行记录：walk-forward 每日重训、全样本重训、
+          已保存 artifact 仅推理。手动提交的研究训练见「训练任务」。
         </p>
       </div>
       <div class="runs-filters">
+        <select
+          :value="executionFilter"
+          aria-label="执行方式筛选"
+          @change="$emit('update:executionFilter', $event.target.value)"
+        >
+          <option value="">全部执行方式</option>
+          <option v-for="item in runTypeOptions" :key="item.value" :value="item.value">
+            {{ item.label }}
+          </option>
+        </select>
         <select
           :value="modelFilter"
           aria-label="模型筛选"
@@ -40,6 +50,7 @@
         <thead>
           <tr>
             <th>模型 / profile</th>
+            <th>执行方式</th>
             <th>状态</th>
             <th>信号日</th>
             <th>训练模式</th>
@@ -57,6 +68,11 @@
             <td>
               <strong class="mono">{{ modelIdOf(run) }}</strong>
               <small v-if="run.profile_id" class="muted">{{ run.profile_id }}</small>
+            </td>
+            <td>
+              <span class="type-badge" :class="runTypeClass(run)">
+                {{ runTypeLabel(run) }}
+              </span>
             </td>
             <td>
               <span class="status-badge" :class="run.status">{{ run.status }}</span>
@@ -79,6 +95,12 @@
 
 <script setup>
 import { formatJobDateTime, jobElapsedLabel } from '../../utils/portfolioResearchView'
+import {
+  SHADOW_RUN_TYPE_OPTIONS,
+  shadowRunExecutionType,
+  shadowRunTypeClass,
+  shadowRunTypeLabel,
+} from '../../utils/modelShadowRunType'
 
 defineProps({
   runs: { type: Array, default: () => [] },
@@ -87,13 +109,29 @@ defineProps({
   errorMessage: { type: String, default: '' },
   modelFilter: { type: String, default: '' },
   statusFilter: { type: String, default: '' },
+  executionFilter: { type: String, default: '' },
   nowMs: { type: Number, default: () => Date.now() },
 })
 
-defineEmits(['update:modelFilter', 'update:statusFilter', 'refresh'])
+defineEmits([
+  'update:modelFilter',
+  'update:statusFilter',
+  'update:executionFilter',
+  'refresh',
+])
+
+const runTypeOptions = SHADOW_RUN_TYPE_OPTIONS
 
 function modelIdOf(run) {
   return run?.model_id || run?.params?.model_id || run?.profile_id || '-'
+}
+
+function runTypeClass(run) {
+  return shadowRunTypeClass(shadowRunExecutionType(run))
+}
+
+function runTypeLabel(run) {
+  return shadowRunTypeLabel(shadowRunExecutionType(run))
 }
 </script>
 
@@ -174,6 +212,31 @@ function modelIdOf(run) {
 .runs-table .mono {
   font-family: ui-monospace, monospace;
   word-break: break-all;
+}
+
+.type-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.type-badge.walk-forward {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.type-badge.full-sample {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.type-badge.inference {
+  background: #f1f5f9;
+  color: #475569;
 }
 
 .status-badge {
