@@ -902,6 +902,13 @@ function gsHoverPrice (item) {
   return null
 }
 
+function pctTint (value, text) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n === 0) return text
+  // A 股习惯：涨红跌绿，与蜡烛 / 区间统计颜色一致
+  return `<span style="color:${n > 0 ? '#ef5350' : '#26a69a'}">${text}</span>`
+}
+
 function buildShenwanTooltip (data, fmt) {
   return {
     trigger: 'axis',
@@ -935,7 +942,7 @@ function buildShenwanTooltip (data, fmt) {
           return price == null ? '' : `${p.seriesName} ${formatNum2(price)}`
         }
         if (p.seriesName === '涨跌幅%' && p.data != null) {
-          return `涨跌幅 ${Number(p.data).toFixed(2)}%`
+          return pctTint(p.data, `涨跌幅 ${Number(p.data).toFixed(2)}%`)
         }
         if (typeof p.seriesName === 'string' && /^MA\d+$/.test(p.seriesName) && p.data != null) {
           return `${p.seriesName} ${formatNum2(p.data)}`
@@ -955,7 +962,7 @@ function buildShenwanTooltip (data, fmt) {
         return ''
       }).filter(Boolean)
       const extra = []
-      if (d.pct_change != null) extra.push(`涨跌幅(字段) ${formatNum2(d.pct_change)}%`)
+      if (d.pct_change != null) extra.push(pctTint(d.pct_change, `涨跌幅(字段) ${formatNum2(d.pct_change)}%`))
       if (d.change != null) extra.push(`涨跌额 ${(Number(d.change) > 0 ? '+' : '')}${formatNum2(d.change)}`)
       if (d.float_mv != null) extra.push(`流通市值 ${formatMvWan(d.float_mv)}`)
       if (d.total_mv != null) extra.push(`总市值 ${formatMvWan(d.total_mv)}`)

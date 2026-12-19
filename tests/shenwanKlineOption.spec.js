@@ -258,6 +258,18 @@ describe('kline tooltip price digits', () => {
     expect(yAxis.splitLine.lineStyle.color).toBe('#e2e8f0')
   })
 
+  it('colors tooltip pct_change red for gains and green for losses', () => {
+    const option = buildShenwanKlineOption([
+      { trade_date: '20260108', open: 10, high: 11, low: 9.5, close: 10.2, volume: 1000, pct_change: 2.35 },
+      { trade_date: '20260109', open: 10.2, high: 10.3, low: 9.8, close: 9.9, volume: 1200, pct_change: -1.42 },
+    ], formatters())
+    const htmlOf = (dataIndex) => option.tooltip.formatter([
+      { seriesName: 'K线', dataIndex, data: dataIndex === 0 ? [10, 10.2, 9.5, 11] : [10.2, 9.9, 9.8, 10.3] },
+    ])
+    expect(htmlOf(0)).toContain('style="color:#ef5350">涨跌幅(字段) 2.35%</span>')
+    expect(htmlOf(1)).toContain('style="color:#26a69a">涨跌幅(字段) -1.42%</span>')
+  })
+
   it('labels daily MA legend as yellow MA55 and purple MA233', () => {
     const option = buildShenwanKlineOption(bars, formatters(), {
       showDecisionGs: false,
