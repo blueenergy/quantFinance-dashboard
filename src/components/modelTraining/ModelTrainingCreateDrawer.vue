@@ -97,7 +97,7 @@
               :checked="form.showAdvanced"
               @change="patch({ showAdvanced: $event.target.checked })"
             />
-            高级：手动编辑 Parquet / snapshot
+            高级：手动编辑 Parquet / snapshot / 特征 / 模型参数
           </label>
           <template v-if="form.showAdvanced">
             <label>
@@ -107,6 +107,26 @@
             <label>
               snapshot_id
               <input :value="form.snapshot_id" @input="patch({ snapshot_id: $event.target.value })" />
+            </label>
+            <label>
+              feature_names（逗号/空格分隔，留空用默认特征集）
+              <textarea
+                rows="2"
+                :value="form.feature_names_text"
+                placeholder="例如 momentum_20d, volatility_20d"
+                @input="patch({ feature_names_text: $event.target.value })"
+              />
+              <small class="field-hint">最多 100 个；名称需匹配 ^[A-Za-z_][A-Za-z0-9_]*$，不可重复。</small>
+            </label>
+            <label>
+              model_params（JSON 对象，留空用默认参数）
+              <textarea
+                rows="2"
+                :value="form.model_params_text"
+                placeholder='例如 {"alpha": 10}'
+                @input="patch({ model_params_text: $event.target.value })"
+              />
+              <small class="field-hint">仅 ridge / elasticnet / lightgbm；键与取值范围由后端白名单校验。</small>
             </label>
           </template>
         </div>
@@ -236,10 +256,17 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
   padding: 8px 10px;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
+}
+
+textarea {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  resize: vertical;
 }
 
 .checkbox-row {

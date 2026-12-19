@@ -1,3 +1,39 @@
+const FEATURE_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
+
+export function parseFeatureNamesText(text) {
+  const raw = String(text || '').trim()
+  if (!raw) return undefined
+  const names = raw.split(/[\s,，]+/).filter(Boolean)
+  if (!names.length) return undefined
+  if (names.length > 100) throw new Error('feature_names 最多 100 个')
+  const seen = new Set()
+  for (const name of names) {
+    if (!FEATURE_NAME_RE.test(name)) throw new Error(`feature_names 含非法名称：${name}`)
+    if (seen.has(name)) throw new Error(`feature_names 有重复名称：${name}`)
+    seen.add(name)
+  }
+  return names
+}
+
+export function parseModelParamsText(text, modelKind = 'ridge') {
+  const raw = String(text || '').trim()
+  if (!raw) return undefined
+  let parsed
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new Error('model_params 不是合法 JSON')
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('model_params 必须是 JSON 对象')
+  }
+  if (!Object.keys(parsed).length) return undefined
+  if ((modelKind || 'ridge') === 'rule_baseline') {
+    throw new Error('rule_baseline 不接受 model_params')
+  }
+  return parsed
+}
+
 export function buildModelTrainingPayload(form) {
   const name = String(form.name || '').trim() || 'ML训练'
   const payload = {
@@ -14,6 +50,10 @@ export function buildModelTrainingPayload(form) {
   if (snapshot) payload.snapshot_id = snapshot
   const modelId = String(form.model_id || '').trim()
   if (modelId) payload.model_id = modelId
+  const featureNames = parseFeatureNamesText(form.feature_names_text)
+  if (featureNames) payload.feature_names = featureNames
+  const modelParams = parseModelParamsText(form.model_params_text, payload.model_kind)
+  if (modelParams) payload.model_params = modelParams
   return payload
 }
 
@@ -28,6 +68,8 @@ export function defaultModelTrainingForm() {
     parquet_path: '',
     snapshot_id: '',
     model_id: '',
+    feature_names_text: '',
+    model_params_text: '',
     showAdvanced: false,
   }
 }
@@ -52,6 +94,13 @@ export function formFromJobParams(params = {}, jobName = '') {
   const train_days = Number(p.train_days)
   const test_days = Number(p.test_days)
   const purge_days = Number(p.purge_days)
+  const featureNames = Array.isArray(p.feature_names)
+    ? p.feature_names.map((v) => String(v || '').trim()).filter(Boolean)
+    : []
+  const modelParams = p.model_params && typeof p.model_params === 'object' && !Array.isArray(p.model_params)
+    ? p.model_params
+    : null
+  const hasModelParams = Boolean(modelParams && Object.keys(modelParams).length)
   return {
     ...defaults,
     name: String(jobName || p.name || defaults.name).trim() || defaults.name,
@@ -63,6 +112,8 @@ export function formFromJobParams(params = {}, jobName = '') {
     model_id: String(p.model_id || '').trim(),
     parquet_path,
     snapshot_id,
-    showAdvanced: Boolean(parquet_path || snapshot_id),
+    feature_names_text: featureNames.join(', '),
+    model_params_text: hasModelParams ? JSON.stringify(modelParams) : '',
+    showAdvanced: Boolean(parquet_path || snapshot_id || featureNames.length || hasModelParams),
   }
 }

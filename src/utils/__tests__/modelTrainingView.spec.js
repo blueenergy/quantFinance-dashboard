@@ -45,6 +45,20 @@ describe('modelTrainingView', () => {
       params: { index_code: 'csi1000', model_kind: 'ridge', train_days: 60 },
     })
     expect(rows.find((r) => r.key === 'index_code')?.value).toBe('csi1000')
+    expect(rows.find((r) => r.key === 'feature_names')).toBeUndefined()
+    expect(rows.find((r) => r.key === 'model_params')).toBeUndefined()
+  })
+
+  it('includes feature_names and model_params rows when stored on params', () => {
+    const rows = buildModelTrainingParamRows({
+      params: {
+        index_code: 'hs300',
+        feature_names: ['momentum_20d', 'volatility_20d'],
+        model_params: { alpha: 10 },
+      },
+    })
+    expect(rows.find((r) => r.key === 'feature_names')?.value).toBe('momentum_20d, volatility_20d')
+    expect(rows.find((r) => r.key === 'model_params')?.value).toBe('{"alpha":10}')
   })
 
   it('builds fold comparison and chart scale', () => {

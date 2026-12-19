@@ -19,6 +19,12 @@
   color: #64748b;
 }
 
+:where(.model-training) .detail-body .dsh-hint {
+  margin: 0 0 12px;
+  color: #0f6bdc;
+  font-size: 12px;
+}
+
 :where(.model-training) .info-grid strong,
 :where(.model-training) .config-grid span {
   color: #172033;

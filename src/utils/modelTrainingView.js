@@ -107,6 +107,12 @@ export function buildModelTrainingParamRows(job) {
   if (p.snapshot_id) {
     rows.push({ key: 'snapshot_id', label: 'snapshot_id', value: p.snapshot_id })
   }
+  if (Array.isArray(p.feature_names) && p.feature_names.length) {
+    rows.push({ key: 'feature_names', label: 'feature_names', value: p.feature_names.join(', ') })
+  }
+  if (p.model_params && typeof p.model_params === 'object' && Object.keys(p.model_params).length) {
+    rows.push({ key: 'model_params', label: 'model_params', value: JSON.stringify(p.model_params) })
+  }
   return rows
 }
 

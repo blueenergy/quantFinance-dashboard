@@ -3,6 +3,7 @@ import request from '../utils/request'
 import {
   buildDshDailyBriefPrompt,
   buildDshDeepAnalysisPrompt,
+  buildDshModelTrainingPrompt,
   resolveDshUrl,
 } from '../utils/dshDeepLink'
 
@@ -43,7 +44,17 @@ export function useDshHandoff() {
       ? buildDshDailyBriefPrompt(value, name)
       : buildDshDeepAnalysisPrompt(value, name)
     if (!prompt) return
+    await openDshWithPrompt(prompt, mode === 'brief' ? '今日简报' : '深析')
+  }
 
+  async function openModelTrainingDiagnosis(job) {
+    const jobId = String(job?.job_id || '').trim()
+    const prompt = buildDshModelTrainingPrompt(jobId, job?.name || '')
+    if (!prompt) return
+    await openDshWithPrompt(prompt, '模型诊断')
+  }
+
+  async function openDshWithPrompt(prompt, hintLabel) {
     // Open synchronously so the click gesture survives the async code request.
     const win = window.open('', '_blank')
     if (win) {
@@ -68,7 +79,7 @@ export function useDshHandoff() {
 
       try {
         await navigator.clipboard.writeText(prompt)
-        dshHint.value = `${mode === 'brief' ? '今日简报' : '深析'} prompt 已复制；请在 DSH 新建/选择会话后粘贴。`
+        dshHint.value = `${hintLabel} prompt 已复制；请在 DSH 新建/选择会话后粘贴。`
       } catch {
         dshHint.value = `请粘贴：${prompt}`
       }
@@ -79,5 +90,5 @@ export function useDshHandoff() {
     }
   }
 
-  return { dshHint, dshUrl, openDsh }
+  return { dshHint, dshUrl, openDsh, openModelTrainingDiagnosis }
 }

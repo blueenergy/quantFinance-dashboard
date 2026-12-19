@@ -130,6 +130,13 @@
                 </button>
                 <button
                   type="button"
+                  title="让 DSH 只读诊断这个训练任务（不会自动创建任务）"
+                  @click="askDshAboutSelectedJob"
+                >
+                  问 DSH
+                </button>
+                <button
+                  type="button"
                   :title="loadParamsHint"
                   @click="loadParamsFromSelectedJob"
                 >
@@ -146,6 +153,7 @@
             </div>
 
             <div ref="detailBodyRef" class="detail-body">
+              <p v-if="dshHint" class="muted dsh-hint">{{ dshHint }}</p>
               <template v-if="resultDetail">
                 <div
                   class="promotion-banner"
@@ -304,6 +312,7 @@ import ModelTrainingJobList from '../components/modelTraining/ModelTrainingJobLi
 import ModelTrainingRetrainDialog from '../components/modelTraining/ModelTrainingRetrainDialog.vue'
 import { retrainModelTrainingJob } from '../api/modelTraining'
 import { formatResearchApiError } from '../utils/portfolioResearchPayload'
+import { useDshHandoff } from '../composables/useDshHandoff'
 import { useModelRegistry } from '../composables/useModelRegistry'
 import { useModelShadowRuns } from '../composables/useModelShadowRuns'
 import { useModelTrainingDetail } from '../composables/useModelTrainingDetail'
@@ -389,6 +398,13 @@ const {
 const universeOptions = ML_UNIVERSE_OPTIONS
 const isNarrow = ref(typeof window !== 'undefined' ? window.matchMedia(NARROW_MQ).matches : false)
 let narrowMql = null
+
+const { dshHint, openModelTrainingDiagnosis } = useDshHandoff()
+
+function askDshAboutSelectedJob() {
+  if (!selectedJob.value) return
+  void openModelTrainingDiagnosis(selectedJob.value)
+}
 
 const activeView = ref('catalog')
 const {

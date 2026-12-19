@@ -44,6 +44,20 @@ export function buildDshDeepAnalysisPrompt(symbol, name = '') {
  * @param {string} [name]
  * @returns {string}
  */
+/**
+ * Prompt for diagnosing a model-factory training job in DSH (read-only).
+ * @param {string} [jobId]
+ * @param {string} [jobName]
+ * @returns {string}
+ */
+export function buildDshModelTrainingPrompt(jobId, jobName = '') {
+  const value = String(jobId || '').trim()
+  if (!value || value === '-') return ''
+  const label = String(jobName || '').trim()
+  const display = label ? `${label}（job_id: ${value}）` : `job_id: ${value}`
+  return `加载 model-training-diagnosis skill，诊断模型工厂训练任务 ${display}：先读 model_training_options 与 model_training_result，给出一句话结论、关键证据、归因假设和按优先级排序的下一步实验参数 diff。只读诊断，不要创建或重训任务。`
+}
+
 export function buildDshDailyBriefPrompt(symbol, name = '') {
   const value = String(symbol || '').trim()
   if (!value || value === '-') return ''
