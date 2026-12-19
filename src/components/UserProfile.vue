@@ -250,10 +250,17 @@
                 <div class="config-info">
                   <span class="config-name">{{ config.name || config.provider || '未命名配置' }} - {{ config.model || '默认模型' }}</span>
                   <span class="config-status">{{ config.id === activeAIConfigId ? '当前激活' : '' }}</span>
+                  <span
+                    v-if="configTestResults[config.id]"
+                    :class="['config-test-result', configTestResults[config.id].success ? 'ok' : 'fail']"
+                  >{{ configTestResults[config.id].success ? '✅' : '❌' }} {{ configTestResults[config.id].message }}</span>
                 </div>
                 <div class="config-actions">
                   <button @click="activateConfig(config.id)" class="activate-btn" :disabled="config.id === activeAIConfigId">
                     {{ config.id === activeAIConfigId ? '已激活' : '激活' }}
+                  </button>
+                  <button @click="testConfig(config)" class="test-btn" :disabled="testingConfigId === config.id">
+                    {{ testingConfigId === config.id ? '测试中…' : '测试' }}
                   </button>
                   <button @click="editConfig(index)" class="edit-btn">编辑</button>
                   <button @click="deleteConfig(index)" class="delete-btn">删除</button>
@@ -666,6 +673,8 @@ export default {
     const activeAIConfigId = ref(null)
     const showConfigForm = ref(false)
     const editingConfigIndex = ref(null)
+    const configTestResults = ref({}) // config.id -> { success, message }
+    const testingConfigId = ref(null)
     
     const currentConfig = reactive({
       id: '',
@@ -1159,7 +1168,12 @@ export default {
         const config = aiConfigs.value[index]
         await request({ method: 'delete', url: `/user/llm-configs/${config.id}` })
         aiConfigs.value.splice(index, 1)
-        
+        if (configTestResults.value[config.id]) {
+          const nextResults = { ...configTestResults.value }
+          delete nextResults[config.id]
+          configTestResults.value = nextResults
+        }
+
         // 如果删除的是激活的配置，取消激活
         if (config.id === activeAIConfigId.value) {
           activeAIConfigId.value = null
@@ -1172,6 +1186,37 @@ export default {
       }
     }
     
+    // 测试已保存的 LLM 配置是否真实可用（后端按 config_id 读取密钥并发一次最小 chat 请求）
+    const testConfig = async (config) => {
+      if (!config?.id) return
+      testingConfigId.value = config.id
+      try {
+        const body = await request({
+          method: 'post',
+          url: `/user/llm-configs/${config.id}/test`,
+          timeout: 45000,
+        })
+        configTestResults.value = {
+          ...configTestResults.value,
+          [config.id]: {
+            success: !!body?.success,
+            message: body?.message || (body?.success ? '连接成功' : '测试失败'),
+          },
+        }
+      } catch (error) {
+        console.error('测试LLM配置失败:', error)
+        configTestResults.value = {
+          ...configTestResults.value,
+          [config.id]: {
+            success: false,
+            message: '测试请求失败: ' + (error.response?.data?.detail || error.message),
+          },
+        }
+      } finally {
+        testingConfigId.value = null
+      }
+    }
+
     // 激活配置
     const activateConfig = async (configId) => {
       try {
@@ -1226,6 +1271,12 @@ export default {
           
           // 更新本地数组
           Object.assign(aiConfigs.value[editingConfigIndex.value], body)
+          // 配置已修改，清掉旧的测试结果
+          if (configTestResults.value[configId]) {
+            const nextResults = { ...configTestResults.value }
+            delete nextResults[configId]
+            configTestResults.value = nextResults
+          }
         } else {
           // 创建新配置
           const body = await request({
@@ -1599,6 +1650,8 @@ export default {
       showConfigForm,
       editingConfigIndex,
       currentConfig,
+      configTestResults,
+      testingConfigId,
       showApiKey,
       toggleApiKeyVisibility,
       loadAIConfig,
@@ -1606,6 +1659,7 @@ export default {
       editConfig,
       deleteConfig,
       activateConfig,
+      testConfig,
       saveCurrentConfig,
       cancelEdit,
       getDefaultBaseUrl,
@@ -2152,6 +2206,40 @@ export default {
 .activate-btn:disabled {
   background: #6c757d;
   cursor: not-allowed;
+}
+
+.config-actions .test-btn {
+  padding: 6px 12px;
+  background: #6f42c1;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.config-actions .test-btn:hover:not(:disabled) {
+  background: #59359a;
+}
+
+.config-actions .test-btn:disabled {
+  background: #6c757d;
+  cursor: not-allowed;
+}
+
+.config-test-result {
+  font-size: 12px;
+  margin-top: 4px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.config-test-result.ok {
+  color: #28a745;
+}
+
+.config-test-result.fail {
+  color: #dc3545;
 }
 
 .edit-btn {
