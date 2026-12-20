@@ -268,10 +268,25 @@
             class="company"
             :class="{ low: (company.confidence ?? 1) <= 0.7 }"
           >
-            <span>{{ company.ts_code }} {{ company.name }}</span>
-            <span>{{ formatConfidence(company.confidence) }}</span>
+            <div class="company-main">
+              <span>{{ company.ts_code }} {{ company.name }}</span>
+              <span class="company-conf" title="公司映射置信度">{{ formatConfidence(company.confidence) }}</span>
+            </div>
+            <div class="company-shares">
+              <template v-if="hasShare(company)">
+                <span v-if="sharePeriodLabel(company.profit_share_period || company.revenue_share_period)" class="muted">
+                  {{ sharePeriodLabel(company.profit_share_period || company.revenue_share_period) }}
+                </span>
+                <span>收入 {{ formatShare(company.revenue_share) }}</span>
+                <span>利润 {{ formatShare(company.profit_share) }}</span>
+              </template>
+              <span v-else class="muted">主营占比未填</span>
+            </div>
           </div>
           <p v-if="!selectedNode.companies.length" class="muted">无公司映射</p>
+          <p v-else class="muted hint">
+            右列为映射置信度；收入/利润占比来自年报分部披露（利润为毛利口径，非净利润），未填表示暂无已回填的年报数据。
+          </p>
 
           <h4>出边（{{ outgoing.length }}）</h4>
           <div v-for="edge in outgoing" :key="`out-${edge.to}`" class="edge-row">
@@ -707,6 +722,30 @@ function formatConfidence(value) {
   return value == null ? '-' : Number(value).toFixed(2)
 }
 
+function hasShare(company) {
+  return company.revenue_share != null || company.profit_share != null
+}
+
+function formatShare(value) {
+  if (value === null || value === undefined) return '—'
+  return `${(Number(value) * 100).toFixed(2)}%`
+}
+
+function sharePeriodLabel(period) {
+  if (!period) return ''
+  const text = String(period)
+  if (/^\d{8}$/.test(text)) {
+    const year = text.slice(0, 4)
+    const monthDay = text.slice(4)
+    if (monthDay === '1231') return `${year} 年报`
+    if (monthDay === '0630') return `${year} 中报`
+    if (monthDay === '0930') return `${year} 三季报`
+    if (monthDay === '0331') return `${year} 一季报`
+    return `${year} 财报`
+  }
+  return text
+}
+
 function formatWeight(value) {
   return value == null ? '-' : Number(value).toFixed(2)
 }
@@ -955,15 +994,33 @@ onBeforeUnmount(() => {
   color: #4338ca;
 }
 .company {
-  display: flex;
-  justify-content: space-between;
-  padding: 4px 0;
+  padding: 6px 0;
   border-bottom: 1px dashed #e2e8f0;
   font-size: 12px;
   color: #0f172a;
 }
+.company-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.company-conf {
+  flex: none;
+  color: #475569;
+}
 .company.low {
   color: #b45309;
+}
+.company.low .company-conf {
+  color: #b45309;
+}
+.company-shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #475569;
 }
 .edge-row {
   font-size: 12px;
