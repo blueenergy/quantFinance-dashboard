@@ -91,7 +91,7 @@ export function useDshHandoff() {
 
     try {
       const dshBase = await resolveRuntimeDshUrl()
-      const body = await request.post('/sso/dsh-code')
+      const body = await request.post('/sso/dsh-code', { prompt })
       const code = body?.code
       if (!code) throw new Error('no sso code')
       const target = `${dshBase}sso?code=${encodeURIComponent(code)}`
@@ -100,9 +100,9 @@ export function useDshHandoff() {
 
       try {
         await navigator.clipboard.writeText(prompt)
-        dshHint.value = `${hintLabel} prompt 已复制；请在 DSH 新建/选择会话后粘贴。`
+        dshHint.value = `${hintLabel} prompt 已自动填入 DSH 输入框，并复制到剪贴板。`
       } catch {
-        dshHint.value = `请粘贴：${prompt}`
+        dshHint.value = `${hintLabel} prompt 已自动填入 DSH 输入框。`
       }
     } catch {
       if (win && !win.closed) win.close()
