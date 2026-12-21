@@ -46,7 +46,7 @@
           </div>
         </div>
         
-        <div ref="chartRef" style="height: 260px; width: 100%;"></div>
+        <div ref="chartRef" style="height: 280px; width: 100%;"></div>
       </div>
     </v-card-text>
   </v-card>
@@ -168,7 +168,7 @@ function initChart() {
       axisPointer: { type: 'shadow' }
     },
     grid: {
-      top: 40,
+      top: 72,
       left: '3%',
       right: '3%',
       bottom: '15%',
