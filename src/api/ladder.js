@@ -126,6 +126,24 @@ export async function getMarketSpectrum(date) {
 }
 
 /**
+ * 获取实时日K阴阳谱分钟快照（用于当日日频谱尚未生成时的实时回退）
+ * @param {string} date - 日期 YYYYMMDD 或 YYYY-MM-DD
+ * @param {number} maPeriod - 均线周期
+ */
+export async function getMarketSpectrumMinute(date, maPeriod = 5) {
+    const day = String(date || '').replace(/-/g, '')
+    return request({
+        url: '/market-spectrum-minute',
+        method: 'get',
+        params: {
+            start_time: `${day}0900`,
+            end_time: `${day}1600`,
+            ma_period: maPeriod,
+        },
+    })
+}
+
+/**
  * 获取涨停全景市场动向总结（LLM 生成）
  * @param {string} date - 日期 YYYYMMDD，可选，默认最新有数据的交易日
  */

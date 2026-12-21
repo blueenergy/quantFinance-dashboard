@@ -3,6 +3,9 @@
     <v-card-title class="d-flex align-center py-2">
       <span class="text-subtitle-1 font-weight-bold">📊 市场涨跌全景图 (Market Spectrum)</span>
       <v-spacer></v-spacer>
+      <v-chip v-if="snapshotLabel" size="small" color="primary" variant="tonal" class="mr-2">
+        {{ snapshotLabel }}
+      </v-chip>
       <v-chip v-if="upDownRatio" size="small" color="primary" variant="flat" class="mr-2">
         涨跌比: {{ upDownRatio }}
       </v-chip>
@@ -51,7 +54,7 @@
 
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount, computed, nextTick } from 'vue'
-import { getMarketSpectrum } from '../api/ladder'
+import { getMarketSpectrum, getMarketSpectrumMinute } from '../api/ladder'
 import * as echarts from 'echarts'
 
 const props = defineProps({
@@ -69,6 +72,7 @@ const chartRef = ref(null)
 const loading = ref(false)
 const hasData = ref(false)
 const spectrumData = ref(null)
+const snapshotLabel = ref('')
 let chartInstance = null
 
 const upDownRatio = computed(() => {
@@ -82,21 +86,50 @@ const upDownRatio = computed(() => {
 async function fetchData() {
   if (!props.date) return
   loading.value = true
+  snapshotLabel.value = ''
   try {
     const formattedDate = props.date.replace(/-/g, '')
-    const res = await getMarketSpectrum(formattedDate)
-    
-    if (res.data && res.data.length > 0) {
-      spectrumData.value = res.data[0]
-      hasData.value = !!spectrumData.value.distribution
-    } else {
-      spectrumData.value = null
-      hasData.value = false
+    let row = null
+    let realtime = false
+
+    // Prefer the finalized daily row when it exists (after the evening EOD run).
+    try {
+      const res = await getMarketSpectrum(formattedDate)
+      const rows = Array.isArray(res?.data) ? res.data : []
+      row = rows.find((item) => item?.distribution) || null
+    } catch (error) {
+      // Today's daily row does not exist until after the close; fall back below.
     }
-    
+
+    // Today's intraday 1-minute spectrum is written all session; use its last
+    // snapshot with a distribution until the daily row lands.
+    if (!row) {
+      try {
+        const minuteRes = await getMarketSpectrumMinute(formattedDate)
+        const minuteRows = Array.isArray(minuteRes?.data) ? minuteRes.data : []
+        for (let i = minuteRows.length - 1; i >= 0; i -= 1) {
+          if (minuteRows[i]?.distribution) {
+            row = minuteRows[i]
+            realtime = true
+            break
+          }
+        }
+      } catch (error) {
+        // No realtime snapshot for this date either; keep the empty state.
+      }
+    }
+
+    spectrumData.value = row
+    hasData.value = !!row?.distribution
+    if (realtime && row) {
+      const stamp = String(row.snapshot_time || row.trade_date || '')
+      const clock = stamp.length >= 12 ? `${stamp.slice(8, 10)}:${stamp.slice(10, 12)}` : ''
+      snapshotLabel.value = clock ? `盘中实时 ${clock}` : '盘中实时'
+    }
+
     // Wait for v-if block to render and chart div to be mounted
     await nextTick()
-    
+
     if (hasData.value && chartRef.value) {
       initChart()
     } else if (hasData.value && !chartRef.value) {
