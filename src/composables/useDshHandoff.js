@@ -3,6 +3,8 @@ import request from '../utils/request'
 import {
   buildDshDailyBriefPrompt,
   buildDshDeepAnalysisPrompt,
+  buildDshLimitUpNarrativePrompt,
+  buildDshLimitUpPrompt,
   buildDshModelTrainingPrompt,
   resolveDshUrl,
 } from '../utils/dshDeepLink'
@@ -54,6 +56,25 @@ export function useDshHandoff() {
     await openDshWithPrompt(prompt, '模型诊断')
   }
 
+  async function openLimitUpDeepAnalysis(stock, reasoning, date = '') {
+    const prompt = buildDshLimitUpPrompt({
+      symbol: stock?.symbol,
+      name: stock?.name,
+      date,
+      streak: stock?.streak,
+      sector: stock?.sector || stock?.primary_sector,
+      reasoning: reasoning || {},
+    })
+    if (!prompt) return
+    await openDshWithPrompt(prompt, '连板深析')
+  }
+
+  async function openLimitUpNarrativeDeepAnalysis(date, headline = '') {
+    const prompt = buildDshLimitUpNarrativePrompt(date, headline)
+    if (!prompt) return
+    await openDshWithPrompt(prompt, '天梯复盘')
+  }
+
   async function openDshWithPrompt(prompt, hintLabel) {
     // Open synchronously so the click gesture survives the async code request.
     const win = window.open('', '_blank')
@@ -90,5 +111,12 @@ export function useDshHandoff() {
     }
   }
 
-  return { dshHint, dshUrl, openDsh, openModelTrainingDiagnosis }
+  return {
+    dshHint,
+    dshUrl,
+    openDsh,
+    openModelTrainingDiagnosis,
+    openLimitUpDeepAnalysis,
+    openLimitUpNarrativeDeepAnalysis,
+  }
 }

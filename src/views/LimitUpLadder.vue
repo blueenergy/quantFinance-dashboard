@@ -72,6 +72,16 @@
       ⏰ {{ fallbackNote }}（今日尚未收盘或非交易日）
     </v-alert>
 
+    <v-alert
+      v-if="dshHint"
+      type="success"
+      variant="tonal"
+      density="compact"
+      class="mb-4"
+    >
+      🚀 {{ dshHint }}
+    </v-alert>
+
     <!-- 情绪指标概览 -->
     <v-row v-if="indicators" class="mb-4">
       <v-col cols="6" md="3">
@@ -136,6 +146,17 @@
               {{ narrative.sentiment_signal }}
             </v-chip>
             <v-spacer />
+            <v-btn
+              v-if="narrative && narrative.narrative_markdown"
+              size="small"
+              variant="tonal"
+              color="primary"
+              class="mr-2"
+              prepend-icon="mdi-open-in-new"
+              @click="openNarrativeDsh"
+            >
+              转 DSH 深析
+            </v-btn>
             <span v-if="narrative && narrative.model" class="text-caption text-grey">{{ narrative.model }}</span>
           </v-card-title>
           <v-card-text>
@@ -340,6 +361,18 @@
           <v-btn icon variant="text" @click="showReasoningDialog = false">✕</v-btn>
         </v-card-title>
         <v-card-text class="pa-4">
+          <div class="d-flex justify-end mb-3">
+            <v-btn
+              color="primary"
+              variant="tonal"
+              size="small"
+              prepend-icon="mdi-open-in-new"
+              @click="openSelectedDsh"
+            >
+              🚀 转 DSH 深入分析
+            </v-btn>
+          </div>
+
           <!-- 核心结论 -->
           <div class="mb-4">
             <div class="text-subtitle-1 font-weight-bold mb-1">💡 核心驱动</div>
@@ -347,10 +380,21 @@
             <span class="text-body-1">{{ selectedStockReasoning.reasoning.reason }}</span>
           </div>
 
+          <!-- 板块角色与龙头/中军 -->
+          <div v-if="detailHasRole" class="mb-4">
+            <div class="text-subtitle-1 font-weight-bold mb-1">🎯 板块角色与龙头/中军</div>
+            <div v-if="detailReasoning.sector_role" class="mb-2">
+              <v-chip :color="roleChipColor(detailReasoning.sector_role)" size="small">{{ detailReasoning.sector_role }}</v-chip>
+            </div>
+            <div v-if="detailLeaderText" class="text-body-2 mb-1">龙头：{{ detailLeaderText }}</div>
+            <div v-if="detailCoreText" class="text-body-2 mb-1">中军：{{ detailCoreText }}</div>
+            <div v-if="detailReasoning.follow_basis" class="text-body-2">补涨/跟风依据：{{ detailReasoning.follow_basis }}</div>
+          </div>
+
           <!-- 详细分析 -->
-          <v-alert type="info" variant="tonal" class="mb-4">
+          <v-alert v-if="detailAnalysisText" type="info" variant="tonal" class="mb-4">
             <div class="text-subtitle-2 font-weight-bold mb-1">详细分析</div>
-            {{ selectedStockReasoning.reasoning.analysis }}
+            {{ detailAnalysisText }}
           </v-alert>
 
           <!-- 思考过程 (CoT) -->
@@ -485,6 +529,7 @@ import { getWatchlistOpportunities, getPositionsOpportunities, getLatestPortfoli
 import LadderTierCard from '../components/LadderTierCard.vue'
 import AnalysisCard from '../components/AnalysisCard.vue'
 import MarketSpectrumChart from '../components/MarketSpectrumChart.vue'
+import { useDshHandoff } from '../composables/useDshHandoff'
 
 // API wrapper functions for the analysis cards
 const watchlistAnalyzeApi = () => getWatchlistOpportunities()
@@ -520,8 +565,65 @@ const showReasoningDialog = ref(false)
 const showThinking = ref(false)
 const isThinkingMaximized = ref(false)
 const selectedStockReasoning = ref(null)
+const selectedStockMeta = ref(null)
 const userFeedback = ref('')
 const submittingFeedback = ref(false)
+
+const { dshHint, openLimitUpDeepAnalysis, openLimitUpNarrativeDeepAnalysis } = useDshHandoff()
+
+const detailReasoning = computed(() => selectedStockReasoning.value?.reasoning || {})
+const detailAnalysisText = computed(() => {
+  const r = detailReasoning.value
+  return r.analysis || r.logic_chain || r.core_reason || ''
+})
+function formatRoleTarget(name, symbol, basis) {
+  const n = String(name || '').trim()
+  const s = String(symbol || '').trim()
+  const b = String(basis || '').trim()
+  if (!n && !s && !b) return ''
+  const target = n && s ? `${n}（${s}）` : (n || s)
+  return b ? `${target} —— ${b}` : target
+}
+const detailLeaderText = computed(() => formatRoleTarget(
+  detailReasoning.value.leader_name,
+  detailReasoning.value.leader_symbol,
+  detailReasoning.value.leader_basis,
+))
+const detailCoreText = computed(() => formatRoleTarget(
+  detailReasoning.value.core_name,
+  detailReasoning.value.core_symbol,
+  detailReasoning.value.core_basis,
+))
+const detailHasRole = computed(() => Boolean(
+  detailReasoning.value.sector_role ||
+  detailReasoning.value.leader_name ||
+  detailReasoning.value.leader_basis ||
+  detailReasoning.value.core_name ||
+  detailReasoning.value.core_basis ||
+  detailReasoning.value.follow_basis
+))
+function roleChipColor(role) {
+  const mapping = { 龙头: 'red', 中军: 'orange', 补涨: 'blue', 跟风: 'purple', 独立: 'teal' }
+  return mapping[String(role || '').trim()] || 'grey'
+}
+function currentTargetDate() {
+  return currentLadderDate.value || (selectedDate.value ? selectedDate.value.replace(/-/g, '') : '')
+}
+async function openSelectedDsh() {
+  const item = selectedStockReasoning.value
+  if (!item) return
+  await openLimitUpDeepAnalysis(
+    { ...(selectedStockMeta.value || {}), ...item },
+    item.reasoning || {},
+    currentTargetDate(),
+  )
+}
+async function openNarrativeDsh() {
+  await openLimitUpNarrativeDeepAnalysis(
+    currentTargetDate(),
+    narrative.value?.headline || '',
+  )
+}
 
 // Open Native Date Picker (Polyfill for Vuetify)
 function openDatePicker(e) {
@@ -561,6 +663,7 @@ async function handleShowReasoning(stock) {
   isThinkingMaximized.value = false
   userFeedback.value = ''
   selectedStockReasoning.value = null // Show loading
+  selectedStockMeta.value = stock
   
   try {
     // Use the actual date from the ladder data, not the selected date (which might be null or holiday)
