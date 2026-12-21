@@ -89,6 +89,41 @@
           />
         </div>
 
+        <div v-if="isLogin" class="form-group captcha-group">
+          <label for="captchaCode">验证码:</label>
+          <div class="captcha-row">
+            <input
+              id="captchaCode"
+              v-model="formData.captcha_code"
+              type="text"
+              required
+              maxlength="4"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="请输入验证码"
+              data-testid="login-captcha"
+            />
+            <button
+              type="button"
+              class="captcha-refresh"
+              :disabled="captchaLoading"
+              aria-label="刷新验证码"
+              title="点击刷新验证码"
+              data-testid="login-captcha-refresh"
+              @click="loadCaptcha()"
+            >
+              <img
+                v-if="captchaImage"
+                :src="captchaImage"
+                alt="图形验证码，点击刷新"
+                data-testid="login-captcha-image"
+              />
+              <span v-else>{{ captchaLoading ? '加载中...' : '点击加载' }}</span>
+            </button>
+          </div>
+        </div>
+
         <div v-if="isLogin" class="forgot-password-link">
           <a href="#" @click.prevent="showForgotPassword">忘记密码？</a>
         </div>
@@ -126,7 +161,7 @@
 </template>
 
 <script>
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 
 export default {
   name: 'LoginForm',
@@ -141,12 +176,16 @@ export default {
     const forgotEmail = ref('')
     /** 注册成功切到登录后显示的提示 */
     const registerInfo = ref('')
+    const captchaId = ref('')
+    const captchaImage = ref('')
+    const captchaLoading = ref(false)
 
     const formData = reactive({
       username: '',
       email: '',
       full_name: '',
-      password: ''
+      password: '',
+      captcha_code: ''
     })
 
     const resetForm = () => {
@@ -154,15 +193,48 @@ export default {
       formData.email = ''
       formData.full_name = ''
       formData.password = ''
+      formData.captcha_code = ''
       confirmPassword.value = ''
       error.value = ''
       success.value = ''
     }
 
+    const loadCaptcha = async (silent = false) => {
+      captchaLoading.value = true
+      try {
+        const response = await fetch('/api/auth/captcha', { cache: 'no-store' })
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+        const data = await response.json()
+        if (!data?.captcha_id || !data?.image) {
+          throw new Error('invalid captcha payload')
+        }
+        captchaId.value = data.captcha_id
+        captchaImage.value = data.image
+        formData.captcha_code = ''
+      } catch (err) {
+        captchaId.value = ''
+        captchaImage.value = ''
+        if (!silent) {
+          error.value = '验证码加载失败，请点击刷新重试'
+        }
+      } finally {
+        captchaLoading.value = false
+      }
+    }
+
+    onMounted(() => {
+      loadCaptcha()
+    })
+
     const toggleMode = () => {
       isLogin.value = !isLogin.value
       registerInfo.value = ''
       resetForm()
+      if (isLogin.value) {
+        loadCaptcha()
+      }
     }
 
     const showForgotPassword = () => {
@@ -176,6 +248,7 @@ export default {
       isForgotPassword.value = false
       error.value = ''
       success.value = ''
+      loadCaptcha()
     }
 
     const handleForgotPassword = async () => {
@@ -218,6 +291,17 @@ export default {
         return false
       }
 
+      if (isLogin.value) {
+        if (!captchaId.value) {
+          error.value = '验证码未加载，请点击图片刷新'
+          return false
+        }
+        if (!formData.captcha_code.trim()) {
+          error.value = '请输入验证码'
+          return false
+        }
+      }
+
       if (!isLogin.value) {
         if (!formData.email) {
           error.value = '邮箱不能为空'
@@ -244,13 +328,18 @@ export default {
 
       try {
         const endpoint = isLogin.value ? '/api/auth/login' : '/api/auth/register'
-        const payload = isLogin.value 
-          ? { username: formData.username, password: formData.password }
-          : { 
-              username: formData.username, 
+        const payload = isLogin.value
+          ? {
+              username: formData.username,
+              password: formData.password,
+              captcha_id: captchaId.value,
+              captcha_code: formData.captcha_code.trim()
+            }
+          : {
+              username: formData.username,
               email: formData.email,
               full_name: formData.full_name || null,
-              password: formData.password 
+              password: formData.password
             }
 
         const response = await fetch(endpoint, {
@@ -291,10 +380,15 @@ export default {
             '注册成功。我们已向您的邮箱发送开通链接，您也可等待管理员审批后再登录。如未收到邮件，请查垃圾箱或改日重试。'
           isLogin.value = true
           resetForm()
+          await loadCaptcha()
         }
 
       } catch (err) {
         error.value = err.message || '网络错误，请重试'
+        if (isLogin.value) {
+          // 验证码已在服务端一次性消费，失败后必须换一张
+          await loadCaptcha(true)
+        }
       } finally {
         loading.value = false
       }
@@ -310,6 +404,9 @@ export default {
       formData,
       confirmPassword,
       forgotEmail,
+      captchaImage,
+      captchaLoading,
+      loadCaptcha,
       toggleMode,
       showForgotPassword,
       backToLogin,
@@ -386,6 +483,51 @@ export default {
 .form-group input:focus {
   outline: none;
   border-color: #667eea;
+}
+
+.captcha-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.captcha-row input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.captcha-refresh {
+  flex: 0 0 120px;
+  padding: 0;
+  border: 2px solid #ddd;
+  border-radius: 5px;
+  background: #fff;
+  color: #667eea;
+  font-size: 13px;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.captcha-refresh:hover:not(:disabled) {
+  border-color: #667eea;
+}
+
+.captcha-refresh:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.captcha-refresh img {
+  display: block;
+  width: 100%;
+  height: 44px;
+  object-fit: cover;
 }
 
 .error-message {

@@ -37,6 +37,13 @@ describe('LandingPage', () => {
   beforeEach(() => {
     fetchMock = vi.fn(async (url) => {
       const path = String(url).split('?')[0]
+      if (path === '/api/auth/captcha') {
+        return jsonResponse({
+          captcha_id: 'captcha-1',
+          image: 'data:image/png;base64,iVBORw0KGgo=',
+          expires_in: 300,
+        })
+      }
       if (path === '/api/auth/login') {
         return jsonResponse({ access_token: 'tok', token_type: 'bearer', user: { username: 'u' } })
       }
@@ -132,9 +139,11 @@ describe('LandingPage', () => {
 
   it('re-emits login-success so the app shell can take over', async () => {
     const wrapper = mountLanding()
+    await flushPromises()
 
     await wrapper.find('[data-testid="login-username"]').setValue('u')
     await wrapper.find('[data-testid="login-password"]').setValue('password123')
+    await wrapper.find('[data-testid="login-captcha"]').setValue('ABCD')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
@@ -191,6 +200,13 @@ describe('LandingPage', () => {
   it('stays usable when the live endpoints fail', async () => {
     fetchMock.mockImplementation(async (url) => {
       const path = String(url).split('?')[0]
+      if (path === '/api/auth/captcha') {
+        return jsonResponse({
+          captcha_id: 'captcha-1',
+          image: 'data:image/png;base64,iVBORw0KGgo=',
+          expires_in: 300,
+        })
+      }
       if (path === '/api/auth/login') {
         return jsonResponse({ access_token: 'tok', token_type: 'bearer', user: { username: 'u' } })
       }

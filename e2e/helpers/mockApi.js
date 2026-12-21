@@ -43,6 +43,14 @@ export async function installApiMocks(page) {
       })
 
     // Auth / profile (fetch + request)
+    if (path === '/auth/captcha' && method === 'GET') {
+      return json({
+        captcha_id: 'e2e-captcha-id',
+        image: 'data:image/png;base64,iVBORw0KGgo=',
+        expires_in: 300,
+      })
+    }
+
     if (path === '/auth/login' && method === 'POST') {
       return json({
         access_token: 'e2e-token',

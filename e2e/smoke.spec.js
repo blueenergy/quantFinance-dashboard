@@ -11,6 +11,9 @@ test.describe('smoke (mocked API)', () => {
     await page.goto('/')
     await expect(page.getByTestId('login-page')).toBeVisible()
     await expect(page.getByTestId('login-username')).toBeVisible()
+    await expect(page.getByTestId('login-password')).toBeVisible()
+    await expect(page.getByTestId('login-captcha')).toBeVisible()
+    await expect(page.getByTestId('login-captcha-image')).toBeVisible()
     await expect(page.getByTestId('login-submit')).toBeVisible()
     await expect(page.getByTestId('app-shell')).toHaveCount(0)
   })
@@ -21,6 +24,7 @@ test.describe('smoke (mocked API)', () => {
 
     await page.getByTestId('login-username').fill(SMOKE_USER.username)
     await page.getByTestId('login-password').fill('password123')
+    await page.getByTestId('login-captcha').fill('ABCD')
     await page.getByTestId('login-submit').click()
 
     await expect(page.getByTestId('app-shell')).toBeVisible()
