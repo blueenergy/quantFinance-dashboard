@@ -631,9 +631,10 @@ onBeforeUnmount(() => {
 
 .assistant-drawer {
   position: fixed;
-  top: 0;
+  top: 16px;
   right: 0;
-  bottom: 0;
+  /* 留出底部备案栏高度，避免固定备案栏盖住输入框 */
+  bottom: 44px;
   z-index: 90;
   display: flex;
   flex-direction: column;
@@ -641,6 +642,8 @@ onBeforeUnmount(() => {
   background: var(--surface-bg, #ffffff);
   color: var(--text-primary, #172033);
   border-left: 1px solid var(--surface-border, #dbe3ef);
+  border-radius: 16px 0 0 16px;
+  overflow: hidden;
   box-shadow: -12px 0 40px rgba(15, 23, 42, 0.22);
 }
 
@@ -748,6 +751,7 @@ onBeforeUnmount(() => {
 
 .assistant-messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: 16px 14px 8px;
   background: #f8f7fc;
@@ -1148,7 +1152,10 @@ onBeforeUnmount(() => {
   }
 
   .assistant-drawer {
+    top: 10px;
+    bottom: 42px;
     width: 100vw;
+    border-radius: 12px 0 0 12px;
   }
 }
 </style>
