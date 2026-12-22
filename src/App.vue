@@ -231,6 +231,9 @@
 
     <!-- 停止实盘策略的持仓确认（配置页/运行页共用） -->
     <StrategyPositionGuardDialog />
+
+    <!-- 站内 AI 助手浮窗（已登录可见） -->
+    <AssistantDrawer v-if="isAuthenticated" :context="assistantContext" />
   </v-app>
 </template>
 
@@ -243,8 +246,14 @@ import ResetPassword from './components/ResetPassword.vue'
 import SiteIcpFooter from './components/common/SiteIcpFooter.vue'
 import StrategyPositionGuardDialog from './components/StrategyPositionGuardDialog.vue'
 import NavSidebar from './components/NavSidebar.vue'
+import AssistantDrawer from './components/AssistantDrawer.vue'
 import { computed, ref, watch, onMounted, onUnmounted, nextTick, provide } from 'vue'
 import { buildNavGroups } from './utils/navCatalog.js'
+import {
+  resolveAssistantContext,
+  setAssistantActiveTab,
+  setAssistantTabSymbol,
+} from './utils/assistantContext.js'
 import { useLiveSignals } from './composables/useLiveSignals.js'
 import { getRenderableTabViews, getTabProps as buildTabProps, getTabListeners as buildTabListeners } from './utils/tabViews.js'
 import { parseDeepLinkFromUrl } from './utils/appDeepLinks.js'
@@ -306,6 +315,24 @@ const {
   isAuthenticated,
   switchTab,
 })
+
+const assistantContext = computed(() => resolveAssistantContext())
+watch(
+  activeTab,
+  (tab) => {
+    setAssistantActiveTab(tab || '')
+  },
+  { immediate: true },
+)
+watch(
+  [activeTab, chartSymbol, stockName],
+  ([tab, symbol, name]) => {
+    if (tab === 'chart' && symbol) {
+      setAssistantTabSymbol('chart', symbol, name || '')
+    }
+  },
+  { immediate: true },
+)
 
 const {
   visibleHomeEntryCards,

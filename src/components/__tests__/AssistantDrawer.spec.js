@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+
+const api = vi.hoisted(() => ({
+  getAssistantSuggestions: vi.fn(),
+  listAssistantConversations: vi.fn(),
+  createAssistantConversation: vi.fn(),
+  getAssistantConversation: vi.fn(),
+  renameAssistantConversation: vi.fn(),
+  deleteAssistantConversation: vi.fn(),
+  streamAssistantChat: vi.fn(),
+}))
+
+vi.mock('../../api/assistant.js', () => api)
+
+import AssistantDrawer from '../AssistantDrawer.vue'
+
+const CONTEXT = { tab: 'stock-workbench', symbol: '600114.SH', name: '东睦股份' }
+
+function mountDrawer() {
+  return mount(AssistantDrawer, { props: { context: CONTEXT } })
+}
+
+describe('AssistantDrawer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.getAssistantSuggestions.mockResolvedValue({
+      suggestions: [
+        { id: 's1', text: '用 3 句话总结 东睦股份（600114.SH）最近的变化' },
+        { id: 's2', text: '风险在哪？' },
+      ],
+    })
+    api.listAssistantConversations.mockResolvedValue({
+      conversations: [
+        {
+          id: 'c1',
+          title: '历史会话一',
+          updated_at: '2026-12-22T01:00:00Z',
+          message_count: 2,
+        },
+      ],
+    })
+    api.getAssistantConversation.mockResolvedValue({
+      id: 'c1',
+      title: '历史会话一',
+      messages: [
+        { id: 'm1', role: 'user', content: '之前的问题' },
+        { id: 'm2', role: 'assistant', content: '**之前的回答**' },
+      ],
+    })
+    api.streamAssistantChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: 'conv_id', conversation_id: 'new-conv' })
+      onEvent({ type: 'msg_id', message_id: 'a1', user_message_id: 'u1' })
+      onEvent({ type: 'conv_title', title: '总结一下' })
+      onEvent({ type: 'token', content: '你好' })
+      onEvent({ type: 'token', content: '！' })
+    })
+  })
+
+  it('opens drawer, loads contextual suggestions and sends a clicked suggestion', async () => {
+    const wrapper = mountDrawer()
+    expect(wrapper.find('[data-testid="assistant-drawer"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="assistant-drawer"]').exists()).toBe(true)
+    expect(api.getAssistantSuggestions).toHaveBeenCalledWith(CONTEXT)
+    const suggestions = wrapper.findAll('[data-testid="assistant-suggestion"]')
+    expect(suggestions).toHaveLength(2)
+    expect(wrapper.text()).toContain('东睦股份')
+
+    await suggestions[0].trigger('click')
+    await flushPromises()
+
+    expect(api.streamAssistantChat).toHaveBeenCalledTimes(1)
+    const call = api.streamAssistantChat.mock.calls[0][0]
+    expect(call.message).toBe('用 3 句话总结 东睦股份（600114.SH）最近的变化')
+    expect(call.conversationId).toBeNull()
+    expect(call.context).toEqual(CONTEXT)
+
+    const messages = wrapper.findAll('[data-testid="assistant-message"]')
+    expect(messages).toHaveLength(2)
+    expect(messages[0].text()).toContain('用 3 句话总结')
+    expect(messages[1].text()).toContain('你好！')
+    expect(wrapper.text()).toContain('总结一下')
+  })
+
+  it('lists history conversations and opens one', async () => {
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-testid="assistant-history-toggle"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="assistant-history"]').text()).toContain('历史会话一')
+
+    await wrapper.find('.assistant-history__open').trigger('click')
+    await flushPromises()
+
+    expect(api.getAssistantConversation).toHaveBeenCalledWith('c1')
+    expect(wrapper.find('[data-testid="assistant-history"]').exists()).toBe(false)
+    const messages = wrapper.findAll('[data-testid="assistant-message"]')
+    expect(messages).toHaveLength(2)
+    expect(messages[1].html()).toContain('<strong>之前的回答</strong>')
+  })
+
+  it('starts a new conversation and clears the message list', async () => {
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-testid="assistant-suggestion"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="assistant-message"]')).toHaveLength(2)
+
+    await wrapper.find('[data-testid="assistant-new"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="assistant-message"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="assistant-suggestions"]').exists()).toBe(true)
+  })
+})

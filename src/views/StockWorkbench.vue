@@ -295,6 +295,7 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import WorkbenchHero from '../components/stock/WorkbenchHero.vue'
 import WorkbenchSearchBar from '../components/stock/WorkbenchSearchBar.vue'
 import { fetchIrmQaSummary } from '../api/sentiment.js'
+import { setAssistantTabSymbol } from '../utils/assistantContext.js'
 import { useStockWorkbench } from '../composables/useStockWorkbench'
 import { useWorkbenchDeepAnalysis } from '../composables/useWorkbenchDeepAnalysis'
 import { useWorkbenchFinancials } from '../composables/useWorkbenchFinancials'
@@ -436,6 +437,15 @@ const quote = computed(() => payload.value?.quote || {})
 const dataStatus = computed(() => payload.value?.data_status || {})
 const deepAnalysis = computed(() => payload.value?.deep_analysis || null)
 const stockName = computed(() => stock.value.name || stock.value.stock_name || '')
+watch(
+  [stockSymbol, stockName],
+  ([symbol, name]) => {
+    if (symbol && symbol !== '-') {
+      setAssistantTabSymbol('stock-workbench', symbol, name || '')
+    }
+  },
+  { immediate: true },
+)
 const shenwan = computed(() => stock.value.shenwan_industry || {})
 const stockIndustry = computed(() => shenwan.value.l1_name || stock.value.industry || '')
 const stockIndustryL2 = computed(() => shenwan.value.l2_name || '')
