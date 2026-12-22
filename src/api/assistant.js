@@ -1,6 +1,10 @@
 import request from '../utils/request'
 import { parseSseLine, splitSseBuffer } from '../utils/assistantSse.js'
 
+export function getAssistantStatus() {
+  return request({ url: '/assistant/status', method: 'get' })
+}
+
 export function getAssistantSuggestions(params = {}) {
   const query = {}
   for (const key of ['tab', 'symbol', 'name']) {
@@ -60,6 +64,10 @@ export async function streamAssistantChat({
 } = {}) {
   const token = localStorage.getItem('access_token')
   const base = assistantApiBase()
+  const clientTimeZone =
+    typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function'
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+      : ''
   const response = await fetch(`${base}/assistant/chat/stream`, {
     method: 'POST',
     headers: {
@@ -69,6 +77,7 @@ export async function streamAssistantChat({
     body: JSON.stringify({
       message,
       conversation_id: conversationId || null,
+      client_time_zone: clientTimeZone || null,
       context: context
         ? {
             tab: context.tab || '',
@@ -87,8 +96,17 @@ export async function streamAssistantChat({
     } catch {
       // ignore body read failure
     }
+    let detailMessage = ''
+    if (detail) {
+      try {
+        const parsed = JSON.parse(detail)
+        detailMessage = typeof parsed?.detail === 'string' ? parsed.detail : detail
+      } catch {
+        detailMessage = detail
+      }
+    }
     const error = new Error(
-      `HTTP ${response.status}${detail ? `: ${detail.slice(0, 200)}` : ''}`,
+      `HTTP ${response.status}${detailMessage ? `: ${detailMessage.slice(0, 200)}` : ''}`,
     )
     error.status = response.status
     throw error

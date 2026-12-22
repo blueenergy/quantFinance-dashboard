@@ -114,6 +114,13 @@
 
         <template v-else>
           <div ref="messagesRef" class="assistant-messages" data-testid="assistant-messages">
+            <div
+              v-if="assistantBlocked"
+              class="assistant-unavailable"
+              data-testid="assistant-unavailable"
+            >
+              {{ assistantUnavailableMessage }}
+            </div>
             <div v-if="!messages.length && !isStreaming" class="assistant-welcome">
               <div class="assistant-welcome__badge">✦ 小悟</div>
               <h3>有什么可以帮你？</h3>
@@ -130,6 +137,7 @@
                   type="button"
                   class="assistant-suggestion"
                   data-testid="assistant-suggestion"
+                  :disabled="assistantBlocked"
                   @click="sendMessage(suggestion.text)"
                 >
                   {{ suggestion.text }}
@@ -194,6 +202,7 @@
                 :key="`followup-${suggestion.id}`"
                 type="button"
                 class="assistant-followup"
+                :disabled="assistantBlocked"
                 @click="sendMessage(suggestion.text)"
               >
                 {{ suggestion.text }}
@@ -207,9 +216,9 @@
               v-model="inputText"
               class="assistant-input"
               rows="1"
-              placeholder="输入问题，Enter 发送，Shift+Enter 换行"
+              :placeholder="assistantBlocked ? '当前暂不可用' : '输入问题，Enter 发送，Shift+Enter 换行'"
               data-testid="assistant-input"
-              :disabled="isStreaming"
+              :disabled="isStreaming || assistantBlocked"
               @keydown="onInputKeydown"
               @input="autoResizeInput"
             />
@@ -227,7 +236,7 @@
               type="button"
               class="assistant-send"
               data-testid="assistant-send"
-              :disabled="!inputText.trim()"
+              :disabled="!inputText.trim() || assistantBlocked"
               @click="sendMessage()"
             >
               发送
@@ -244,6 +253,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   deleteAssistantConversation,
   getAssistantConversation,
+  getAssistantStatus,
   getAssistantSuggestions,
   listAssistantConversations,
   renameAssistantConversation,
@@ -264,6 +274,7 @@ const props = defineProps({
 
 const open = ref(false)
 const view = ref('chat')
+const assistantStatus = ref(null)
 const suggestions = ref([])
 const suggestionsLoading = ref(false)
 const conversations = ref([])
@@ -283,6 +294,14 @@ let abortController = null
 
 const contextKey = computed(() => assistantContextKey(props.context || {}))
 const contextLabel = computed(() => describeAssistantContext(props.context || {}))
+const assistantBlocked = computed(
+  () => Boolean(assistantStatus.value) && assistantStatus.value.available !== true,
+)
+const assistantUnavailableMessage = computed(
+  () =>
+    assistantStatus.value?.message ||
+    '当前账号暂不支持「问小悟」。',
+)
 
 function scrollToBottom() {
   nextTick(() => {
@@ -306,6 +325,17 @@ function formatTime(value) {
   const hhmm = `${pad(date.getHours())}:${pad(date.getMinutes())}`
   if (date.toDateString() === now.toDateString()) return hhmm
   return `${date.getMonth() + 1}/${date.getDate()} ${hhmm}`
+}
+
+async function loadStatus() {
+  try {
+    const res = await getAssistantStatus()
+    assistantStatus.value = res && typeof res === 'object' ? res : null
+  } catch {
+    // Keep the drawer usable on transient status failures; the stream itself
+    // still enforces DSH entitlement and returns a readable error event.
+    assistantStatus.value = null
+  }
 }
 
 async function loadSuggestions() {
@@ -339,6 +369,7 @@ async function loadHistory() {
 function openDrawer() {
   open.value = true
   view.value = 'chat'
+  void loadStatus()
   void loadSuggestions()
   void loadHistory()
   focusInput()
@@ -449,7 +480,7 @@ function stopStreaming() {
 }
 
 async function sendMessage(textOverride) {
-  if (isStreaming.value) return
+  if (isStreaming.value || assistantBlocked.value) return
   const text = String(textOverride ?? inputText.value ?? '').trim()
   if (!text) return
 
@@ -495,6 +526,12 @@ async function sendMessage(textOverride) {
           streamed += String(event.content || '')
           streamingContent.value = streamed
           scrollToBottom()
+        } else if (event.type === 'done') {
+          if (typeof event.answer === 'string' && event.answer.trim()) {
+            streamed = event.answer
+            streamingContent.value = streamed
+            scrollToBottom()
+          }
         } else if (event.type === 'error') {
           errorMessage.value = event.message || '助手响应失败'
         }
@@ -771,6 +808,25 @@ onBeforeUnmount(() => {
   border-color: #a78bfa;
   box-shadow: 0 4px 14px rgba(79, 70, 229, 0.12);
   transform: translateY(-1px);
+}
+
+.assistant-suggestion:disabled,
+.assistant-followup:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.assistant-unavailable {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .assistant-empty {

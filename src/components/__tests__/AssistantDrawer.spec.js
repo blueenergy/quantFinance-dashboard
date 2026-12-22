@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 const api = vi.hoisted(() => ({
+  getAssistantStatus: vi.fn(),
   getAssistantSuggestions: vi.fn(),
   listAssistantConversations: vi.fn(),
   createAssistantConversation: vi.fn(),
@@ -24,6 +25,16 @@ function mountDrawer() {
 describe('AssistantDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    api.getAssistantStatus.mockResolvedValue({
+      backend: 'dsh',
+      supported: true,
+      available: true,
+      entitled: true,
+      initialized: true,
+      running: true,
+      reason: null,
+      message: '',
+    })
     api.getAssistantSuggestions.mockResolvedValue({
       suggestions: [
         { id: 's1', text: '用 3 句话总结 东睦股份（600114.SH）最近的变化' },
@@ -65,6 +76,7 @@ describe('AssistantDrawer', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-testid="assistant-drawer"]').exists()).toBe(true)
+    expect(api.getAssistantStatus).toHaveBeenCalledTimes(1)
     expect(api.getAssistantSuggestions).toHaveBeenCalledWith(CONTEXT)
     const suggestions = wrapper.findAll('[data-testid="assistant-suggestion"]')
     expect(suggestions).toHaveLength(2)
@@ -118,5 +130,52 @@ describe('AssistantDrawer', () => {
     await flushPromises()
     expect(wrapper.findAll('[data-testid="assistant-message"]')).toHaveLength(0)
     expect(wrapper.find('[data-testid="assistant-suggestions"]').exists()).toBe(true)
+  })
+
+  it('shows unavailable state, disables sending, and keeps history accessible', async () => {
+    api.getAssistantStatus.mockResolvedValue({
+      backend: 'dsh',
+      supported: false,
+      available: false,
+      entitled: false,
+      initialized: false,
+      running: false,
+      reason: 'not_entitled',
+      message: '当前账号暂未开通 DSH 使用权，暂不支持「问小悟」。',
+    })
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="assistant-unavailable"]').text()).toContain(
+      '暂未开通 DSH',
+    )
+    expect(wrapper.find('[data-testid="assistant-input"]').attributes('disabled')).toBeDefined()
+    const suggestion = wrapper.find('[data-testid="assistant-suggestion"]')
+    expect(suggestion.attributes('disabled')).toBeDefined()
+    await suggestion.trigger('click')
+    await flushPromises()
+    expect(api.streamAssistantChat).not.toHaveBeenCalled()
+
+    await wrapper.find('[data-testid="assistant-history-toggle"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="assistant-history"]').text()).toContain('历史会话一')
+  })
+
+  it('uses done.answer when no token events were streamed', async () => {
+    api.streamAssistantChat.mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: 'conv_id', conversation_id: 'new-conv' })
+      onEvent({ type: 'msg_id', message_id: 'a1', user_message_id: 'u1' })
+      onEvent({ type: 'done', answer: '最终回答' })
+    })
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.find('[data-testid="assistant-suggestion"]').trigger('click')
+    await flushPromises()
+    const messages = wrapper.findAll('[data-testid="assistant-message"]')
+    expect(messages).toHaveLength(2)
+    expect(messages[1].text()).toContain('最终回答')
   })
 })
