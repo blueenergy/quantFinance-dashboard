@@ -86,6 +86,31 @@ export function assistantContextKey(context) {
   return detailsKey ? `${base.join('|')}|${detailsKey}` : base.join('|')
 }
 
+const DETAIL_LABEL_KEYS = [
+  ['job_name', 'job_id'],
+  ['batch_name', 'batch_id'],
+  ['loop_id'],
+  ['plan_id'],
+  ['model_id'],
+  ['generation_task_id'],
+  ['entry_title', 'entry_key'],
+  ['strategy_name', 'strategy_key'],
+  ['task_id'],
+  ['preset'],
+]
+
+function describeAssistantDetail(details) {
+  const normalized = normalizeAssistantDetails(details)
+  for (const keys of DETAIL_LABEL_KEYS) {
+    for (const key of keys) {
+      const value = normalized[key]
+      if (!value) continue
+      return value.length > 32 ? `${value.slice(0, 31)}…` : value
+    }
+  }
+  return ''
+}
+
 export function describeAssistantContext(context) {
   const ctx = context || {}
   const tab = ctx.tab || ''
@@ -96,7 +121,8 @@ export function describeAssistantContext(context) {
   const symbolLabel = ctx.symbol
     ? `${ctx.symbol}${ctx.name ? `（${ctx.name}）` : ''}`
     : ''
-  return symbolLabel ? `${tabLabel} · ${symbolLabel}` : tabLabel
+  const entityLabel = symbolLabel || describeAssistantDetail(ctx.details)
+  return entityLabel ? `${tabLabel} · ${entityLabel}` : tabLabel
 }
 
 export function resetAssistantContext() {

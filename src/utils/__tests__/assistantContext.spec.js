@@ -76,4 +76,32 @@ describe('assistantContext', () => {
     expect(assistantContextKey(resolveAssistantContext())).toBe('model-training||')
     resetAssistantContext()
   })
+
+  it('uses the selected entity from details as the context label fallback', () => {
+    expect(
+      describeAssistantContext({
+        tab: 'portfolio-research',
+        details: { job_name: '质量成长组合', job_id: 'job-1' },
+      }),
+    ).toBe('组合研究 · 质量成长组合')
+    expect(
+      describeAssistantContext({
+        tab: 'strategy-lab',
+        details: { loop_id: 'loop-1' },
+      }),
+    ).toContain('loop-1')
+    expect(
+      describeAssistantContext({
+        tab: 'model-training',
+        details: { job_id: 'job-2' },
+      }),
+    ).toContain('job-2')
+    expect(
+      describeAssistantContext({
+        tab: 'portfolio-plans',
+        details: { plan_id: 'plan-1' },
+      }),
+    ).toContain('plan-1')
+    expect(describeAssistantContext({ tab: 'portfolio-plans' })).not.toContain('·')
+  })
 })
