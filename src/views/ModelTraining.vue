@@ -343,7 +343,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import '../assets/styles/portfolio-research.css'
 import '../assets/styles/model-training.css'
 import ModelCatalogDetail from '../components/modelTraining/ModelCatalogDetail.vue'
@@ -356,6 +356,7 @@ import ModelTrainingJobList from '../components/modelTraining/ModelTrainingJobLi
 import ModelTrainingRetrainDialog from '../components/modelTraining/ModelTrainingRetrainDialog.vue'
 import { retrainModelTrainingJob } from '../api/modelTraining'
 import { formatResearchApiError } from '../utils/portfolioResearchPayload'
+import { setAssistantTabDetails } from '../utils/assistantContext.js'
 import { useDshHandoff } from '../composables/useDshHandoff'
 import { useModelPeriodicTasks } from '../composables/useModelPeriodicTasks'
 import { useModelRegistry } from '../composables/useModelRegistry'
@@ -563,6 +564,37 @@ const baselineModelIc = computed(() => {
 function formatJobElapsedLabel(job) {
   return formatJobElapsedFromView(job, nowMs.value)
 }
+
+watch(
+  () => [
+    activeView.value,
+    selectedJobId.value,
+    selectedJob.value?.name || '',
+    selectedJob.value?.status || '',
+    selectedModelId.value,
+    statusFilter.value,
+    indexFilter.value,
+    shadowRunModelFilter.value,
+    shadowRunStatusFilter.value,
+    shadowRunExecutionFilter.value,
+  ],
+  () => {
+    const filterText = (value) => String(value ?? '').trim()
+    setAssistantTabDetails('model-training', {
+      view: activeView.value,
+      job_id: selectedJobId.value,
+      job_name: selectedJob.value?.name || '',
+      job_status: selectedJob.value?.status || '',
+      model_id: selectedModelId.value,
+      status_filter: filterText(statusFilter.value),
+      index_filter: filterText(indexFilter.value),
+      shadow_model_filter: filterText(shadowRunModelFilter.value),
+      shadow_status_filter: filterText(shadowRunStatusFilter.value),
+      shadow_execution_filter: filterText(shadowRunExecutionFilter.value),
+    })
+  },
+  { immediate: true },
+)
 
 onMounted(async () => {
   if (typeof window !== 'undefined') {

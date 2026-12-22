@@ -338,6 +338,7 @@ import { usePortfolioResearchForm } from '../composables/usePortfolioResearchFor
 import { usePortfolioResearchJobs } from '../composables/usePortfolioResearchJobs'
 import { useResearchScorecards } from '../composables/useResearchScorecards'
 import { formatResearchApiError } from '../utils/portfolioResearchPayload'
+import { setAssistantTabDetails } from '../utils/assistantContext.js'
 import { SCORE_DIMENSION_LABELS } from '../utils/scoreUtils'
 import { formatAxisValue } from '../utils/sweepResultView'
 import {
@@ -789,6 +790,39 @@ function openLivePreview(row) {
   livePreviewRow.value = row
   livePreviewOpen.value = true
 }
+
+watch(
+  () => [
+    selectedJobId.value,
+    selectedJob.value?.name || '',
+    selectedJob.value?.status || '',
+    selectedJob.value?.result_id || '',
+    selectedJob.value?.prediction_kind || '',
+    selectedJob.value?.prediction_set_id || '',
+    compareJobIds.value.join(','),
+    compareOpen.value,
+    statusFilter.value,
+    universeFilter.value,
+    growthCycleWeightFilter.value,
+  ],
+  () => {
+    const filterText = (value) => String(value ?? '').trim()
+    setAssistantTabDetails('portfolio-research', {
+      view: compareOpen.value ? 'compare' : selectedJobId.value ? 'detail' : 'list',
+      job_id: selectedJobId.value,
+      job_name: selectedJob.value?.name || '',
+      job_status: selectedJob.value?.status || '',
+      result_id: selectedJob.value?.result_id || '',
+      prediction_kind: selectedJob.value?.prediction_kind || '',
+      prediction_set_id: selectedJob.value?.prediction_set_id || '',
+      compare_count: compareJobIds.value.length,
+      status_filter: filterText(statusFilter.value),
+      universe_filter: filterText(universeFilter.value),
+      growth_cycle_weight_filter: filterText(growthCycleWeightFilter.value),
+    })
+  },
+  { immediate: true },
+)
 
 onMounted(async () => {
   narrowMql = window.matchMedia(NARROW_MQ)

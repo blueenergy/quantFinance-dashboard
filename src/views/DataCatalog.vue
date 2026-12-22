@@ -519,13 +519,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   getCatalogEntry,
   getCatalogGovernance,
   listCatalogDatabases,
   listDataCatalog,
 } from '../api/dataCatalog'
+import { setAssistantTabDetails } from '../utils/assistantContext.js'
 
 const props = defineProps({
   currentUser: { type: Object, default: null },
@@ -779,6 +780,33 @@ function clearSearch() {
   clearTimeout(searchTimer)
   loadList()
 }
+
+watch(
+  () => [
+    selectedEntry.value?.key || '',
+    selectedEntry.value?.title || '',
+    selectedEntry.value?.database || '',
+    filters.value.database,
+    filters.value.domain,
+    filters.value.layer,
+    filters.value.status,
+    filters.value.q,
+    showGovernance.value,
+  ],
+  () => {
+    setAssistantTabDetails('data-catalog', {
+      entry_key: selectedEntry.value?.key || '',
+      entry_title: selectedEntry.value?.title || '',
+      database: selectedEntry.value?.database || filters.value.database || '',
+      domain: filters.value.domain,
+      layer: filters.value.layer,
+      status: filters.value.status,
+      query: filters.value.q,
+      governance: showGovernance.value ? 'open' : '',
+    })
+  },
+  { immediate: true },
+)
 
 onMounted(() => {
   loadDatabases()

@@ -10,7 +10,34 @@ export const assistantContextState = reactive({
   activeTab: '',
   symbols: {},
   names: {},
+  details: {},
 })
+
+const MAX_DETAIL_FIELDS = 12
+const MAX_DETAIL_VALUE_CHARS = 160
+
+export function normalizeAssistantDetails(details) {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return {}
+  const out = {}
+  for (const rawKey of Object.keys(details).sort()) {
+    const key = String(rawKey || '').trim()
+    if (!key || key.length > 40) continue
+    const value = details[rawKey]
+    let text = ''
+    if (typeof value === 'boolean') text = value ? 'true' : 'false'
+    else if (typeof value === 'number' && Number.isFinite(value)) text = String(value)
+    else if (typeof value === 'string') text = value
+    else continue
+    text = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (!text) continue
+    if (text.length > MAX_DETAIL_VALUE_CHARS) {
+      text = `${text.slice(0, MAX_DETAIL_VALUE_CHARS - 1)}…`
+    }
+    out[key] = text
+    if (Object.keys(out).length >= MAX_DETAIL_FIELDS) break
+  }
+  return out
+}
 
 export function setAssistantActiveTab(tab) {
   assistantContextState.activeTab = String(tab || '')
@@ -27,18 +54,36 @@ export function setAssistantTabSymbol(tab, symbol, name = '') {
   else delete assistantContextState.names[key]
 }
 
+/**
+ * Register optional per-page scalar details (selected entity ids, filters...).
+ * They are stored per tab like symbols, and cleared by passing an empty object.
+ */
+export function setAssistantTabDetails(tab, details) {
+  const key = String(tab || '')
+  if (!key) return
+  const normalized = normalizeAssistantDetails(details)
+  if (Object.keys(normalized).length) assistantContextState.details[key] = normalized
+  else delete assistantContextState.details[key]
+}
+
 export function resolveAssistantContext(state = assistantContextState) {
   const tab = state.activeTab || ''
-  return {
+  const context = {
     tab,
-    symbol: state.symbols[tab] || '',
-    name: state.names[tab] || '',
+    symbol: state.symbols?.[tab] || '',
+    name: state.names?.[tab] || '',
   }
+  const details = normalizeAssistantDetails(state.details?.[tab])
+  if (Object.keys(details).length) context.details = details
+  return context
 }
 
 export function assistantContextKey(context) {
   const ctx = context || {}
-  return [ctx.tab || '', ctx.symbol || '', ctx.name || ''].join('|')
+  const base = [ctx.tab || '', ctx.symbol || '', ctx.name || '']
+  const details = normalizeAssistantDetails(ctx.details)
+  const detailsKey = Object.keys(details).length ? JSON.stringify(details) : ''
+  return detailsKey ? `${base.join('|')}|${detailsKey}` : base.join('|')
 }
 
 export function describeAssistantContext(context) {
@@ -58,4 +103,5 @@ export function resetAssistantContext() {
   assistantContextState.activeTab = ''
   assistantContextState.symbols = {}
   assistantContextState.names = {}
+  assistantContextState.details = {}
 }

@@ -271,8 +271,9 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { getPortfolioPlanGenerationTask } from '../api/portfolioPlans'
+import { setAssistantTabDetails } from '../utils/assistantContext.js'
 import PortfolioPlanList from '../components/portfolio/PortfolioPlanList.vue'
 import {
   formatSummary,
@@ -603,6 +604,44 @@ const signalReviewSummary = computed(() => {
   }
   return parts.join(' · ')
 })
+
+watch(
+  () => [
+    selectedPlanId.value,
+    selectedPlanStatus.value,
+    selectedPlanExecutionMode.value,
+    statusFilter.value,
+    currentGenerationTask.value?.task_id || '',
+    currentGenerationTask.value?.status || '',
+    selectedGenerateStrategy.value?.strategy_template_id || '',
+    selectedPreset.value?.preset_id || '',
+    selectedParamsHash.value,
+  ],
+  () => {
+    const strategyValue = selectedGenerateStrategy.value
+    const strategyKey =
+      typeof strategyValue === 'string'
+        ? strategyValue
+        : strategyValue?.strategy_template_id || strategyValue?.strategy_key || strategyValue?.name || ''
+    const presetValue = selectedPreset.value
+    const presetLabel =
+      typeof presetValue === 'string'
+        ? presetValue
+        : presetValue?.preset_id || presetValue?.name || presetValue?.label || ''
+    setAssistantTabDetails('portfolio-plans', {
+      plan_id: selectedPlanId.value,
+      plan_status: selectedPlanStatus.value,
+      execution_mode: selectedPlanExecutionMode.value,
+      status_filter: statusFilter.value,
+      generation_task_id: currentGenerationTask.value?.task_id || '',
+      generation_task_status: currentGenerationTask.value?.status || '',
+      strategy_key: strategyKey,
+      preset: presetLabel,
+      params_hash: selectedParamsHash.value,
+    })
+  },
+  { immediate: true },
+)
 
 </script>
 

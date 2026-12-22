@@ -341,6 +341,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import * as tradeApi from '../api/tradeExecution.js';
 import request from '../utils/request'
+import { setAssistantTabDetails } from '../utils/assistantContext.js'
 
 // Reactive data
 const trades = ref([]);
@@ -361,6 +362,32 @@ const totalTrades = ref(0);
 const summaryRows = ref([]);
 const totalRealizedPnl = ref(0);
 const totalUnrealizedPnl = ref(0);
+
+watch(
+  () => [
+    viewMode.value,
+    searchSymbol.value,
+    selectedStrategy.value,
+    statusFilter.value,
+    dateRangeType.value,
+    selectedDate.value,
+    startDate.value,
+    endDate.value,
+  ],
+  () => {
+    setAssistantTabDetails('trade-executions', {
+      view_mode: viewMode.value,
+      symbol: searchSymbol.value,
+      strategy: selectedStrategy.value,
+      status_filter: statusFilter.value,
+      date_range: dateRangeType.value,
+      selected_date: selectedDate.value,
+      start_date: startDate.value,
+      end_date: endDate.value,
+    })
+  },
+  { immediate: true },
+);
 
 const repriceDialog = ref(false);
 const repriceSubmitting = ref(false);

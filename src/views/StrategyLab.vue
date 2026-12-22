@@ -466,6 +466,7 @@ import {
   resolveParamLabel,
 } from '../utils/strategyLabParams'
 import { formatRegimeIndex } from '../utils/regimeCash'
+import { setAssistantTabDetails } from '../utils/assistantContext.js'
 
 const workspaceTab = ref('scan')
 const compareVisited = ref(false)
@@ -1814,6 +1815,32 @@ watch(() => form.preset, () => {
   if (suppressPresetApply.value) return
   applyPresetParams()
 })
+
+watch(
+  () => [
+    workspaceTab.value,
+    selectedBatchId.value,
+    selectedBatch.value?.name || '',
+    selectedBatch.value?.status || '',
+    selectedLoopId.value,
+    selectedBatch.value?.strategy_key || '',
+    selectedBatch.value?.preset || '',
+    activeDetailTab.value,
+  ],
+  () => {
+    setAssistantTabDetails('strategy-lab', {
+      view: workspaceTab.value,
+      batch_id: selectedBatchId.value,
+      batch_name: selectedBatch.value?.name || '',
+      batch_status: selectedBatch.value?.status || '',
+      loop_id: selectedLoopId.value,
+      strategy_key: selectedBatch.value?.strategy_key || '',
+      preset: selectedBatch.value?.preset || '',
+      detail_tab: activeDetailTab.value,
+    })
+  },
+  { immediate: true },
+)
 
 onMounted(async () => {
   await loadStrategyMeta()

@@ -226,6 +226,23 @@ describe('AssistantDrawer', () => {
     expect(wrapper.find('[data-testid="assistant-history"]').text()).toContain('历史会话一')
   })
 
+  it('passes page details to suggestion and chat requests', async () => {
+    const context = {
+      tab: 'data-catalog',
+      symbol: '',
+      name: '',
+      details: { entry_key: 'finance.stock_kline' },
+    }
+    const wrapper = mount(AssistantDrawer, { props: { context } })
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    expect(api.getAssistantSuggestions).toHaveBeenCalledWith(context)
+    await wrapper.find('[data-testid="assistant-suggestion"]').trigger('click')
+    await flushPromises()
+    expect(api.streamAssistantChat.mock.calls[0][0].context).toEqual(context)
+  })
+
   it('uses done.answer when no token events were streamed', async () => {
     api.streamAssistantChat.mockImplementation(async ({ onEvent }) => {
       onEvent({ type: 'conv_id', conversation_id: 'new-conv' })

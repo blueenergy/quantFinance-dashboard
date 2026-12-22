@@ -10,6 +10,10 @@ export function getAssistantSuggestions(params = {}) {
   for (const key of ['tab', 'symbol', 'name']) {
     if (params[key]) query[key] = params[key]
   }
+  const details = params.details
+  if (details && typeof details === 'object' && Object.keys(details).length) {
+    query.details = JSON.stringify(details)
+  }
   return request({ url: '/assistant/suggestions', method: 'get', params: query })
 }
 
@@ -95,6 +99,11 @@ export async function streamAssistantChat({
             tab: context.tab || '',
             symbol: context.symbol || '',
             name: context.name || '',
+            ...(context.details &&
+            typeof context.details === 'object' &&
+            Object.keys(context.details).length
+              ? { details: context.details }
+              : {}),
           }
         : null,
     }),
