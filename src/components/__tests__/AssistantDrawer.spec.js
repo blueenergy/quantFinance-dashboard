@@ -6,6 +6,8 @@ const api = vi.hoisted(() => ({
   getAssistantSuggestions: vi.fn(),
   listAssistantConversations: vi.fn(),
   createAssistantConversation: vi.fn(),
+  getAssistantActiveConversation: vi.fn(),
+  setAssistantActiveConversation: vi.fn(),
   getAssistantConversation: vi.fn(),
   renameAssistantConversation: vi.fn(),
   deleteAssistantConversation: vi.fn(),
@@ -51,6 +53,13 @@ describe('AssistantDrawer', () => {
         },
       ],
     })
+    api.getAssistantActiveConversation.mockResolvedValue({
+      conversation_id: null,
+      stale: false,
+    })
+    api.setAssistantActiveConversation.mockImplementation(async (id) => ({
+      conversation_id: id || null,
+    }))
     api.getAssistantConversation.mockResolvedValue({
       id: 'c1',
       title: '历史会话一',
@@ -111,10 +120,65 @@ describe('AssistantDrawer', () => {
     await flushPromises()
 
     expect(api.getAssistantConversation).toHaveBeenCalledWith('c1')
+    expect(api.setAssistantActiveConversation).toHaveBeenCalledWith('c1')
     expect(wrapper.find('[data-testid="assistant-history"]').exists()).toBe(false)
     const messages = wrapper.findAll('[data-testid="assistant-message"]')
     expect(messages).toHaveLength(2)
     expect(messages[1].html()).toContain('<strong>之前的回答</strong>')
+  })
+
+  it('restores the last active conversation on open without changing it', async () => {
+    api.getAssistantActiveConversation.mockResolvedValue({
+      conversation_id: 'c1',
+      stale: false,
+    })
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    expect(api.getAssistantActiveConversation).toHaveBeenCalledTimes(1)
+    expect(api.getAssistantConversation).toHaveBeenCalledWith('c1')
+    expect(api.setAssistantActiveConversation).not.toHaveBeenCalled()
+    const messages = wrapper.findAll('[data-testid="assistant-message"]')
+    expect(messages).toHaveLength(2)
+    expect(messages[1].html()).toContain('<strong>之前的回答</strong>')
+  })
+
+  it('shows a notice and stays on new chat when the saved conversation is stale', async () => {
+    api.getAssistantActiveConversation.mockResolvedValue({
+      conversation_id: null,
+      stale: true,
+    })
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    expect(api.getAssistantConversation).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="assistant-suggestions"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="assistant-error"]').text()).toContain(
+      '上次会话已不存在',
+    )
+  })
+
+  it('clears the saved conversation when restoring returns 404', async () => {
+    api.getAssistantActiveConversation.mockResolvedValue({
+      conversation_id: 'c1',
+      stale: false,
+    })
+    api.getAssistantConversation.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 404'), {
+        response: { status: 404 },
+      }),
+    )
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    expect(api.setAssistantActiveConversation).toHaveBeenCalledWith(null)
+    expect(wrapper.findAll('[data-testid="assistant-message"]')).toHaveLength(0)
+    expect(wrapper.find('[data-testid="assistant-error"]').text()).toContain(
+      '上次会话已不存在',
+    )
   })
 
   it('starts a new conversation and clears the message list', async () => {

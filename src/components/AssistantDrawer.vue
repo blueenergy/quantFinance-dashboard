@@ -125,6 +125,9 @@
               <div class="assistant-welcome__badge">✦ 小悟</div>
               <h3>有什么可以帮你？</h3>
               <p>我会结合你当前页面上下文回答；点击下面问题或直接输入。</p>
+              <p v-if="errorMessage" class="assistant-error" data-testid="assistant-error">
+                {{ errorMessage }}
+              </p>
               <div v-if="suggestionsLoading" class="assistant-empty">正在准备建议问题…</div>
               <div
                 v-else-if="suggestions.length"
@@ -252,11 +255,13 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   deleteAssistantConversation,
+  getAssistantActiveConversation,
   getAssistantConversation,
   getAssistantStatus,
   getAssistantSuggestions,
   listAssistantConversations,
   renameAssistantConversation,
+  setAssistantActiveConversation,
   streamAssistantChat,
 } from '../api/assistant.js'
 import {
@@ -291,6 +296,7 @@ const messagesRef = ref(null)
 const inputRef = ref(null)
 
 let abortController = null
+let restoreInFlight = false
 
 const contextKey = computed(() => assistantContextKey(props.context || {}))
 const contextLabel = computed(() => describeAssistantContext(props.context || {}))
@@ -372,6 +378,7 @@ function openDrawer() {
   void loadStatus()
   void loadSuggestions()
   void loadHistory()
+  void maybeRestoreLastConversation()
   focusInput()
 }
 
@@ -405,6 +412,36 @@ function startNewConversation() {
   focusInput()
 }
 
+function errorStatus(err) {
+  return err?.status || err?.response?.status || 0
+}
+
+function errorText(err, fallback) {
+  const detail = err?.response?.data?.detail
+  if (typeof detail === 'string' && detail.trim()) return detail.trim()
+  return err?.message || fallback
+}
+
+function applyConversationDetail(detail, fallbackId, fallbackTitle = '') {
+  currentConvId.value = detail?.id || fallbackId
+  currentTitle.value = detail?.title || fallbackTitle || ''
+  const list = Array.isArray(detail?.messages) ? detail.messages : []
+  messages.value = list.map((msg, idx) => ({
+    id: msg.id || `loaded-${idx}`,
+    role: msg.role === 'user' ? 'user' : 'assistant',
+    content: msg.content || '',
+    created_at: msg.created_at || '',
+  }))
+  view.value = 'chat'
+  errorMessage.value = ''
+  scrollToBottom()
+}
+
+function markActiveConversation(conversationId) {
+  if (!conversationId) return
+  void setAssistantActiveConversation(conversationId).catch(() => {})
+}
+
 async function openConversation(conv) {
   if (!conv?.id) return
   if (isStreaming.value) stopStreaming()
@@ -412,20 +449,58 @@ async function openConversation(conv) {
   historyError.value = ''
   try {
     const detail = await getAssistantConversation(conv.id)
-    currentConvId.value = detail?.id || conv.id
-    currentTitle.value = detail?.title || conv.title || ''
-    const list = Array.isArray(detail?.messages) ? detail.messages : []
-    messages.value = list.map((msg, idx) => ({
-      id: msg.id || `loaded-${idx}`,
-      role: msg.role === 'user' ? 'user' : 'assistant',
-      content: msg.content || '',
-      created_at: msg.created_at || '',
-    }))
-    view.value = 'chat'
-    scrollToBottom()
+    applyConversationDetail(detail, conv.id, conv.title)
+    markActiveConversation(conv.id)
     focusInput()
   } catch (err) {
     historyError.value = err?.message || '会话加载失败'
+  }
+}
+
+async function maybeRestoreLastConversation() {
+  if (
+    restoreInFlight
+    || currentConvId.value
+    || messages.value.length
+    || isStreaming.value
+  ) {
+    return
+  }
+  restoreInFlight = true
+  try {
+    let active = null
+    try {
+      active = await getAssistantActiveConversation()
+    } catch {
+      return // transient failure: keep normal new-chat entry
+    }
+    if (!open.value) return
+    if (currentConvId.value || messages.value.length || isStreaming.value) return
+    if (active?.stale && !active?.conversation_id) {
+      errorMessage.value = '上次会话已不存在，已为你打开新对话。'
+      return
+    }
+    const cid = String(active?.conversation_id || '').trim()
+    if (!cid) return
+    try {
+      const detail = await getAssistantConversation(cid)
+      if (!open.value) return
+      if (currentConvId.value || messages.value.length || isStreaming.value) return
+      applyConversationDetail(detail, cid)
+      focusInput()
+    } catch (err) {
+      if (!open.value) return
+      if (currentConvId.value || messages.value.length || isStreaming.value) return
+      if (errorStatus(err) === 404) {
+        resetConversationState()
+        void setAssistantActiveConversation(null).catch(() => {})
+        errorMessage.value = '上次会话已不存在，已为你打开新对话。'
+      } else {
+        errorMessage.value = `上次会话暂时无法打开：${errorText(err, '请稍后重试')}`
+      }
+    }
+  } finally {
+    restoreInFlight = false
   }
 }
 

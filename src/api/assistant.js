@@ -25,6 +25,18 @@ export function createAssistantConversation(title) {
   })
 }
 
+export function getAssistantActiveConversation() {
+  return request({ url: '/assistant/active-conversation', method: 'get' })
+}
+
+export function setAssistantActiveConversation(conversationId) {
+  return request({
+    url: '/assistant/active-conversation',
+    method: 'put',
+    data: { conversation_id: conversationId || null },
+  })
+}
+
 export function getAssistantConversation(conversationId) {
   return request({
     url: `/assistant/conversations/${encodeURIComponent(conversationId)}`,
