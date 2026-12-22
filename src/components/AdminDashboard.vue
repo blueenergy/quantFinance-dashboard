@@ -69,6 +69,11 @@
       </div>
     </div>
 
+    <!-- Token 用量统计 -->
+    <div v-if="activeTab === 'token-usage'" class="token-usage-section">
+      <LlmTokenUsage />
+    </div>
+
     <!-- 数据采集监控 -->
     <div v-if="activeTab === 'data-collection'" class="data-collection-section">
       <DataCollectionMonitor />
@@ -379,6 +384,7 @@ import LoginLogsTable from './LoginLogsTable.vue'
 import AdminLogsTable from './AdminLogsTable.vue'
 import UserDetailModal from './UserDetailModal.vue'
 import DataCollectionMonitor from './DataCollectionMonitor.vue'
+import LlmTokenUsage from './LlmTokenUsage.vue'
 import ModuleAdmin from './ModuleAdmin.vue'
 import DataPulse from './DataPulse.vue'
 import ScheduleManagement from './ScheduleManagement.vue'
@@ -392,6 +398,7 @@ export default {
     AdminLogsTable, 
     UserDetailModal,
     DataCollectionMonitor,
+    LlmTokenUsage,
     ModuleAdmin,
     DataPulse,
     ScheduleManagement
@@ -408,6 +415,7 @@ export default {
       // 导航标签
       tabs: [
         { id: 'overview', name: '概览', icon: '📊' },
+        { id: 'token-usage', name: 'Token 用量', icon: '🪙' },
         { id: 'data-collection', name: '数据采集', icon: '📡' },
         { id: 'data-pulse', name: '数据脉搏', icon: '🛰️' },
         { id: 'sys-tasks', name: '后台任务调度', icon: '⏱️' },
