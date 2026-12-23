@@ -82,6 +82,21 @@ export async function getHotTopicTree(mode = 'auto', date = null) {
 }
 
 /**
+ * Get the Shenwan industry tree (isolated from the Eastmoney concept tree).
+ * @param {string} mode - "auto" | "intraday" | "eod"
+ * @param {string} date - Trade date YYYYMMDD (optional)
+ */
+export async function getSwHotTopicTree(mode = 'auto', date = null) {
+    const params = { mode }
+    if (date) params.date = date
+    return request({
+        url: '/sector-concept/sw-tree',
+        method: 'get',
+        params,
+    })
+}
+
+/**
  * List the snapshots stored for a trade date (intraday time points + close draft).
  * @param {string} date - Trade date YYYYMMDD (optional)
  */

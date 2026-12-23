@@ -37,17 +37,25 @@
       <v-spacer />
 
       <span class="tree-meta">
-        <template v-if="resolvedMode === 'eod'">东方财富概念口径 · 收盘定稿</template>
-        <template v-else>申万行业口径 · 盘中快照</template>
+        <template v-if="isShenwan">申万行业口径</template>
+        <template v-else>东方财富概念口径</template>
+        · {{ isEod ? '收盘定稿' : '盘中快照' }}
         <template v-if="tradeDate"> · {{ formatDate(tradeDate) }}</template>
         <template v-if="asOfText"> · 数据截至 {{ asOfText }}</template>
         <template v-if="computedText && computedText !== asOfText"> · 响应 {{ computedText }}</template>
+        <template v-if="analysisText"> · 归因 {{ analysisText }}</template>
+        <template v-if="pendingCount"> · 待归因 {{ pendingCount }} 只</template>
       </span>
       <v-btn size="x-small" variant="text" :loading="loading" @click="load">刷新</v-btn>
     </div>
 
     <div class="tree-hint">
-      概念成分来自东方财富（可重叠/滞后）；涨停命中优先用个股涨停归因校验，归因缺失/失败时按旧口径兜底。「概念内涨停领涨」表示该股涨停原因与概念相关。
+      <template v-if="isShenwan">
+        申万行业口径：父层=申万一级行业，叶子=申万二级行业（按个股真实申万成分归属）；与东财概念树分开统计，不混用。旧盘中行业快照也在此图历史中查询。
+      </template>
+      <template v-else>
+        东财概念口径：父层=东财行业，叶子=东财概念。盘中命中严格按个股涨停归因校验（无归因或归因不匹配时不展示）；收盘定稿在归因缺失/失败时按旧口径兜底。概念成分可重叠/滞后，「概念内涨停领涨」仅表示该股涨停原因与概念相关。
+      </template>
     </div>
 
     <v-alert v-if="fallbackReason" type="info" variant="tonal" density="compact" class="mb-2">
@@ -100,8 +108,7 @@
             :class="[
               'tree-node',
               'tree-leaf',
-              'tree-leaf-clickable',
-              { 'tree-leaf-weak': isWeakSample(row.limit_up_count) },
+              { 'tree-leaf-clickable': !isShenwan, 'tree-leaf-weak': isWeakSample(row.limit_up_count) },
             ]"
             :style="{
               left: COL.leaf + 'px',
@@ -110,8 +117,8 @@
               background: row.tintBg,
               borderColor: row.tintBorder,
             }"
-            role="button"
-            tabindex="0"
+            :role="isShenwan ? undefined : 'button'"
+            :tabindex="isShenwan ? undefined : 0"
             @click="openThemeTimeline(row)"
             @keydown.enter="openThemeTimeline(row)"
           >
@@ -199,7 +206,7 @@
                 数据起点 {{ formatTradeDate(timeline.observation_start) }}
               </v-chip>
               <v-chip size="x-small" variant="tonal">
-                {{ timeline.mode === 'eod' ? '东财概念口径' : '申万行业口径' }}
+                {{ timeline.mode === 'eod' || timeline.mode === 'concept_intraday' ? '东财概念口径' : '申万行业口径' }}
               </v-chip>
               <v-chip
                 v-if="timeline.current && isWeakSample(timeline.current.limit_up_count)"
@@ -313,7 +320,7 @@
 
             <v-alert type="info" variant="tonal" density="compact" class="mt-3">
               <div class="text-caption">
-                概念成分来自东方财富，可重叠/滞后；叶子优先按当日个股涨停归因校验，归因缺失或分析失败时退回东财成分口径，仍可能存在误判。
+                概念成分来自东方财富，可重叠/滞后；盘中命中严格按当日个股涨停归因校验（无归因/不匹配不展示），收盘定稿在归因缺失或分析失败时退回东财成分口径。
               </div>
               <div v-for="(c, i) in timeline.caveats || []" :key="i" class="text-caption">
                 {{ c }}
@@ -328,7 +335,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { getHotTopicTree, getThemeTimeline } from '../api/sectorConcept'
+import { getHotTopicTree, getSwHotTopicTree, getThemeTimeline } from '../api/sectorConcept'
 import {
   barRects,
   formatClock,
@@ -344,6 +351,7 @@ import {
 
 const props = defineProps({
   date: { type: String, default: '' },
+  taxonomy: { type: String, default: 'em' }, // 'em' 东财概念 | 'shenwan' 申万行业
 })
 const emit = defineEmits(['update:date'])
 
@@ -363,6 +371,8 @@ const computedAt = ref('')
 const dataUpdatedAt = ref('')
 const snapshotMinute = ref('')
 const fallbackReason = ref('')
+const analysisUpdatedAt = ref('')
+const pendingSymbols = ref([])
 const initialized = ref(false)
 
 const COL = { br: 210, brW: 104, leaf: 388, leafW: 178, ev: 620 }
@@ -425,6 +435,7 @@ function formatHeat(value) {
 }
 
 async function openThemeTimeline(row) {
+  if (isShenwan.value) return
   hoverIndex.value = null
   timelineName.value = row?.name || ''
   timelineOpen.value = true
@@ -468,7 +479,11 @@ const PALETTE = {
   纺织服饰: '#e57373', 美容护理: '#f06292', 综合: '#90a4ae', 未分类: '#78909c',
 }
 
-const resolvedMode = computed(() => meta.value?.mode || 'intraday')
+const resolvedMode = computed(
+  () => meta.value?.mode || (props.taxonomy === 'shenwan' ? 'intraday' : 'concept_intraday'),
+)
+const isShenwan = computed(() => props.taxonomy === 'shenwan')
+const isEod = computed(() => ['eod', 'sw_eod'].includes(resolvedMode.value))
 
 function tint(hex, alpha) {
   const r = parseInt(hex.slice(1, 3), 16)
@@ -489,6 +504,8 @@ const asOfText = computed(
 const computedText = computed(
   () => formatClock(computedAt.value) || formatClock(snapshotMinute.value),
 )
+const analysisText = computed(() => formatClock(analysisUpdatedAt.value))
+const pendingCount = computed(() => pendingSymbols.value.length)
 
 const layout = computed(() => {
   const list = branches.value || []
@@ -584,7 +601,8 @@ async function load() {
   error.value = ''
   fallbackReason.value = ''
   try {
-    const res = await getHotTopicTree(mode.value, props.date || null)
+    const fetchTree = isShenwan.value ? getSwHotTopicTree : getHotTopicTree
+    const res = await fetchTree(mode.value, props.date || null)
     if (!res?.success) {
       branches.value = []
       stats.value = {}
@@ -600,6 +618,8 @@ async function load() {
     dataUpdatedAt.value = res.data_updated_at || ''
     snapshotMinute.value = res.snapshot_minute || ''
     fallbackReason.value = res.fallback_reason || ''
+    analysisUpdatedAt.value = res.analysis_updated_at || ''
+    pendingSymbols.value = res.pending_symbols || []
   } catch (e) {
     error.value = `加载题材树失败: ${e.message}`
   } finally {
@@ -612,6 +632,10 @@ watch(mode, () => {
 })
 
 watch(() => props.date, () => {
+  if (initialized.value) load()
+})
+
+watch(() => props.taxonomy, () => {
   if (initialized.value) load()
 })
 

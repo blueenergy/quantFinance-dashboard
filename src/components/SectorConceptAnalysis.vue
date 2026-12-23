@@ -5,12 +5,16 @@
       <span class="text-subtitle-1 font-weight-bold">📈 概念板块分析</span>
       <v-chip-group v-model="viewMode" mandatory selected-class="text-primary" density="compact">
         <v-chip size="small" variant="outlined" value="card">AI 卡片</v-chip>
-        <v-chip size="small" variant="outlined" value="tree">热度树</v-chip>
+        <v-chip size="small" variant="outlined" value="tree">概念热度树</v-chip>
+        <v-chip size="small" variant="outlined" value="sw-tree">申万行业树</v-chip>
       </v-chip-group>
     </div>
 
-    <!-- Hot topic tree view -->
-    <HotTopicTree v-if="viewMode === 'tree'" v-model:date="selectedDate" />
+    <!-- Hot topic tree view (Eastmoney concept) -->
+    <HotTopicTree v-if="viewMode === 'tree'" v-model:date="selectedDate" taxonomy="em" />
+
+    <!-- Shenwan industry tree view (strictly separated) -->
+    <HotTopicTree v-if="viewMode === 'sw-tree'" v-model:date="selectedDate" taxonomy="shenwan" />
 
     <!-- Trigger Card -->
     <v-card v-if="viewMode === 'card'" class="sector-trigger mb-4" variant="outlined">
