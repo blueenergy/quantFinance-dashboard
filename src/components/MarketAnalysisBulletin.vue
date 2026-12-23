@@ -216,6 +216,29 @@
           </ul>
         </div>
 
+        <!-- 商品期货异动（服务端从 quant_data.fut_daily 计算，见 commodity_futures_reader） -->
+        <div v-if="analysis.commodityFutures?.length" class="dim-block">
+          <h4>🛢️ 商品期货异动</h4>
+          <ul class="event-watch">
+            <li v-for="(item, idx) in analysis.commodityFutures" :key="idx" class="commodity-move">
+              <button
+                type="button"
+                class="commodity-move__link"
+                title="查看期货 K 线"
+                @click="openFuturesKline(item.ts_code)"
+              >
+                {{ item.trade_date }} {{ item.name }}({{ item.ts_code }})
+              </button>
+              <span class="commodity-move__pct" :class="item.pct_chg >= 0 ? 'is-up' : 'is-down'">
+                {{ item.pct_chg >= 0 ? '+' : '' }}{{ Number(item.pct_chg).toFixed(2) }}%
+              </span>
+              <span v-if="item.related_sectors?.length" class="commodity-move__sectors">
+                关联：{{ item.related_sectors.join(' / ') }}
+              </span>
+            </li>
+          </ul>
+        </div>
+
         <!-- 仓位与操作节奏 -->
         <div v-if="analysis.positionLevel || analysis.operationBias" class="dim-grid-2">
           <div v-if="analysis.positionLevel" class="dim-card">
@@ -259,7 +282,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, inject } from 'vue'
 import request from '../utils/request'
 import IndustrySignals from './IndustrySignals.vue'
 import { useAuth } from '../services/auth.js'
@@ -267,6 +290,17 @@ import { canUseProFeature } from '../utils/entitlements'
 
 const loading = ref(false)
 const error = ref('')
+const shellSwitchTab = inject('shellSwitchTab', null)
+
+function openFuturesKline(tsCode) {
+  if (!tsCode) return
+  try {
+    sessionStorage.setItem('futuresKlinePreselect', tsCode)
+  } catch {
+    // sessionStorage may be unavailable (private mode); still switch tab.
+  }
+  if (shellSwitchTab) shellSwitchTab('futures-kline')
+}
 const errorTip = ref('')
 const triggerHint = ref('')
 const analysis = ref(null)
@@ -355,6 +389,7 @@ async function fetchLatestAnalysis() {
         operationBias: response.operationBias || '',
         // 服务端渲染好的字符串列表；模型只给事件编号，见 market_analyzer 的 event_watch
         eventWatch: Array.isArray(response.event_watch) ? response.event_watch : [],
+        commodityFutures: Array.isArray(response.commodity_futures) ? response.commodity_futures : [],
         industry_signals: response.industry_signals || null,
         notice: response.notice || '',
         ivSnapshot: response.iv_snapshot || null,
@@ -941,6 +976,36 @@ onMounted(() => {
 
 .event-watch li {
   margin-bottom: 4px;
+}
+
+.commodity-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.commodity-move__link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #2b6cb0;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline dotted;
+}
+
+.commodity-move__pct.is-up {
+  color: #c53030;
+}
+
+.commodity-move__pct.is-down {
+  color: #2f855a;
+}
+
+.commodity-move__sectors {
+  color: #718096;
+  font-size: 12px;
 }
 
 /* 缓存信息样式 */

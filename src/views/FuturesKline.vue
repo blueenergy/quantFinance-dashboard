@@ -119,7 +119,16 @@ async function loadVarieties() {
     const body = await request({ method: 'get', url: '/futures/varieties' })
     indexVarieties.value = body?.data?.index || []
     commodityVarieties.value = body?.data?.commodity || []
-    const first = indexVarieties.value[0]
+    let preselect = ''
+    try {
+      preselect = sessionStorage.getItem('futuresKlinePreselect') || ''
+      if (preselect) sessionStorage.removeItem('futuresKlinePreselect')
+    } catch {
+      preselect = ''
+    }
+    const all = [...indexVarieties.value, ...commodityVarieties.value]
+    const target = preselect ? all.find((v) => v.ts_code === preselect) : null
+    const first = target || indexVarieties.value[0]
     if (first) {
       selectVariety(first)
     }
