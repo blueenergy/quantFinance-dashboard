@@ -45,7 +45,7 @@
     </div>
 
     <div class="tree-hint">
-      概念成分来自东方财富（可重叠/滞后）；叶子仅统计当日涨停命中，「领涨」指概念内涨停领涨，不代表主营业务或涨停原因。
+      概念成分来自东方财富（可重叠/滞后）；涨停命中已用个股涨停归因校验，未校验的东财标签不再展示。「概念内涨停领涨」表示该股涨停原因与概念相关。
     </div>
 
     <v-alert v-if="fallbackReason" type="info" variant="tonal" density="compact" class="mb-2">
@@ -128,7 +128,7 @@
               <span
                 v-if="isWeakSample(row.limit_up_count)"
                 class="leaf-weak"
-                title="当日仅 1–2 家涨停，样本不足，仅供参考"
+                title="当日归因校验后仅 1–2 家涨停，样本不足，仅供参考"
               >样本不足</span>
               {{ row.meta }}
             </span>
@@ -311,7 +311,7 @@
 
             <v-alert type="info" variant="tonal" density="compact" class="mt-3">
               <div class="text-caption">
-                概念成分来自东方财富，可重叠/滞后，不代表主营业务或涨停原因；一只股票可同时属于多个概念。
+                概念成分来自东方财富，可重叠/滞后；叶子已按当日个股涨停归因校验，仍可能存在归因分析误判。
               </div>
               <div v-for="(c, i) in timeline.caveats || []" :key="i" class="text-caption">
                 {{ c }}
