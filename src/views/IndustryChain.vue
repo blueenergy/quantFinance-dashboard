@@ -136,6 +136,21 @@
               {{ node.companies.length }} 家 · {{ node.io_sector || '无部门' }}
             </text>
             <text
+              v-if="nodeFutures(node.id).length"
+              :x="NODE_W - 10"
+              y="38"
+              text-anchor="end"
+              font-size="9"
+              font-weight="600"
+              :fill="nodeFutures(node.id)[0].pct_chg >= 0 ? '#b91c1c' : '#15803d'"
+              :opacity="nodeOpacity(node)"
+            >
+              {{ nodeFutures(node.id)[0].name }} {{ formatFuturesPct(nodeFutures(node.id)[0].pct_chg) }}<tspan
+                v-if="nodeFutures(node.id).length > 1"
+                font-size="8"
+              > +{{ nodeFutures(node.id).length - 1 }}</tspan>
+            </text>
+            <text
               v-if="simImpact(node.id) !== null"
               :x="NODE_W - 26"
               y="20"
@@ -261,6 +276,25 @@
             <div class="edge-row">路径：{{ selectedImpact.path.map(nodeName).join(' → ') }}</div>
           </template>
 
+          <template v-if="selectedNodeFutures.length">
+            <h4>关联期货（近 5 日异动）</h4>
+            <div
+              v-for="move in selectedNodeFutures"
+              :key="`fut-${move.ts_code}-${move.trade_date}`"
+              class="impact-row clickable"
+              role="button"
+              tabindex="0"
+              @click="openFuturesKline(move.ts_code)"
+              @keyup.enter="openFuturesKline(move.ts_code)"
+            >
+              <span>{{ move.name }}（{{ move.ts_code }}） · {{ move.trade_date }}</span>
+              <span :class="move.pct_chg >= 0 ? 'impact-pos-text' : 'impact-neg-text'">
+                {{ formatFuturesPct(move.pct_chg) }}
+              </span>
+            </div>
+            <p class="muted hint">来源 quant_data.fut_daily 商品期货主力日线；点击品种可跳到期货 K 线。</p>
+          </template>
+
           <h4>公司映射（{{ selectedNode.companies.length }}）</h4>
           <div
             v-for="company in selectedNode.companies"
@@ -311,11 +345,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { getChain, getChainEvents, getChainList, getInterpretTask, interpretChain, simulateChain } from '../api/chain'
+import { getCommodityMoves } from '../api/futures'
 
 const pageRef = ref(null)
 const isFullscreen = ref(false)
+const shellSwitchTab = inject('shellSwitchTab', null)
+const commodityMoves = ref([])
 
 const NODE_W = 210
 const NODE_H = 48
@@ -359,11 +396,30 @@ const STAGE_ORDER = ['upstream', 'miner', 'smelter', 'supplier', 'fabricator']
 
 const nodes = computed(() => payload.value?.nodes || [])
 const edges = computed(() => payload.value?.edges || [])
+const currentChain = computed(() => (chainKey.value.split('|')[0] || ''))
 const byId = computed(() => {
   const map = {}
   nodes.value.forEach((node) => { map[node.id] = node })
   return map
 })
+const nodeFuturesMap = computed(() => {
+  const map = {}
+  const chain = currentChain.value
+  if (!chain) return map
+  commodityMoves.value.forEach((move) => {
+    const link = move.chain_link
+    if (!link || link.chain !== chain || !link.node_id) return
+    if (!map[link.node_id]) map[link.node_id] = []
+    map[link.node_id].push(move)
+  })
+  return map
+})
+function nodeFutures(nodeId) {
+  return nodeFuturesMap.value[nodeId] || []
+}
+const selectedNodeFutures = computed(() => (
+  selectedId.value ? nodeFutures(selectedId.value) : []
+))
 const layerColors = LAYER_COLORS
 
 const positions = computed(() => {
@@ -508,6 +564,31 @@ function formatPct(value) {
   if (value === null || value === undefined) return '-'
   const pct = value * 100
   return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`
+}
+
+function formatFuturesPct(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '-'
+  const pct = Number(value)
+  return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`
+}
+
+function openFuturesKline(tsCode) {
+  if (!tsCode) return
+  try {
+    sessionStorage.setItem('futuresKlinePreselect', tsCode)
+  } catch {
+    // sessionStorage may be unavailable in private mode; still switch tab.
+  }
+  if (shellSwitchTab) shellSwitchTab('futures-kline')
+}
+
+async function loadCommodityMoves() {
+  try {
+    const body = await getCommodityMoves({ lookback_days: 5, move_threshold_pct: 3, top_n: 20 })
+    commodityMoves.value = Array.isArray(body?.moves) ? body.moves : []
+  } catch {
+    commodityMoves.value = []
+  }
 }
 
 function position(node) {
@@ -826,6 +907,7 @@ async function onChainChange() {
 onMounted(() => {
   document.addEventListener('fullscreenchange', syncFullscreen)
   load()
+  loadCommodityMoves()
 })
 
 onBeforeUnmount(() => {

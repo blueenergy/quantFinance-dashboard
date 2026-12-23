@@ -1,6 +1,22 @@
 <template>
   <div class="futures-kline-page">
     <h3 class="page-title">📉 期货 K 线</h3>
+    <div v-if="commodityMoves.length" class="moves-strip">
+      <span class="moves-strip__title">🛢️ 近期异动</span>
+      <button
+        v-for="m in commodityMoves"
+        :key="`${m.ts_code}-${m.trade_date}`"
+        type="button"
+        class="move-chip"
+        :class="{ active: activeCode === m.ts_code }"
+        :title="`${m.trade_date} ${m.name}(${m.ts_code}) ${formatSignedPct(m.pct_chg)} · 近5日 ${formatSignedPct(m.window_cum_pct)}`"
+        @click="selectMoveVariety(m)"
+      >
+        <span class="move-chip__name">{{ m.name }}</span>
+        <strong :class="m.pct_chg >= 0 ? 'is-up' : 'is-down'">{{ formatSignedPct(m.pct_chg) }}</strong>
+        <span class="move-chip__date">{{ shortDate(m.trade_date) }}</span>
+      </button>
+    </div>
     <div class="futures-layout">
       <aside class="futures-sidebar">
         <h4 class="sidebar-title">品种</h4>
@@ -81,6 +97,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import request from '../utils/request'
+import { getCommodityMoves, getFuturesVarieties } from '../api/futures'
 import StockKLineChart from '../components/StockKLineChart.vue'
 import { movingAveragePeriods } from '../utils/echarts/shenwanKlineOption'
 
@@ -99,6 +116,7 @@ const loadingVarieties = ref(false)
 const varietiesError = ref('')
 const indexVarieties = ref([])
 const commodityVarieties = ref([])
+const commodityMoves = ref([])
 
 const activeCode = ref('')
 const activeName = ref('')
@@ -116,9 +134,9 @@ async function loadVarieties() {
   loadingVarieties.value = true
   varietiesError.value = ''
   try {
-    const body = await request({ method: 'get', url: '/futures/varieties' })
-    indexVarieties.value = body?.data?.index || []
-    commodityVarieties.value = body?.data?.commodity || []
+    const body = await getFuturesVarieties()
+    indexVarieties.value = body?.index || []
+    commodityVarieties.value = body?.commodity || []
     let preselect = ''
     try {
       preselect = sessionStorage.getItem('futuresKlinePreselect') || ''
@@ -137,6 +155,32 @@ async function loadVarieties() {
   } finally {
     loadingVarieties.value = false
   }
+}
+
+async function loadCommodityMoves() {
+  try {
+    const body = await getCommodityMoves({ lookback_days: 5, move_threshold_pct: 3, top_n: 8 })
+    commodityMoves.value = Array.isArray(body?.moves) ? body.moves : []
+  } catch {
+    commodityMoves.value = []
+  }
+}
+
+function selectMoveVariety(move) {
+  const target = commodityVarieties.value.find((v) => v.ts_code === move.ts_code)
+  selectVariety(target || { ts_code: move.ts_code, name: move.name, spot_ts_code: '' })
+}
+
+function formatSignedPct(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '-'
+  const n = Number(value)
+  return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
+}
+
+function shortDate(value) {
+  const text = String(value || '')
+  if (/^\d{8}$/.test(text)) return `${text.slice(4, 6)}-${text.slice(6, 8)}`
+  return text
 }
 
 function selectVariety(item) {
@@ -171,6 +215,7 @@ async function loadKline() {
 
 onMounted(() => {
   loadVarieties()
+  loadCommodityMoves()
 })
 </script>
 
@@ -184,6 +229,60 @@ onMounted(() => {
 
 .page-title {
   margin: 0 0 14px;
+}
+
+.moves-strip {
+  align-items: center;
+  background: var(--surface-bg-muted, #f8fafc);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 8px 10px;
+}
+
+.moves-strip__title {
+  color: var(--text-muted, #64748b);
+  font-size: 12px;
+  font-weight: 600;
+  margin-right: 2px;
+}
+
+.move-chip {
+  align-items: baseline;
+  background: var(--surface-bg, #fff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: 999px;
+  color: var(--text-primary, #1e293b);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 12px;
+  gap: 5px;
+  padding: 4px 10px;
+}
+
+.move-chip.active {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 1px #3b82f6 inset;
+}
+
+.move-chip__name {
+  font-weight: 600;
+}
+
+.move-chip__date {
+  color: var(--text-muted, #64748b);
+  font-size: 11px;
+}
+
+.move-chip .is-up {
+  color: #dc2626;
+}
+
+.move-chip .is-down {
+  color: #16a34a;
 }
 
 .futures-layout {
