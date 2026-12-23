@@ -13,6 +13,19 @@ export const STAGE_META = {
 
 const FALLBACK_STAGE = { color: '#607d8b', bg: 'rgba(96,125,139,0.14)' }
 
+export const WEAK_SAMPLE_MAX = 2
+
+export function isWeakSample(limitUpCount) {
+  const n = Number(limitUpCount)
+  return Number.isFinite(n) && n > 0 && n <= WEAK_SAMPLE_MAX
+}
+
+export function renameLeaderFacts(facts) {
+  return (facts || [])
+    .filter(Boolean)
+    .map((f) => String(f).replace(/^领涨 /, '概念内涨停领涨 '))
+}
+
 export function stageStyle(label) {
   return STAGE_META[label] || FALLBACK_STAGE
 }

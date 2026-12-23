@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   barRects,
   formatTradeDate,
+  isWeakSample,
+  renameLeaderFacts,
   seriesBands,
   seriesGeometry,
   shortTradeDate,
@@ -95,5 +97,24 @@ describe('themeTimeline helpers', () => {
       '主线(12-21)',
     ])
     expect(seq[0].reason).toBe('首次')
+  })
+
+  it('flags weak samples with 1-2 limit-up stocks', () => {
+    expect(isWeakSample(0)).toBe(false)
+    expect(isWeakSample(1)).toBe(true)
+    expect(isWeakSample(2)).toBe(true)
+    expect(isWeakSample(3)).toBe(false)
+    expect(isWeakSample(null)).toBe(false)
+    expect(isWeakSample(undefined)).toBe(false)
+  })
+
+  it('rewrites leader wording in leaf facts', () => {
+    expect(
+      renameLeaderFacts(['1家涨停·最高1板', '领涨 证通电子（1板 封单0.17亿）', '', '板块-1.0%·净流入+6亿']),
+    ).toEqual([
+      '1家涨停·最高1板',
+      '概念内涨停领涨 证通电子（1板 封单0.17亿）',
+      '板块-1.0%·净流入+6亿',
+    ])
   })
 })

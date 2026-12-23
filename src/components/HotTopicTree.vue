@@ -44,6 +44,10 @@
       <v-btn size="x-small" variant="text" :loading="loading" @click="load">刷新</v-btn>
     </div>
 
+    <div class="tree-hint">
+      概念成分来自东方财富（可重叠/滞后）；叶子仅统计当日涨停命中，「领涨」指概念内涨停领涨，不代表主营业务或涨停原因。
+    </div>
+
     <v-alert v-if="fallbackReason" type="info" variant="tonal" density="compact" class="mb-2">
       {{ fallbackReason }}
     </v-alert>
@@ -91,7 +95,12 @@
         <!-- 叶子 + 事件 -->
         <template v-for="(row, i) in layout.rows" :key="`row-${i}`">
           <div
-            class="tree-node tree-leaf tree-leaf-clickable"
+            :class="[
+              'tree-node',
+              'tree-leaf',
+              'tree-leaf-clickable',
+              { 'tree-leaf-weak': isWeakSample(row.limit_up_count) },
+            ]"
             :style="{
               left: COL.leaf + 'px',
               top: row.nodeY + 'px',
@@ -115,7 +124,14 @@
                 }"
               >{{ row.stage_label }}</span>
             </span>
-            <span class="leaf-meta">{{ row.meta }}</span>
+            <span class="leaf-meta">
+              <span
+                v-if="isWeakSample(row.limit_up_count)"
+                class="leaf-weak"
+                title="当日仅 1–2 家涨停，样本不足，仅供参考"
+              >样本不足</span>
+              {{ row.meta }}
+            </span>
           </div>
 
           <div
@@ -183,10 +199,18 @@
               <v-chip size="x-small" variant="tonal">
                 {{ timeline.mode === 'eod' ? '东财概念口径' : '申万行业口径' }}
               </v-chip>
+              <v-chip
+                v-if="timeline.current && isWeakSample(timeline.current.limit_up_count)"
+                size="x-small"
+                color="warning"
+                variant="tonal"
+              >
+                样本不足（最近上榜仅 {{ timeline.current.limit_up_count }} 家涨停）
+              </v-chip>
             </div>
 
             <div v-if="tlStageSeq.length" class="tl-stage-track">
-              <span class="tl-section-label">阶段轨迹</span>
+              <span class="tl-section-label">阶段轨迹（描述性规则）</span>
               <div class="tl-stage-scroll">
                 <template v-for="(item, i) in tlStageSeq" :key="`stage-${item.index}`">
                   <span v-if="i" class="tl-stage-arrow">→</span>
@@ -264,11 +288,14 @@
                   热度 {{ formatHeat(hoverPoint.heat) }}
                   <span> · 涨停 {{ hoverPoint.limit_up_count ?? 0 }} 家</span>
                   <span> · 最高 {{ hoverPoint.max_streak ?? 1 }} 板</span>
+                  <span v-if="isWeakSample(hoverPoint.limit_up_count)" class="tl-tooltip-weak">
+                    · 样本不足
+                  </span>
                 </div>
                 <div v-if="hoverPoint.rank" class="tl-tooltip-values">
                   热度排名 {{ hoverPoint.rank }}/{{ hoverPoint.total }}
                   <span v-if="hoverPoint.leader?.name">
-                    · 领涨 {{ hoverPoint.leader.name }}（{{ hoverPoint.leader.streak || 1 }}板）
+                    · 概念内涨停领涨 {{ hoverPoint.leader.name }}（{{ hoverPoint.leader.streak || 1 }}板）
                   </span>
                 </div>
                 <div v-if="hoverPoint.stage_reason" class="tl-tooltip-reason">
@@ -283,6 +310,9 @@
             </div>
 
             <v-alert type="info" variant="tonal" density="compact" class="mt-3">
+              <div class="text-caption">
+                概念成分来自东方财富，可重叠/滞后，不代表主营业务或涨停原因；一只股票可同时属于多个概念。
+              </div>
               <div v-for="(c, i) in timeline.caveats || []" :key="i" class="text-caption">
                 {{ c }}
               </div>
@@ -300,6 +330,8 @@ import { getHotTopicTree, getThemeTimeline } from '../api/sectorConcept'
 import {
   barRects,
   formatTradeDate,
+  isWeakSample,
+  renameLeaderFacts,
   seriesBands,
   seriesGeometry,
   shortTradeDate,
@@ -459,7 +491,7 @@ const layout = computed(() => {
       const events = k.events || []
       const nEvents = Math.max(events.length, 1)
       const contentH = 4 + nEvents * EV_STEP + (events.length ? EV_H + 6 : 0)
-      const facts = (k.facts || []).filter(Boolean)
+      const facts = renameLeaderFacts(k.facts)
       rows.push({
         ...k,
         color,
@@ -595,6 +627,13 @@ onMounted(async () => {
   color: var(--text-muted, #78909c);
 }
 
+.tree-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted, #78909c);
+  margin-bottom: 8px;
+}
+
 .tree-date {
   display: inline-flex;
   align-items: center;
@@ -697,6 +736,28 @@ onMounted(async () => {
   font-weight: 700;
   line-height: 1.5;
   white-space: nowrap;
+}
+
+.leaf-weak {
+  display: inline-block;
+  padding: 0 4px;
+  margin-right: 3px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #b26a00;
+  background: rgba(255, 152, 0, 0.16);
+  white-space: nowrap;
+}
+
+.tree-leaf-weak {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.tree-leaf-weak:hover {
+  opacity: 1;
 }
 
 .tree-leaf-clickable {
@@ -824,6 +885,11 @@ onMounted(async () => {
 
 .tl-tooltip-values {
   color: rgba(255, 255, 255, 0.9);
+}
+
+.tl-tooltip-weak {
+  color: #ffcc80;
+  font-weight: 700;
 }
 
 .tl-tooltip-reason {
