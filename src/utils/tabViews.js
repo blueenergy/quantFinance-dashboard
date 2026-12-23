@@ -54,6 +54,7 @@ const ModelScores = defineAsyncComponent(() => import('../views/ModelScores.vue'
 const FactorBacktest = defineAsyncComponent(() => import('../views/FactorBacktest.vue'))
 const FactorRegistry = defineAsyncComponent(() => import('../views/FactorRegistry.vue'))
 const DataCatalog = defineAsyncComponent(() => import('../views/DataCatalog.vue'))
+const KnowledgeBase = defineAsyncComponent(() => import('../views/KnowledgeBase.vue'))
 const StrategyStockPool = defineAsyncComponent(() => import('../components/StrategyStockPool.vue'))
 const LimitUpLadder = defineAsyncComponent(() => import('../views/LimitUpLadder.vue'))
 const MarketRiskPanel = defineAsyncComponent(() => import('../views/MarketRiskPanel.vue'))
@@ -449,6 +450,12 @@ export const tabViewDefinitions = [
     fallbackClass: 'skeleton-table',
     fallbackText: '数据目录加载中...',
   },
+  {
+    id: 'knowledge-base',
+    component: KnowledgeBase,
+    fallbackClass: 'skeleton-table',
+    fallbackText: '投研知识库加载中...',
+  },
 ]
 
 export function getRenderableTabViews(visibleTabs) {
@@ -491,7 +498,7 @@ export function getTabProps(tabId, context) {
     }
   }
 
-  if (tabId === 'data-catalog') {
+  if (tabId === 'data-catalog' || tabId === 'knowledge-base') {
     return {
       currentUser: context.user,
     }

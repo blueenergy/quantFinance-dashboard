@@ -99,6 +99,7 @@ export const NAV_TABS = [
 
   // 数据
   { id: 'data-catalog', name: '🗂️ 数据目录', group: 'data' },
+  { id: 'knowledge-base', name: '📚 投研知识库', group: 'data' },
 
   // 系统
   { id: 'user-profile', name: '👤 用户配置', group: 'system' },
