@@ -50,14 +50,23 @@
               {{ stock.streak }}连板
             </v-chip>
             <!-- Analysis Tag -->
-            <v-chip 
-              v-if="stock.analysis && stock.analysis.tag" 
-              size="x-small" 
-              color="purple-lighten-2" 
+            <v-chip
+              v-if="stock.analysis && stock.analysis.tag"
+              size="x-small"
+              color="purple-lighten-2"
               class="ml-2"
               variant="flat"
             >
               🤖 {{ stock.analysis.tag }}
+            </v-chip>
+            <v-chip
+              v-if="stock.analysis && stock.analysis.setup_type"
+              size="x-small"
+              :color="setupTypeColor(stock.analysis.setup_type)"
+              class="ml-2"
+              variant="tonal"
+            >
+              {{ stock.analysis.setup_type }}
             </v-chip>
           </div>
           <div class="stock-meta d-flex align-center">
@@ -142,6 +151,18 @@ const displayedStocks = computed(() => {
   if (showAll.value) return props.stocks
   return props.stocks.slice(0, maxDisplay)
 })
+
+// 结构类型配色（与归因详情弹窗保持一致）
+function setupTypeColor(setupType) {
+  const mapping = {
+    板块共振: 'blue',
+    逆势独苗: 'deep-orange',
+    趋势中军: 'indigo',
+    补涨跟风: 'teal',
+    其他: 'grey',
+  }
+  return mapping[String(setupType || '').trim()] || 'grey'
+}
 
 // 格式化时间
 function formatTime(timeValue) {

@@ -277,6 +277,17 @@
                 >
                   回封: {{ getSustainabilityText(stock.analysis.sustainability) }}
                 </v-chip>
+
+                <v-chip
+                  v-if="stock.analysis && stock.analysis.setup_type"
+                  size="x-small"
+                  :color="setupTypeColor(stock.analysis.setup_type)"
+                  class="ml-1 px-1"
+                  variant="flat"
+                  style="height: 16px; font-size: 10px;"
+                >
+                  {{ stock.analysis.setup_type }}
+                </v-chip>
               </v-chip>
             </v-chip-group>
           </v-card-text>
@@ -377,8 +388,50 @@
           <div class="mb-4">
             <div class="text-subtitle-1 font-weight-bold mb-1">💡 核心驱动</div>
             <v-chip color="purple-lighten-2" class="mr-2">{{ selectedStockReasoning.reasoning.tag }}</v-chip>
+            <v-chip
+              v-if="detailSetupType"
+              :color="setupTypeColor(detailSetupType)"
+              class="mr-2"
+              size="small"
+              variant="tonal"
+            >
+              结构：{{ detailSetupType }}
+            </v-chip>
             <span class="text-body-1">{{ selectedStockReasoning.reasoning.reason }}</span>
+            <div v-if="detailSnapshotText" class="text-caption text-grey mt-2">
+              🕒 数据快照时间：{{ detailSnapshotText }}（盘中快照，封单/换手等可能随后续刷新变化，非收盘口径）
+            </div>
           </div>
+
+          <!-- 卖点纪律（确定性规则，仅纪律提示，不自动下单） -->
+          <v-card v-if="detailExitRule" variant="tonal" :color="exitRuleColor(detailExitRule.risk_level)" class="mb-4">
+            <v-card-title class="d-flex flex-wrap align-center text-subtitle-1 font-weight-bold">
+              <span>🧭 卖点纪律</span>
+              <v-chip size="x-small" :color="exitRuleColor(detailExitRule.risk_level)" class="ml-2">
+                {{ exitRuleRiskText(detailExitRule.risk_level) }}
+              </v-chip>
+              <v-chip v-if="detailExitRule.horizon" size="x-small" variant="outlined" class="ml-1">
+                持有周期：{{ detailExitRule.horizon }}
+              </v-chip>
+            </v-card-title>
+            <v-card-text class="pt-1">
+              <div v-if="detailExitRule.primary_action" class="text-body-1 mb-2">
+                {{ detailExitRule.primary_action }}
+              </div>
+              <template v-if="detailExitTriggers.length">
+                <div class="text-subtitle-2 font-weight-bold mb-1">触发条件</div>
+                <ul class="text-body-2 pl-4 mb-2">
+                  <li v-for="(trigger, idx) in detailExitTriggers" :key="idx">{{ trigger }}</li>
+                </ul>
+              </template>
+              <div v-if="detailExitRationale" class="text-caption text-grey mb-1">
+                依据：{{ detailExitRationale }}
+              </div>
+              <div v-if="detailExitRule.disclaimer" class="text-caption text-grey">
+                {{ detailExitRule.disclaimer }}
+              </div>
+            </v-card-text>
+          </v-card>
 
           <!-- 板块角色与龙头/中军 -->
           <div v-if="detailHasRole" class="mb-4">
@@ -572,6 +625,48 @@ const submittingFeedback = ref(false)
 const { dshHint, openLimitUpDeepAnalysis, openLimitUpNarrativeDeepAnalysis } = useDshHandoff()
 
 const detailReasoning = computed(() => selectedStockReasoning.value?.reasoning || {})
+const detailExitRule = computed(() => (
+  detailReasoning.value.exit_rule || selectedStockReasoning.value?.exit_rule || null
+))
+const detailSetupType = computed(() => (
+  detailReasoning.value.setup_type || detailExitRule.value?.setup_type || ''
+))
+const detailExitTriggers = computed(() => {
+  const triggers = detailExitRule.value?.triggers
+  return Array.isArray(triggers) ? triggers.filter(Boolean) : []
+})
+const detailExitRationale = computed(() => {
+  const rationale = detailExitRule.value?.rationale
+  if (Array.isArray(rationale)) return rationale.filter(Boolean).join('；')
+  return rationale ? String(rationale) : ''
+})
+const detailSnapshotText = computed(() => {
+  const raw = detailReasoning.value.snapshot_at || selectedStockReasoning.value?.snapshot_at
+  if (!raw) return ''
+  const text = String(raw)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) {
+    return text.replace('T', ' ').replace(/\.\d+/, '').replace(/Z$/, '').slice(0, 19)
+  }
+  return text
+})
+function setupTypeColor(setupType) {
+  const mapping = {
+    板块共振: 'blue',
+    逆势独苗: 'deep-orange',
+    趋势中军: 'indigo',
+    补涨跟风: 'teal',
+    其他: 'grey',
+  }
+  return mapping[String(setupType || '').trim()] || 'grey'
+}
+function exitRuleColor(riskLevel) {
+  const mapping = { high: 'red', medium: 'orange', low: 'green' }
+  return mapping[String(riskLevel || '').trim().toLowerCase()] || 'grey'
+}
+function exitRuleRiskText(riskLevel) {
+  const mapping = { high: '高风险', medium: '中风险', low: '低风险' }
+  return mapping[String(riskLevel || '').trim().toLowerCase()] || (riskLevel || '风险未知')
+}
 const detailAnalysisText = computed(() => {
   const r = detailReasoning.value
   return r.analysis || r.logic_chain || r.core_reason || ''
