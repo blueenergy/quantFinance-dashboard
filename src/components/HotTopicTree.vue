@@ -80,7 +80,7 @@
         <!-- 叶子 + 事件 -->
         <template v-for="(row, i) in layout.rows" :key="`row-${i}`">
           <div
-            class="tree-node tree-leaf"
+            class="tree-node tree-leaf tree-leaf-clickable"
             :style="{
               left: COL.leaf + 'px',
               top: row.nodeY + 'px',
@@ -88,8 +88,22 @@
               background: row.tintBg,
               borderColor: row.tintBorder,
             }"
+            role="button"
+            tabindex="0"
+            @click="openThemeTimeline(row)"
+            @keydown.enter="openThemeTimeline(row)"
           >
-            <span class="leaf-name">{{ row.name }}</span>
+            <span class="leaf-name">
+              {{ row.name }}
+              <span
+                v-if="row.stage_label"
+                class="leaf-stage"
+                :style="{
+                  color: stageStyle(row.stage_label).color,
+                  background: stageStyle(row.stage_label).bg,
+                }"
+              >{{ row.stage_label }}</span>
+            </span>
             <span class="leaf-meta">{{ row.meta }}</span>
           </div>
 
@@ -119,12 +133,106 @@
         </template>
       </div>
     </div>
+
+    <!-- 题材时间线弹窗 -->
+    <v-dialog v-model="timelineOpen" max-width="760">
+      <v-card>
+        <v-card-title class="d-flex align-center ga-2 tl-title">
+          <span>{{ timelineName }}</span>
+          <v-chip
+            v-if="timeline?.stage?.label"
+            size="x-small"
+            variant="flat"
+            :style="{
+              color: stageStyle(timeline.stage.label).color,
+              background: stageStyle(timeline.stage.label).bg,
+            }"
+          >{{ timeline.stage.label }}</v-chip>
+          <v-spacer />
+          <v-btn icon="mdi-close" size="small" variant="text" @click="timelineOpen = false" />
+        </v-card-title>
+        <v-card-text>
+          <div v-if="timelineLoading" class="tree-state">
+            <v-progress-circular indeterminate color="primary" size="30" />
+            <span class="text-caption mt-2">加载题材时间线…</span>
+          </div>
+          <v-alert v-else-if="timelineError" type="error" variant="tonal" density="compact">
+            {{ timelineError }}
+          </v-alert>
+          <template v-else-if="timeline">
+            <div class="tl-reason">{{ timeline.stage?.reason || '最近一份快照未上榜' }}</div>
+            <div class="tl-meta">
+              <v-chip size="x-small" variant="tonal">
+                首次上榜 {{ formatTradeDate(timeline.first_seen) || '—' }}
+              </v-chip>
+              <v-chip size="x-small" variant="tonal">窗口内上榜 {{ timeline.days_seen }} 天</v-chip>
+              <v-chip size="x-small" variant="tonal">
+                数据起点 {{ formatTradeDate(timeline.observation_start) }}
+              </v-chip>
+              <v-chip size="x-small" variant="tonal">
+                {{ timeline.mode === 'eod' ? '东财概念口径' : '申万行业口径' }}
+              </v-chip>
+            </div>
+
+            <svg class="tl-chart" :viewBox="`0 0 ${TL_W} ${TL_H}`" preserveAspectRatio="none">
+              <rect
+                v-for="(b, i) in tlBars"
+                :key="`bar-${i}`"
+                :x="b.x"
+                :y="b.y"
+                :width="b.w"
+                :height="b.h"
+                rx="1"
+                fill="rgba(120,144,156,0.35)"
+              />
+              <polyline
+                v-for="(seg, i) in tlHeatSegments"
+                :key="`seg-${i}`"
+                :points="seg"
+                fill="none"
+                stroke="#e53935"
+                stroke-width="2"
+              />
+              <template v-for="(dot, i) in tlDots" :key="`dot-${i}`">
+                <circle
+                  v-if="dot.stage"
+                  :cx="dot.x"
+                  :cy="dot.y"
+                  r="4"
+                  :fill="stageStyle(dot.stage).color"
+                  stroke="#fff"
+                  stroke-width="1.2"
+                />
+                <circle v-else :cx="dot.x" :cy="dot.y" r="2.4" fill="#e53935" />
+              </template>
+            </svg>
+            <div class="tl-axis">
+              <span>{{ formatTradeDate(tlSeries[0]?.trade_date) }}</span>
+              <span class="tl-legend">柱=涨停家数 · 线=热度 · 圆点=阶段</span>
+              <span>{{ formatTradeDate(tlSeries[tlSeries.length - 1]?.trade_date) }}</span>
+            </div>
+
+            <v-alert type="info" variant="tonal" density="compact" class="mt-3">
+              <div v-for="(c, i) in timeline.caveats || []" :key="i" class="text-caption">
+                {{ c }}
+              </div>
+            </v-alert>
+          </template>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { getHotTopicTree } from '../api/sectorConcept'
+import { getHotTopicTree, getThemeTimeline } from '../api/sectorConcept'
+import {
+  barRects,
+  formatTradeDate,
+  seriesGeometry,
+  stageStyle,
+} from '../utils/themeTimeline'
 
 const props = defineProps({
   date: { type: String, default: '' },
@@ -140,7 +248,52 @@ const tradeDate = ref('')
 const fallbackReason = ref('')
 const initialized = ref(false)
 
-const COL = { br: 210, brW: 104, leaf: 388, leafW: 156, ev: 596 }
+const COL = { br: 210, brW: 104, leaf: 388, leafW: 178, ev: 620 }
+const TL_W = 680
+const TL_H = 190
+const TL_PAD = 14
+
+// 题材时间线弹窗
+const timelineOpen = ref(false)
+const timelineLoading = ref(false)
+const timelineError = ref('')
+const timelineName = ref('')
+const timeline = ref(null)
+
+const tlSeries = computed(() => timeline.value?.series || [])
+const tlHeatSegments = computed(
+  () => seriesGeometry(tlSeries.value, 'heat', TL_W, TL_H, TL_PAD).segments,
+)
+const tlDots = computed(
+  () => seriesGeometry(tlSeries.value, 'heat', TL_W, TL_H, TL_PAD).dots,
+)
+const tlBars = computed(
+  () => barRects(tlSeries.value, 'limit_up_count', TL_W, TL_H, TL_PAD),
+)
+
+async function openThemeTimeline(row) {
+  timelineName.value = row?.name || ''
+  timelineOpen.value = true
+  timelineLoading.value = true
+  timelineError.value = ''
+  timeline.value = null
+  try {
+    const res = await getThemeTimeline(timelineName.value, {
+      mode: resolvedMode.value,
+      days: 60,
+      date: tradeDate.value || null,
+    })
+    if (!res?.success) {
+      timelineError.value = res?.error || '加载题材时间线失败'
+      return
+    }
+    timeline.value = res
+  } catch (e) {
+    timelineError.value = `加载题材时间线失败: ${e.message}`
+  } finally {
+    timelineLoading.value = false
+  }
+}
 const EV_H = 24
 const EV_STEP = 28
 const NODE_H = 46
@@ -257,7 +410,7 @@ const layout = computed(() => {
     links,
     height,
     rootY,
-    width: 1180,
+    width: 1220,
   }
 })
 
@@ -338,7 +491,7 @@ onMounted(async () => {
 
 .tree-canvas {
   position: relative;
-  min-width: 1180px;
+  min-width: 1220px;
 }
 
 .tree-links {
@@ -387,6 +540,71 @@ onMounted(async () => {
 
 .leaf-name {
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.leaf-stage {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.tree-leaf-clickable {
+  cursor: pointer;
+  transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tree-leaf-clickable:hover,
+.tree-leaf-clickable:focus-visible {
+  filter: brightness(0.97);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  outline: none;
+}
+
+.tl-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.tl-reason {
+  font-size: 13px;
+  color: #37474f;
+  margin-bottom: 8px;
+}
+
+.tl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.tl-chart {
+  display: block;
+  width: 100%;
+  height: 190px;
+  background: rgba(120, 144, 156, 0.08);
+  border-radius: 6px;
+}
+
+.tl-axis {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #78909c;
+}
+
+.tl-legend {
+  font-size: 11px;
+  color: #78909c;
 }
 
 .leaf-meta {

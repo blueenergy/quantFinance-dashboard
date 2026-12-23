@@ -94,3 +94,18 @@ export async function getHotTopicTreeSnapshots(date = null) {
         params,
     })
 }
+
+/**
+ * Cross-day timeline + descriptive stage for one theme.
+ * @param {string} name - Theme name
+ * @param {{ mode?: string, days?: number, date?: string|null }} options
+ */
+export async function getThemeTimeline(name, { mode = 'auto', days = 60, date = null } = {}) {
+    const params = { mode, days }
+    if (date) params.date = date
+    return request({
+        url: `/sector-concept/theme/${encodeURIComponent(name)}/timeline`,
+        method: 'get',
+        params,
+    })
+}
