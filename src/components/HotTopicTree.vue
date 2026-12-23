@@ -8,6 +8,17 @@
         <v-chip size="small" variant="outlined" value="intraday">盘中</v-chip>
       </v-chip-group>
 
+      <label class="tree-date">
+        <span class="tree-date-label">交易日</span>
+        <input
+          type="date"
+          class="tree-date-input"
+          :value="date"
+          aria-label="交易日"
+          @change="onDateChange"
+        />
+      </label>
+
       <div class="tree-stats">
         <v-chip v-if="stats.total_limit_up" size="x-small" variant="tonal" color="primary">
           涨停 {{ stats.total_limit_up }}
@@ -174,41 +185,100 @@
               </v-chip>
             </div>
 
-            <svg class="tl-chart" :viewBox="`0 0 ${TL_W} ${TL_H}`" preserveAspectRatio="none">
-              <rect
-                v-for="(b, i) in tlBars"
-                :key="`bar-${i}`"
-                :x="b.x"
-                :y="b.y"
-                :width="b.w"
-                :height="b.h"
-                rx="1"
-                fill="rgba(120,144,156,0.35)"
-              />
-              <polyline
-                v-for="(seg, i) in tlHeatSegments"
-                :key="`seg-${i}`"
-                :points="seg"
-                fill="none"
-                stroke="#e53935"
-                stroke-width="2"
-              />
-              <template v-for="(dot, i) in tlDots" :key="`dot-${i}`">
-                <circle
-                  v-if="dot.stage"
-                  :cx="dot.x"
-                  :cy="dot.y"
-                  r="4"
-                  :fill="stageStyle(dot.stage).color"
-                  stroke="#fff"
-                  stroke-width="1.2"
+            <div v-if="tlStageSeq.length" class="tl-stage-track">
+              <span class="tl-section-label">阶段轨迹</span>
+              <div class="tl-stage-scroll">
+                <template v-for="(item, i) in tlStageSeq" :key="`stage-${item.index}`">
+                  <span v-if="i" class="tl-stage-arrow">→</span>
+                  <span
+                    class="tl-stage-chip"
+                    :title="item.reason || item.label"
+                    :style="{
+                      color: stageStyle(item.label).color,
+                      background: stageStyle(item.label).bg,
+                    }"
+                  >
+                    {{ item.label }}<span class="tl-stage-date">({{ shortTradeDate(item.trade_date) }})</span>
+                  </span>
+                </template>
+              </div>
+            </div>
+
+            <div class="tl-chart-wrap">
+              <svg class="tl-chart" :viewBox="`0 0 ${TL_W} ${TL_H}`" preserveAspectRatio="none">
+                <rect
+                  v-for="(b, i) in tlBars"
+                  :key="`bar-${i}`"
+                  :x="b.x"
+                  :y="b.y"
+                  :width="b.w"
+                  :height="b.h"
+                  rx="1"
+                  fill="rgba(120,144,156,0.35)"
                 />
-                <circle v-else :cx="dot.x" :cy="dot.y" r="2.4" fill="#e53935" />
-              </template>
-            </svg>
+                <polyline
+                  v-for="(seg, i) in tlHeatSegments"
+                  :key="`seg-${i}`"
+                  :points="seg"
+                  fill="none"
+                  stroke="#e53935"
+                  stroke-width="2"
+                />
+                <template v-for="(dot, i) in tlDots" :key="`dot-${i}`">
+                  <circle
+                    v-if="dot.stage"
+                    :cx="dot.x"
+                    :cy="dot.y"
+                    r="4"
+                    :fill="stageStyle(dot.stage).color"
+                    stroke="#fff"
+                    stroke-width="1.2"
+                  />
+                  <circle v-else :cx="dot.x" :cy="dot.y" r="2.4" fill="#e53935" />
+                </template>
+                <g class="tl-hits">
+                  <rect
+                    v-for="band in tlHoverBands"
+                    :key="`hit-${band.index}`"
+                    :x="band.x"
+                    :y="0"
+                    :width="band.w"
+                    :height="TL_H"
+                    fill="transparent"
+                    class="tl-hit"
+                    @mouseenter="hoverIndex = band.index"
+                    @mouseleave="clearHover(band.index)"
+                  />
+                </g>
+              </svg>
+              <div v-if="hoverPoint" class="tl-tooltip" :style="hoverStyle">
+                <div class="tl-tooltip-head">
+                  <b>{{ formatTradeDate(hoverPoint.trade_date) }}</b>
+                  <span
+                    v-if="hoverPoint.stage_label"
+                    class="tl-tooltip-stage"
+                    :style="{ background: stageStyle(hoverPoint.stage_label).color }"
+                  >{{ hoverPoint.stage_label }}</span>
+                </div>
+                <div class="tl-tooltip-values">
+                  热度 {{ formatHeat(hoverPoint.heat) }}
+                  <span> · 涨停 {{ hoverPoint.limit_up_count ?? 0 }} 家</span>
+                  <span> · 最高 {{ hoverPoint.max_streak ?? 1 }} 板</span>
+                </div>
+                <div v-if="hoverPoint.rank" class="tl-tooltip-values">
+                  热度排名 {{ hoverPoint.rank }}/{{ hoverPoint.total }}
+                  <span v-if="hoverPoint.leader?.name">
+                    · 领涨 {{ hoverPoint.leader.name }}（{{ hoverPoint.leader.streak || 1 }}板）
+                  </span>
+                </div>
+                <div v-if="hoverPoint.stage_reason" class="tl-tooltip-reason">
+                  {{ hoverPoint.stage_reason }}
+                </div>
+              </div>
+            </div>
             <div class="tl-axis">
               <span>{{ formatTradeDate(tlSeries[0]?.trade_date) }}</span>
-              <span class="tl-legend">柱=涨停家数 · 线=热度 · 圆点=阶段</span>
+              <span class="tl-legend">柱=涨停家数 · 线=热度 · 圆点=阶段（悬停看数值）</span>
               <span>{{ formatTradeDate(tlSeries[tlSeries.length - 1]?.trade_date) }}</span>
             </div>
 
@@ -230,13 +300,21 @@ import { getHotTopicTree, getThemeTimeline } from '../api/sectorConcept'
 import {
   barRects,
   formatTradeDate,
+  seriesBands,
   seriesGeometry,
+  shortTradeDate,
+  stageSequence,
   stageStyle,
 } from '../utils/themeTimeline'
 
 const props = defineProps({
   date: { type: String, default: '' },
 })
+const emit = defineEmits(['update:date'])
+
+function onDateChange(event) {
+  emit('update:date', event.target.value || '')
+}
 
 const mode = ref('auto')
 const loading = ref(false)
@@ -261,17 +339,54 @@ const timelineName = ref('')
 const timeline = ref(null)
 
 const tlSeries = computed(() => timeline.value?.series || [])
-const tlHeatSegments = computed(
-  () => seriesGeometry(tlSeries.value, 'heat', TL_W, TL_H, TL_PAD).segments,
-)
-const tlDots = computed(
-  () => seriesGeometry(tlSeries.value, 'heat', TL_W, TL_H, TL_PAD).dots,
-)
+const tlGeometry = computed(() => seriesGeometry(tlSeries.value, 'heat', TL_W, TL_H, TL_PAD))
+const tlHeatSegments = computed(() => tlGeometry.value.segments)
+const tlDots = computed(() => tlGeometry.value.dots)
 const tlBars = computed(
   () => barRects(tlSeries.value, 'limit_up_count', TL_W, TL_H, TL_PAD),
 )
+const tlStageSeq = computed(() => stageSequence(tlSeries.value))
+const tlHoverBands = computed(
+  () => seriesBands(tlSeries.value, TL_W, TL_PAD).filter((b) => b.in_tree),
+)
+
+const hoverIndex = ref(null)
+const hoverPoint = computed(() => {
+  if (hoverIndex.value == null) return null
+  return tlSeries.value[hoverIndex.value] || null
+})
+const hoverDot = computed(() => {
+  if (hoverIndex.value == null) return null
+  return tlDots.value.find((d) => d.index === hoverIndex.value) || null
+})
+const hoverBand = computed(() => {
+  if (hoverIndex.value == null) return null
+  return tlHoverBands.value.find((b) => b.index === hoverIndex.value) || null
+})
+const hoverStyle = computed(() => {
+  const band = hoverBand.value
+  if (!band) return {}
+  const leftPct = Math.min(82, Math.max(18, (band.center / TL_W) * 100))
+  const yPct = hoverDot.value ? (hoverDot.value.y / TL_H) * 100 : 50
+  const below = yPct < 42
+  return {
+    left: `${leftPct}%`,
+    top: `${Math.min(90, Math.max(10, yPct))}%`,
+    transform: below ? 'translate(-50%, 12px)' : 'translate(-50%, calc(-100% - 12px))',
+  }
+})
+
+function clearHover(index) {
+  if (hoverIndex.value === index) hoverIndex.value = null
+}
+
+function formatHeat(value) {
+  if (value == null || !Number.isFinite(Number(value))) return '—'
+  return Number(value).toFixed(1)
+}
 
 async function openThemeTimeline(row) {
+  hoverIndex.value = null
   timelineName.value = row?.name || ''
   timelineOpen.value = true
   timelineLoading.value = true
@@ -294,6 +409,10 @@ async function openThemeTimeline(row) {
     timelineLoading.value = false
   }
 }
+watch(timelineOpen, (open) => {
+  if (!open) hoverIndex.value = null
+})
+
 const EV_H = 24
 const EV_STEP = 28
 const NODE_H = 46
@@ -476,6 +595,31 @@ onMounted(async () => {
   color: var(--text-muted, #78909c);
 }
 
+.tree-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-date-label {
+  font-size: 12px;
+  color: var(--text-muted, #78909c);
+}
+
+.tree-date-input {
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 12px;
+  color: var(--field-fg);
+  outline: none;
+}
+
+.tree-date-input:focus {
+  border-color: var(--color-primary);
+}
+
 .tree-state {
   display: flex;
   flex-direction: column;
@@ -585,12 +729,107 @@ onMounted(async () => {
   margin-bottom: 12px;
 }
 
+.tl-stage-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.tl-section-label {
+  font-size: 11px;
+  color: #78909c;
+  white-space: nowrap;
+}
+
+.tl-stage-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  min-width: 0;
+}
+
+.tl-stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.tl-stage-date {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.tl-stage-arrow {
+  color: #90a4ae;
+  font-size: 11px;
+  flex: none;
+}
+
+.tl-chart-wrap {
+  position: relative;
+}
+
 .tl-chart {
   display: block;
   width: 100%;
   height: 190px;
   background: rgba(120, 144, 156, 0.08);
   border-radius: 6px;
+}
+
+.tl-hit {
+  cursor: crosshair;
+}
+
+.tl-tooltip {
+  position: absolute;
+  z-index: 4;
+  width: 240px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: rgba(38, 50, 56, 0.94);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.45;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  white-space: normal;
+}
+
+.tl-tooltip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.tl-tooltip-stage {
+  padding: 0 5px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.tl-tooltip-values {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.tl-tooltip-reason {
+  margin-top: 4px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 10px;
 }
 
 .tl-axis {

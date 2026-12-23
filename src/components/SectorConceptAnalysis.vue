@@ -10,7 +10,7 @@
     </div>
 
     <!-- Hot topic tree view -->
-    <HotTopicTree v-if="viewMode === 'tree'" :date="selectedDate" />
+    <HotTopicTree v-if="viewMode === 'tree'" v-model:date="selectedDate" />
 
     <!-- Trigger Card -->
     <v-card v-if="viewMode === 'card'" class="sector-trigger mb-4" variant="outlined">

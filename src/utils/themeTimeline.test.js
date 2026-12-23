@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   barRects,
   formatTradeDate,
+  seriesBands,
   seriesGeometry,
+  shortTradeDate,
+  stageSequence,
   stageStyle,
 } from './themeTimeline'
 
@@ -51,5 +54,46 @@ describe('themeTimeline helpers', () => {
     expect(bars).toHaveLength(2)
     expect(bars[0].h).toBeLessThan(bars[1].h)
     expect(bars[1].y + bars[1].h).toBeCloseTo(40)
+  })
+
+  it('formats short dates for stage chips', () => {
+    expect(shortTradeDate('20261127')).toBe('11-27')
+    expect(shortTradeDate('')).toBe('')
+  })
+
+  it('builds hover bands for every series point and marks absent days', () => {
+    const series = [
+      { trade_date: '20261201', in_tree: true, heat: 10 },
+      { trade_date: '20261202', in_tree: false },
+      { trade_date: '20261203', in_tree: true, heat: 12 },
+    ]
+    const bands = seriesBands(series, 100, 10)
+    expect(bands).toHaveLength(3)
+    expect(bands.map((b) => b.in_tree)).toEqual([true, false, true])
+    expect(bands[0].center).toBeCloseTo(10)
+    expect(bands[2].center).toBeCloseTo(90)
+    expect(bands[0].x).toBeGreaterThanOrEqual(0)
+    expect(bands[2].x + bands[2].w).toBeLessThanOrEqual(100)
+    expect(seriesBands([], 100)).toEqual([])
+  })
+
+  it('builds stage sequence from in-tree stage labels, keeping repeated labels', () => {
+    const series = [
+      { trade_date: '20261127', in_tree: true, stage_label: '新上榜', stage_reason: '首次' },
+      { trade_date: '20261130', in_tree: true, stage_label: '升温', stage_reason: '连续' },
+      { trade_date: '20261201', in_tree: false },
+      { trade_date: '20261202', in_tree: true, stage_label: '退潮', stage_reason: '腰斩' },
+      { trade_date: '20261208', in_tree: true, stage_label: '退潮', stage_reason: '腰斩' },
+      { trade_date: '20261221', in_tree: true, stage_label: '主线', stage_reason: '前列' },
+    ]
+    const seq = stageSequence(series)
+    expect(seq.map((s) => `${s.label}(${shortTradeDate(s.trade_date)})`)).toEqual([
+      '新上榜(11-27)',
+      '升温(11-30)',
+      '退潮(12-02)',
+      '退潮(12-08)',
+      '主线(12-21)',
+    ])
+    expect(seq[0].reason).toBe('首次')
   })
 })

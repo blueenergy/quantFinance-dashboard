@@ -23,6 +23,53 @@ export function formatTradeDate(value) {
   return s
 }
 
+export function shortTradeDate(value) {
+  const full = formatTradeDate(value)
+  return full.length === 10 ? full.slice(5) : full
+}
+
+/**
+ * 每个交易日对应的悬停命中区，返回 { index, x, w, center, trade_date, in_tree }。
+ */
+export function seriesBands(series, width, pad = 14) {
+  const list = series || []
+  const n = list.length
+  if (!n) return []
+  const span = width - pad * 2
+  const step = n > 1 ? span / (n - 1) : span
+  const bandW = n > 1 ? Math.max(12, step) : span
+  return list.map((point, index) => {
+    const center = pointX(index, n, width, pad)
+    const x = Math.max(0, center - bandW / 2)
+    const w = Math.min(width - x, bandW)
+    return {
+      index,
+      x,
+      w,
+      center,
+      trade_date: point?.trade_date || '',
+      in_tree: point?.in_tree !== false,
+    }
+  })
+}
+
+/**
+ * 时间线里的阶段轨迹：每个进入题材树且有阶段标签的交易日一项。
+ */
+export function stageSequence(series) {
+  const out = []
+  ;(series || []).forEach((point, index) => {
+    if (!point || point.in_tree === false || !point.stage_label) return
+    out.push({
+      index,
+      trade_date: point.trade_date,
+      label: point.stage_label,
+      reason: point.stage_reason || '',
+    })
+  })
+  return out
+}
+
 function valueRange(series, key) {
   const values = (series || [])
     .map((p) => (p && p[key] != null ? Number(p[key]) : null))
