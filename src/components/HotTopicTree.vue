@@ -40,6 +40,8 @@
         <template v-if="resolvedMode === 'eod'">东方财富概念口径 · 收盘定稿</template>
         <template v-else>申万行业口径 · 盘中快照</template>
         <template v-if="tradeDate"> · {{ formatDate(tradeDate) }}</template>
+        <template v-if="asOfText"> · 数据截至 {{ asOfText }}</template>
+        <template v-if="computedText && computedText !== asOfText"> · 响应 {{ computedText }}</template>
       </span>
       <v-btn size="x-small" variant="text" :loading="loading" @click="load">刷新</v-btn>
     </div>
@@ -329,6 +331,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { getHotTopicTree, getThemeTimeline } from '../api/sectorConcept'
 import {
   barRects,
+  formatClock,
   formatTradeDate,
   isWeakSample,
   renameLeaderFacts,
@@ -355,6 +358,10 @@ const branches = ref([])
 const stats = ref({})
 const meta = ref({})
 const tradeDate = ref('')
+const asOf = ref('')
+const computedAt = ref('')
+const dataUpdatedAt = ref('')
+const snapshotMinute = ref('')
 const fallbackReason = ref('')
 const initialized = ref(false)
 
@@ -476,6 +483,13 @@ function formatDate(v) {
   return s
 }
 
+const asOfText = computed(
+  () => formatClock(asOf.value) || formatClock(dataUpdatedAt.value) || formatClock(snapshotMinute.value),
+)
+const computedText = computed(
+  () => formatClock(computedAt.value) || formatClock(snapshotMinute.value),
+)
+
 const layout = computed(() => {
   const list = branches.value || []
   const rows = []
@@ -581,6 +595,10 @@ async function load() {
     stats.value = res.stats || {}
     meta.value = res.meta || {}
     tradeDate.value = res.trade_date || ''
+    asOf.value = res.as_of || ''
+    computedAt.value = res.computed_at || ''
+    dataUpdatedAt.value = res.data_updated_at || ''
+    snapshotMinute.value = res.snapshot_minute || ''
     fallbackReason.value = res.fallback_reason || ''
   } catch (e) {
     error.value = `加载题材树失败: ${e.message}`

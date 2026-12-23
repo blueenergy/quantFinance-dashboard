@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   barRects,
+  formatClock,
   formatTradeDate,
   isWeakSample,
   renameLeaderFacts,
@@ -16,6 +17,14 @@ describe('themeTimeline helpers', () => {
     expect(formatTradeDate('20261223')).toBe('2026-12-23')
     expect(formatTradeDate('')).toBe('')
     expect(formatTradeDate('2026-12-23')).toBe('2026-12-23')
+  })
+
+  it('formats clock labels from ISO timestamps and HHMM snapshots', () => {
+    expect(formatClock('2026-12-23T14:35:12.123456')).toBe('14:35')
+    expect(formatClock('2026-12-23 09:31:00')).toBe('09:31')
+    expect(formatClock('1435')).toBe('14:35')
+    expect(formatClock('')).toBe('')
+    expect(formatClock(null)).toBe('')
   })
 
   it('falls back to a neutral stage style for unknown labels', () => {

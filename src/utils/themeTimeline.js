@@ -41,6 +41,14 @@ export function shortTradeDate(value) {
   return full.length === 10 ? full.slice(5) : full
 }
 
+export function formatClock(value) {
+  const s = String(value || '').trim()
+  if (!s) return ''
+  if (/^\d{4}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2)}`
+  const match = s.match(/(?:^|[T ])(\d{2}):(\d{2})/)
+  return match ? `${match[1]}:${match[2]}` : ''
+}
+
 /**
  * 每个交易日对应的悬停命中区，返回 { index, x, w, center, trade_date, in_tree }。
  */
