@@ -45,7 +45,7 @@
     </div>
 
     <div class="tree-hint">
-      概念成分来自东方财富（可重叠/滞后）；涨停命中已用个股涨停归因校验，未校验的东财标签不再展示。「概念内涨停领涨」表示该股涨停原因与概念相关。
+      概念成分来自东方财富（可重叠/滞后）；涨停命中优先用个股涨停归因校验，归因缺失/失败时按旧口径兜底。「概念内涨停领涨」表示该股涨停原因与概念相关。
     </div>
 
     <v-alert v-if="fallbackReason" type="info" variant="tonal" density="compact" class="mb-2">
@@ -311,7 +311,7 @@
 
             <v-alert type="info" variant="tonal" density="compact" class="mt-3">
               <div class="text-caption">
-                概念成分来自东方财富，可重叠/滞后；叶子已按当日个股涨停归因校验，仍可能存在归因分析误判。
+                概念成分来自东方财富，可重叠/滞后；叶子优先按当日个股涨停归因校验，归因缺失或分析失败时退回东财成分口径，仍可能存在误判。
               </div>
               <div v-for="(c, i) in timeline.caveats || []" :key="i" class="text-caption">
                 {{ c }}
