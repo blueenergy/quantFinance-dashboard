@@ -9,11 +9,12 @@
         type="button"
         class="move-chip"
         :class="{ active: activeCode === m.ts_code }"
-        :title="`${m.trade_date} ${m.name}(${m.ts_code}) ${formatSignedPct(m.pct_chg)} · 近5日 ${formatSignedPct(m.window_cum_pct)}`"
+        :title="moveChipTitle(m)"
         @click="selectMoveVariety(m)"
       >
         <span class="move-chip__name">{{ m.name }}</span>
         <strong :class="m.pct_chg >= 0 ? 'is-up' : 'is-down'">{{ formatSignedPct(m.pct_chg) }}</strong>
+        <span v-if="m.move_days > 1" class="move-chip__days">×{{ m.move_days }}</span>
         <span class="move-chip__date">{{ shortDate(m.trade_date) }}</span>
       </button>
     </div>
@@ -177,6 +178,20 @@ function formatSignedPct(value) {
   return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`
 }
 
+function moveChipTitle(move) {
+  const bits = [
+    `${move.trade_date} ${move.name}(${move.ts_code})`,
+    `最新 ${formatSignedPct(move.pct_chg)}`,
+  ]
+  if (move.move_days > 1) {
+    bits.push(`近5日异动 ${move.move_days} 次（最大单日波动 ${Number(move.max_abs_pct_chg).toFixed(2)}%）`)
+  }
+  if (move.window_cum_pct !== null && move.window_cum_pct !== undefined) {
+    bits.push(`近5日累计 ${formatSignedPct(move.window_cum_pct)}`)
+  }
+  return bits.join(' · ')
+}
+
 function shortDate(value) {
   const text = String(value || '')
   if (/^\d{8}$/.test(text)) return `${text.slice(4, 6)}-${text.slice(6, 8)}`
@@ -275,6 +290,12 @@ onMounted(() => {
 .move-chip__date {
   color: var(--text-muted, #64748b);
   font-size: 11px;
+}
+
+.move-chip__days {
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 600;
 }
 
 .move-chip .is-up {

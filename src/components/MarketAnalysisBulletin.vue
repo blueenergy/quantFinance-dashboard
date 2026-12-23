@@ -235,6 +235,9 @@
               <span v-if="item.related_sectors?.length" class="commodity-move__sectors">
                 关联：{{ item.related_sectors.join(' / ') }}
               </span>
+              <span v-if="item.move_days > 1" class="commodity-move__sectors">
+                近5日异动 {{ item.move_days }} 次（最大 {{ Number(item.max_abs_pct_chg).toFixed(2) }}%）
+              </span>
             </li>
           </ul>
         </div>

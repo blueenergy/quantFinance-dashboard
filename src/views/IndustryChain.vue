@@ -287,7 +287,10 @@
               @click="openFuturesKline(move.ts_code)"
               @keyup.enter="openFuturesKline(move.ts_code)"
             >
-              <span>{{ move.name }}（{{ move.ts_code }}） · {{ move.trade_date }}</span>
+              <span>{{ move.name }}（{{ move.ts_code }}） · {{ move.trade_date }}<span
+                v-if="move.move_days > 1"
+                class="muted"
+              > · 近5日异动 {{ move.move_days }} 次</span></span>
               <span :class="move.pct_chg >= 0 ? 'impact-pos-text' : 'impact-neg-text'">
                 {{ formatFuturesPct(move.pct_chg) }}
               </span>
