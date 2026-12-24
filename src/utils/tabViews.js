@@ -71,6 +71,7 @@ const XInfluencerVoicesPanel = defineAsyncComponent(() => import('../views/XInfl
 const ThemeLagRecommendPanel = defineAsyncComponent(() => import('../components/ThemeLagRecommendPanel.vue'))
 const DailyGoldPicksPanel = defineAsyncComponent(() => import('../components/DailyGoldPicksPanel.vue'))
 const SectorConceptAnalysis = defineAsyncComponent(() => import('../components/SectorConceptAnalysis.vue'))
+const ConceptFollowPrediction = defineAsyncComponent(() => import('../views/ConceptFollowPrediction.vue'))
 const HotStockAnalysis = defineAsyncComponent(() => import('../components/HotStockAnalysis.vue'))
 const KLineComparison = defineAsyncComponent(() => import('../views/KLineComparison.vue'))
 const IndexKline = defineAsyncComponent(() => import('../views/IndexKline.vue'))
@@ -419,6 +420,12 @@ export const tabViewDefinitions = [
     component: SectorConceptAnalysis,
     fallbackClass: 'skeleton-table',
     fallbackText: '概念板块分析加载中...',
+  },
+  {
+    id: 'concept-follow',
+    component: ConceptFollowPrediction,
+    fallbackClass: 'skeleton-table',
+    fallbackText: '概念跟涨预测加载中...',
   },
   {
     id: 'hot-stock',

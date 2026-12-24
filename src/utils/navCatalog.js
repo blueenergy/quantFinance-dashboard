@@ -75,6 +75,7 @@ export const NAV_TABS = [
   { id: 'fund-inventory', name: '🗃️ 公募库存', group: 'screening' },
   { id: 'fund-copywork', name: '📝 抄作业', group: 'screening' },
   { id: 'sector-concept', name: '📈 概念板块', group: 'screening' },
+  { id: 'concept-follow', name: '🧭 概念跟涨预测', group: 'screening' },
   { id: 'hot-stock', name: '🔥 热股分析', group: 'screening' },
   { id: 'theme-lag-recommend', name: '📌 主题补涨', group: 'screening' },
   { id: 'daily-gold-picks', name: '⭐ 每日金股', group: 'screening' },
