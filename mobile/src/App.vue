@@ -30,6 +30,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   mdiAccountCircleOutline,
+  mdiBankOutline,
   mdiBriefcaseOutline,
   mdiChartLine,
   mdiChatOutline,
@@ -37,6 +38,7 @@ import {
 } from '@mdi/js'
 import LoginView from './views/LoginView.vue'
 import MarketView from './views/MarketView.vue'
+import NationalTeamView from './views/NationalTeamView.vue'
 import WatchlistView from './views/WatchlistView.vue'
 import PortfolioView from './views/PortfolioView.vue'
 import AssistantView from './views/AssistantView.vue'
@@ -47,6 +49,7 @@ const TAB_KEY = 'mobile_active_tab_v1'
 
 const TABS = [
   { id: 'market', label: '市场', icon: mdiChartLine, component: MarketView },
+  { id: 'national-team', label: '国家队', icon: mdiBankOutline, component: NationalTeamView },
   { id: 'watchlist', label: '自选', icon: mdiStarOutline, component: WatchlistView },
   { id: 'portfolio', label: '持仓', icon: mdiBriefcaseOutline, component: PortfolioView },
   { id: 'assistant', label: '问答', icon: mdiChatOutline, component: AssistantView },

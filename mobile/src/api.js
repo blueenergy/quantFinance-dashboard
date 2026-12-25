@@ -198,7 +198,24 @@ export async function fetchTraderEquity(accountId) {
   return Array.isArray(body?.data) ? body.data : []
 }
 
+// ── National team ───────────────────────────────────────────────────────
+export function fetchNationalTeamSnapshot(params = {}) {
+  return apiRequest('/etf/national-team/snapshot', { params })
+}
+
+export function fetchNationalTeamEntryLadder(params = {}) {
+  return apiRequest('/etf/national-team/entry-ladder', { params })
+}
+
+export function fetchNationalTeamCurve(params = {}) {
+  return apiRequest('/etf/national-team/curve', { params })
+}
+
 // ── Assistant SSE ───────────────────────────────────────────────────────
+export function fetchAssistantStatus() {
+  return apiRequest('/assistant/status')
+}
+
 /**
  * Stream an assistant reply from POST /api/assistant/chat/stream.
  * Events: conv_id, msg_id, conv_title, token (content), error, done, [DONE].

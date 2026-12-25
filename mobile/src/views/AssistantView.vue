@@ -8,6 +8,8 @@
       <button type="button" class="btn-ghost" :disabled="streaming" @click="newConversation">新对话</button>
     </div>
 
+    <div v-if="unavailable" class="assistant-unavailable">{{ unavailableMessage }}</div>
+
     <div ref="scrollRef" class="chat-list">
       <div v-if="!messages.length" class="chat-empty">
         <p>可以直接问你的量化系统，例如：</p>
@@ -17,6 +19,7 @@
             :key="item"
             type="button"
             class="suggest-chip"
+            :disabled="unavailable"
             @click="askSuggestion(item)"
           >
             {{ item }}
@@ -39,18 +42,18 @@
         rows="1"
         placeholder="输入问题..."
         enterkeyhint="send"
-        :disabled="streaming"
+        :disabled="streaming || unavailable"
         @keydown.enter.exact.prevent="send"
       ></textarea>
       <button v-if="streaming" type="button" class="btn" @click="stop">停止</button>
-      <button v-else type="submit" class="btn btn-primary" :disabled="!input.trim()">发送</button>
+      <button v-else type="submit" class="btn btn-primary" :disabled="!input.trim() || unavailable">发送</button>
     </form>
   </div>
 </template>
 
 <script setup>
-import { nextTick, onActivated, ref } from 'vue'
-import { streamAssistantChat } from '../api.js'
+import { computed, nextTick, onActivated, ref } from 'vue'
+import { fetchAssistantStatus, streamAssistantChat } from '../api.js'
 
 const SUGGESTIONS = [
   '今天大盘怎么看？',
@@ -65,8 +68,27 @@ const conversationId = ref(null)
 const convTitle = ref('')
 const scrollRef = ref(null)
 let abortController = null
+const assistantStatus = ref(null)
 
 const suggestions = SUGGESTIONS
+
+const unavailable = computed(
+  () => Boolean(assistantStatus.value) && assistantStatus.value.available !== true,
+)
+const unavailableMessage = computed(
+  () => assistantStatus.value?.message || '「问小悟」当前不可用',
+)
+
+async function loadStatus() {
+  try {
+    const res = await fetchAssistantStatus()
+    assistantStatus.value = res && typeof res === 'object' ? res : null
+  } catch {
+    // Keep the page usable on transient status failures; the stream itself
+    // still enforces DSH entitlement and returns a readable error event.
+    assistantStatus.value = null
+  }
+}
 
 function scrollToBottom() {
   nextTick(() => {
@@ -77,7 +99,7 @@ function scrollToBottom() {
 
 async function send() {
   const text = input.value.trim()
-  if (!text || streaming.value) return
+  if (!text || streaming.value || unavailable.value) return
   input.value = ''
   messages.value.push({ role: 'user', content: text })
   messages.value.push({ role: 'assistant', content: '', error: '' })
@@ -140,7 +162,10 @@ function askSuggestion(text) {
   send()
 }
 
-onActivated(scrollToBottom)
+onActivated(() => {
+  scrollToBottom()
+  loadStatus()
+})
 </script>
 
 <style scoped>
@@ -173,6 +198,15 @@ onActivated(scrollToBottom)
   min-width: 0;
 }
 
+.assistant-unavailable {
+  margin: 0 16px 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 13px;
+}
+
 .chat-list {
   flex: 1;
   overflow-y: auto;
@@ -202,6 +236,10 @@ onActivated(scrollToBottom)
   font-size: 14px;
   color: var(--text-secondary);
   text-align: left;
+}
+
+.suggest-chip:disabled {
+  opacity: 0.5;
 }
 
 .msg {

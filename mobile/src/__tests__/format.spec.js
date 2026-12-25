@@ -5,6 +5,7 @@ import {
   fmtMoney,
   fmtPct,
   fmtPercent,
+  fmtRatio,
   fmtSignedMoney,
   fmtSignedNumber,
   fmtTimeLabel,
@@ -13,6 +14,7 @@ import {
   pnlClass,
   positionTitle,
   projectEquityPoints,
+  projectSeriesPoints,
   summarizeSignal,
 } from '../utils/format.js'
 
@@ -37,6 +39,12 @@ describe('format helpers', () => {
     expect(fmtPercent(18.34)).toBe('18.3%')
     expect(fmtSignedNumber(0.35)).toBe('+0.35')
     expect(fmtSignedNumber(-1.2)).toBe('-1.20')
+  })
+
+  it('formats ratios', () => {
+    expect(fmtRatio(2.345)).toBe('2.35x')
+    expect(fmtRatio(0)).toBe('0.00x')
+    expect(fmtRatio(null)).toBe('-')
   })
 
   it('maps pnl to A-share colours', () => {
@@ -111,6 +119,21 @@ describe('equity series', () => {
     expect(series.changePct).toBeNull()
     const series2 = buildEquitySeries(null)
     expect(series2.values).toEqual([])
+  })
+
+  it('projects raw series with shared range and null gaps', () => {
+    const points = projectSeriesPoints([10, null, 20, 15], { width: 102, height: 42, pad: 0, min: 0, max: 20 })
+    expect(points).toEqual([
+      { x: 0, y: 21 },
+      { x: 68, y: 0 },
+      { x: 102, y: 10.5 },
+    ])
+    expect(projectSeriesPoints([1, 2], { width: 100, height: 40, pad: 0, min: 1, max: 3 })).toEqual([
+      { x: 0, y: 40 },
+      { x: 100, y: 20 },
+    ])
+    expect(projectSeriesPoints([null, null])).toEqual([])
+    expect(projectSeriesPoints([])).toEqual([])
   })
 
   it('projects values into SVG coordinates', () => {

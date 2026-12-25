@@ -156,6 +156,41 @@ export function projectEquityPoints(values, { width = 320, height = 96, pad = 6 
   }))
 }
 
+/** Multiple: 2.34 → "2.34x". */
+export function fmtRatio(value) {
+  if (!isFiniteNumber(value)) return '-'
+  return `${Number(value).toFixed(2)}x`
+}
+
+/**
+ * Project a series (possibly with nulls) into SVG coordinates using an
+ * explicit or inferred y-range. Null entries are dropped; x keeps the index
+ * position so two series with different gaps stay aligned.
+ */
+export function projectSeriesPoints(
+  values,
+  { width = 320, height = 96, pad = 6, min = null, max = null } = {},
+) {
+  if (!Array.isArray(values) || !values.length) return []
+  const numeric = values.filter((v) => isFiniteNumber(v)).map(Number)
+  if (!numeric.length) return []
+  const lo = isFiniteNumber(min) ? Number(min) : Math.min(...numeric)
+  const hi = isFiniteNumber(max) ? Number(max) : Math.max(...numeric)
+  const span = hi - lo || 1
+  const innerW = width - pad * 2
+  const innerH = height - pad * 2
+  const denom = values.length > 1 ? values.length - 1 : 1
+  const points = []
+  values.forEach((value, index) => {
+    if (!isFiniteNumber(value)) return
+    points.push({
+      x: Number((pad + (index * innerW) / denom).toFixed(1)),
+      y: Number((height - pad - ((Number(value) - lo) * innerH) / span).toFixed(1)),
+    })
+  })
+  return points
+}
+
 /** Account label: "华鑫 - 8885156549". */
 export function formatAccountLabel(account) {
   if (!account) return ''
