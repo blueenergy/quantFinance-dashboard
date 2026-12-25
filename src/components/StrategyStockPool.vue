@@ -849,8 +849,8 @@ select {
   box-shadow: inset 3px 0 0 #fbbf24;
 }
 
-.return-pos { color: #15803d; font-weight: 700; }
-.return-neg { color: #dc2626; font-weight: 700; }
+.return-pos { color: #dc2626; font-weight: 700; }
+.return-neg { color: #15803d; font-weight: 700; }
 .return-flat { color: var(--text-muted); }
 
 .signal-open-chip {
@@ -981,8 +981,8 @@ select {
   color: var(--text-muted);
 }
 
-.forward-pos { color: #15803d; font-weight: 700; }
-.forward-neg { color: #dc2626; font-weight: 700; }
+.forward-pos { color: #dc2626; font-weight: 700; }
+.forward-neg { color: #15803d; font-weight: 700; }
 .forward-flat, .forward-na { color: var(--text-muted); }
 
 .chart-loading,
