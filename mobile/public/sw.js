@@ -4,7 +4,7 @@
 //   - /m/assets/*: cache-first (content-hashed by Vite, safe to keep forever)
 //   - /api/* and everything else: untouched (always straight to the network)
 // Bump CACHE_VERSION when the shell strategy changes.
-const CACHE_VERSION = 'm-v2'
+const CACHE_VERSION = 'm-v3'
 const SHELL_CACHE = `shell-${CACHE_VERSION}`
 const ASSET_CACHE = `assets-${CACHE_VERSION}`
 const SHELL_URLS = ['/m/', '/m/index.html', '/m/manifest.webmanifest']
@@ -110,8 +110,8 @@ self.addEventListener('push', (event) => {
   const title = payload.title || '悟空量化'
   const options = {
     body: payload.body || '',
-    icon: '/m/icons/icon-192.png',
-    badge: '/m/icons/icon-192.png',
+    icon: '/m/icons/icon-192-v2.png',
+    badge: '/m/icons/icon-192-v2.png',
     data: {
       url: payload.url || '/m/?tab=me&view=notifications',
       notification_id: payload.notification_id || null,

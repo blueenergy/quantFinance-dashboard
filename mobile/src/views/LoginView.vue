@@ -75,7 +75,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { fetchCaptcha, loginWithPassword, setSession } from '../api.js'
 
 const emit = defineEmits(['login-success'])
-const brandIcon = `${import.meta.env.BASE_URL}icons/icon-192.png`
+const brandIcon = `${import.meta.env.BASE_URL}icons/icon-192-v2.png`
 
 const form = reactive({
   username: '',
