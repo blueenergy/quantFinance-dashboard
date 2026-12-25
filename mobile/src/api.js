@@ -148,6 +148,13 @@ export function loginWithPassword({ username, password, captchaId, captchaCode }
   })
 }
 
+// ── Navigation / module entitlements ────────────────────────────────────
+export async function fetchNavigationTabs() {
+  const body = await apiRequest('/user/navigation-tabs')
+  const ids = body?.data?.visible_tab_ids
+  return Array.isArray(ids) ? ids : null
+}
+
 // ── Market ──────────────────────────────────────────────────────────────
 export function fetchMarketRegimeLatest() {
   return requestOrNull('/market-regime/latest')
