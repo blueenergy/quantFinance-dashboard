@@ -78,7 +78,8 @@ describe('StrategyStockPool', () => {
     expect(wrapper.vm.rankedStocks).toHaveLength(2)
     expect(wrapper.vm.rankedStocks[0].symbol).toBe('000001.SZ')
     expect(wrapper.vm.stocks[0].strategy).toBe('hidden_dragon')
-    expect(wrapper.text()).toContain('近 30 日新开仓')
+    expect(wrapper.text()).toContain('近 30 日信号')
+    expect(wrapper.text()).toContain('T+1 开盘入场')
 
     wrapper.vm.selectedStrategy = 'single_yang'
     await flushPromises()
@@ -239,17 +240,17 @@ describe('StrategyStockPool', () => {
     expect(keys).toContain('hidden_dragon')
   })
 
-  it('ranks k_regime rows by sharpe and marks the top three', async () => {
+  it('ranks k_regime rows by signal date desc then symbol asc without top chips', async () => {
     requestMock.mockImplementation((config) => {
       const url = urlOf([config])
       if (url.includes('stocks')) {
         return Promise.resolve({
           success: true,
           stocks: [
-            { symbol: 'RF.SZ', name: '瑞丰高材', strategy: 'k_regime', date: '20260824', hist_sharpe_ratio: -0.3, hist_return: -0.5 },
-            { symbol: 'ZG.SZ', name: '藏格矿业', strategy: 'k_regime', date: '20260812', hist_sharpe_ratio: 0.82, hist_return: 3.66 },
-            { symbol: 'TZ.SZ', name: '柘中股份', strategy: 'k_regime', date: '20260821', hist_sharpe_ratio: 0.6, hist_return: 1.65 },
-            { symbol: 'LL.SZ', name: '利尔化学', strategy: 'k_regime', date: '20260824', hist_sharpe_ratio: 0.41, hist_return: 0.7 },
+            { symbol: 'RF.SZ', name: '瑞丰高材', strategy: 'k_regime', date: '20260824', prior_sharpe_ratio: -0.3, prior_return: -0.5 },
+            { symbol: 'ZG.SZ', name: '藏格矿业', strategy: 'k_regime', date: '20260812', prior_sharpe_ratio: 0.82, prior_return: 3.66 },
+            { symbol: 'TZ.SZ', name: '柘中股份', strategy: 'k_regime', date: '20260821', prior_sharpe_ratio: 0.6, prior_return: 1.65 },
+            { symbol: 'LL.SZ', name: '利尔化学', strategy: 'k_regime', date: '20260824', prior_sharpe_ratio: 0.41, prior_return: 0.7 },
           ],
         })
       }
@@ -267,19 +268,19 @@ describe('StrategyStockPool', () => {
     await flushPromises()
 
     expect(wrapper.vm.rankedStocks.map((row) => row.name)).toEqual([
-      '藏格矿业',
-      '柘中股份',
       '利尔化学',
       '瑞丰高材',
+      '柘中股份',
+      '藏格矿业',
     ])
     expect(wrapper.find('.pool-table').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('选择日期')
-    expect(wrapper.findAll('.top-chip')).toHaveLength(3)
-    expect(wrapper.vm.selectedStock.name).toBe('藏格矿业')
-    expect(wrapper.text()).toContain('夏普')
+    expect(wrapper.findAll('.top-chip')).toHaveLength(0)
+    expect(wrapper.vm.selectedStock.name).toBe('利尔化学')
+    expect(wrapper.text()).toContain('前期夏普')
   })
 
-  it('shows both signal return and path return columns', async () => {
+  it('shows T+1 entry, signal return, and frozen prior metrics', async () => {
     requestMock.mockImplementation((config) => {
       const url = urlOf([config])
       if (url.includes('stocks')) {
@@ -288,13 +289,15 @@ describe('StrategyStockPool', () => {
           stocks: [
             {
               symbol: '000001.SZ', name: '平安银行', strategy: 'hidden_dragon', date: '20260824',
-              price: 10, signal_return: 0.15, signal_status: 'open', signal_exit_date: '20260825',
-              hist_return: 0.4, hist_win_rate: 0.6,
+              signal_date: '20260824', entry_date: '20260825', entry_price: 10.2, entry_status: 'filled',
+              signal_return: 0.15, signal_status: 'open', signal_exit_date: '20260825',
+              prior_return: 0.4, prior_win_rate: 0.6, prior_sharpe_ratio: 0.8, prior_total_trades: 5,
             },
             {
               symbol: '000002.SZ', name: '万科A', strategy: 'hidden_dragon', date: '20260820',
-              price: 20, signal_return: -0.05, signal_status: 'closed', signal_exit_date: '20260822',
-              hist_return: 0.2, hist_win_rate: 0.5,
+              signal_date: '20260820', entry_date: '20260821', entry_price: 20.0, entry_status: 'unbuyable_limit_up',
+              signal_return: -0.05, signal_status: 'closed', signal_exit_date: '20260822',
+              prior_return: 0.2, prior_win_rate: 0.5, prior_sharpe_ratio: 0.3, prior_total_trades: 4,
             },
           ],
         })
@@ -311,11 +314,13 @@ describe('StrategyStockPool', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('信号收益')
-    expect(wrapper.text()).toContain('路径收益')
+    expect(wrapper.text()).toContain('前期收益')
     expect(wrapper.text()).toContain('+15.0%')
     expect(wrapper.text()).toContain('+40.0%')
     expect(wrapper.text()).toContain('-5.0%')
     expect(wrapper.text()).toContain('+20.0%')
-    expect(wrapper.findAll('.signal-open-chip')).toHaveLength(1)
+    expect(wrapper.text()).toContain('涨停未买到')
+    expect(wrapper.findAll('.status-open')).toHaveLength(1)
+    expect(wrapper.findAll('.status-warn')).toHaveLength(1)
   })
 })
