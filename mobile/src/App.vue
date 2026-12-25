@@ -1,8 +1,8 @@
 <template>
   <div v-if="authed" class="app-shell" :class="{ 'app-shell-expired': sessionExpired }">
     <main class="app-main">
-      <KeepAlive>
-        <component :is="activeView" :key="sessionEpoch" />
+      <KeepAlive :key="sessionEpoch">
+        <component :is="activeView" :key="tab" />
       </KeepAlive>
     </main>
     <nav class="tabbar" role="tablist" aria-label="主导航">
