@@ -1,0 +1,33 @@
+{
+  "name": "悟空量化",
+  "short_name": "悟空量化",
+  "description": "A 股量化系统移动端：市场温度、自选、持仓与 AI 问答",
+  "lang": "zh-CN",
+  "id": "/m/",
+  "start_url": "/m/",
+  "scope": "/m/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7fb",
+  "theme_color": "#0466c8",
+  "icons": [
+    {
+      "src": "/m/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/m/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/m/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

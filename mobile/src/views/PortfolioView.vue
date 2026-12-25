@@ -1,0 +1,304 @@
+<template>
+  <div class="page">
+    <div class="page-head">
+      <div>
+        <h1>持仓</h1>
+        <p class="page-sub">证券账户 · 只读</p>
+      </div>
+      <button class="btn" :disabled="loading" @click="reload">{{ loading ? '刷新中' : '刷新' }}</button>
+    </div>
+
+    <div v-if="error" class="error-box">{{ error }}</div>
+
+    <div v-if="accounts.length" class="account-chips">
+      <button
+        v-for="acc in accounts"
+        :key="acc.id"
+        type="button"
+        class="chip account-chip"
+        :class="{ 'chip-primary': acc.id === selectedId }"
+        @click="selectAccount(acc.id)"
+      >
+        {{ formatAccountLabel(acc) }}<template v-if="acc.account_type === 'simulated'"> · 模拟</template>
+      </button>
+    </div>
+
+    <div v-if="loading && !hasLoaded" class="card">
+      <div class="skeleton skeleton-lg" />
+      <div class="skeleton" />
+    </div>
+
+    <template v-else-if="!accounts.length && !error">
+      <div class="card empty">暂未绑定证券账户</div>
+    </template>
+
+    <template v-else>
+      <!-- 账户概览 -->
+      <section class="card">
+        <div class="card-title">
+          <span>账户概览</span>
+          <span v-if="account?.broker" class="chip">{{ account.broker }}</span>
+        </div>
+        <template v-if="account">
+          <div class="stat-label">总资产</div>
+          <div class="stat-main">{{ fmtMoney(account.total_assets) }}</div>
+          <div class="stat-grid" style="margin-top: 10px">
+            <div class="stat">
+              <div class="stat-label">当日盈亏</div>
+              <div class="stat-value" :class="pnlClass(account.daily_pnl)">
+                {{ fmtSignedMoney(account.daily_pnl) }}
+                <small v-if="isFiniteNumber(account.daily_pnl_ratio)" :class="pnlClass(account.daily_pnl_ratio)">
+                  {{ fmtPct(account.daily_pnl_ratio) }}
+                </small>
+              </div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">持仓市值</div>
+              <div class="stat-value">{{ fmtMoney(account.market_value) }}</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">可用资金</div>
+              <div class="stat-value">{{ fmtMoney(account.available_cash) }}</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">同步时间</div>
+              <div class="stat-value small">{{ fmtTimeLabel(account.synced_at) }}</div>
+            </div>
+          </div>
+        </template>
+        <div v-else class="empty">暂无账户快照</div>
+      </section>
+
+      <!-- 资金曲线 -->
+      <section v-if="series.points.length >= 2" class="card">
+        <div class="card-title">
+          <span>账户资金曲线</span>
+          <span class="chip" :class="pnlClass(series.changePct)">{{ fmtPct(series.changePct) }}</span>
+        </div>
+        <svg
+          class="equity-svg"
+          :viewBox="`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label="账户资金曲线"
+        >
+          <polyline
+            :points="polyline"
+            fill="none"
+            :stroke="series.changePct >= 0 ? '#e53935' : '#16a34a'"
+            stroke-width="2"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+        </svg>
+        <div class="equity-axis">
+          <span>{{ fmtDateLabel(series.points[0]?.date) }}</span>
+          <span>{{ fmtMoney(series.min) }} ~ {{ fmtMoney(series.max) }}</span>
+          <span>
+            {{ fmtDateLabel(series.points[series.points.length - 1]?.date) }}{{ series.points[series.points.length - 1]?.is_intraday ? ' 实时' : '' }}
+          </span>
+        </div>
+      </section>
+
+      <!-- 持仓明细 -->
+      <section class="card">
+        <div class="card-title">
+          <span>持仓明细</span>
+          <span class="chip">{{ positions.length }} 只</span>
+        </div>
+        <div v-if="!positions.length" class="empty">暂无持仓</div>
+        <div v-else class="list">
+          <div v-for="pos in positions" :key="pos.symbol" class="list-row">
+            <div class="list-main">
+              <div class="list-title">
+                {{ positionTitle(pos) }}
+                <span class="symbol">{{ pos.symbol }}</span>
+              </div>
+              <div class="list-sub">
+                {{ pos.quantity }} 股 · 成本 {{ fmtNumber(pos.cost_price) }} · 现价 {{ fmtNumber(pos.current_price) }}
+                <template v-if="pos.price_is_stale"> · 价格延迟</template>
+              </div>
+            </div>
+            <div class="list-right">
+              <div class="list-value">{{ fmtMoney(pos.market_value) }}</div>
+              <div class="list-value-sub" :class="pnlClass(pos.unrealized_pnl)">
+                {{ fmtSignedMoney(pos.unrealized_pnl) }} ({{ fmtPct(pos.unrealized_pnl_pct) }})
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<script setup>
+import { computed, onActivated, ref } from 'vue'
+import {
+  fetchSecuritiesAccounts,
+  fetchTraderAccount,
+  fetchTraderEquity,
+  fetchTraderPositions,
+  readStorage,
+  writeStorage,
+} from '../api.js'
+import {
+  buildEquitySeries,
+  fmtDateLabel,
+  fmtMoney,
+  fmtNumber,
+  fmtPct,
+  fmtSignedMoney,
+  fmtTimeLabel,
+  formatAccountLabel,
+  isFiniteNumber,
+  pnlClass,
+  positionTitle,
+  projectEquityPoints,
+} from '../utils/format.js'
+
+const ACCOUNT_KEY = 'mobile_securities_account_id'
+const CHART_WIDTH = 320
+const CHART_HEIGHT = 96
+
+const accounts = ref([])
+const selectedId = ref(readStorage(ACCOUNT_KEY) || '')
+const account = ref(null)
+const positions = ref([])
+const equityRows = ref([])
+const loading = ref(false)
+const hasLoaded = ref(false)
+const error = ref('')
+let loadSeq = 0
+
+const series = computed(() => buildEquitySeries(equityRows.value, 60))
+const chartCoords = computed(() =>
+  projectEquityPoints(series.value.values, { width: CHART_WIDTH, height: CHART_HEIGHT, pad: 6 }),
+)
+const polyline = computed(() =>
+  chartCoords.value.map((point) => `${point.x},${point.y}`).join(' '),
+)
+
+async function loadAccounts() {
+  const list = await fetchSecuritiesAccounts()
+  accounts.value = list
+  if (!list.some((acc) => acc.id === selectedId.value)) {
+    selectedId.value = list[0]?.id || ''
+  }
+}
+
+async function loadAccountData() {
+  const id = selectedId.value
+  if (!id) {
+    account.value = null
+    positions.value = []
+    equityRows.value = []
+    loading.value = false
+    hasLoaded.value = true
+    return
+  }
+  const seq = ++loadSeq
+  loading.value = true
+  error.value = ''
+  try {
+    const [accountBody, posRows, eqRows] = await Promise.all([
+      fetchTraderAccount(id),
+      fetchTraderPositions(id),
+      fetchTraderEquity(id),
+    ])
+    if (seq !== loadSeq) return
+    account.value = accountBody?.data || null
+    positions.value = posRows
+    equityRows.value = eqRows
+  } catch (err) {
+    if (seq !== loadSeq) return
+    error.value = err?.message || '加载持仓失败'
+  } finally {
+    if (seq === loadSeq) {
+      loading.value = false
+      hasLoaded.value = true
+    }
+  }
+}
+
+async function reload() {
+  if (loading.value) return
+  hasLoaded.value = false
+  loading.value = true
+  error.value = ''
+  try {
+    await loadAccounts()
+  } catch (err) {
+    error.value = err?.message || '加载账户失败'
+    loading.value = false
+    hasLoaded.value = true
+    return
+  }
+  await loadAccountData()
+}
+
+function selectAccount(id) {
+  if (id === selectedId.value) return
+  selectedId.value = id
+  writeStorage(ACCOUNT_KEY, id)
+  loadAccountData()
+}
+
+onActivated(reload)
+</script>
+
+<style scoped>
+.account-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.account-chip {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-secondary);
+  padding: 6px 12px;
+}
+
+.account-chip.chip-primary {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.stat-value.small {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 5px;
+}
+
+.stat-value small {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.equity-svg {
+  display: block;
+  width: 100%;
+  height: 96px;
+  overflow: visible;
+}
+
+.equity-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.symbol {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+</style>

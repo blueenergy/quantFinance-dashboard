@@ -1,0 +1,292 @@
+<template>
+  <div class="chat-page">
+    <div class="chat-head">
+      <div class="chat-title-wrap">
+        <h1>问答</h1>
+        <p class="page-sub">{{ convTitle || '问你的量化系统' }}</p>
+      </div>
+      <button type="button" class="btn-ghost" :disabled="streaming" @click="newConversation">新对话</button>
+    </div>
+
+    <div ref="scrollRef" class="chat-list">
+      <div v-if="!messages.length" class="chat-empty">
+        <p>可以直接问你的量化系统，例如：</p>
+        <div class="suggest-list">
+          <button
+            v-for="item in suggestions"
+            :key="item"
+            type="button"
+            class="suggest-chip"
+            @click="askSuggestion(item)"
+          >
+            {{ item }}
+          </button>
+        </div>
+      </div>
+
+      <div v-for="(msg, idx) in messages" :key="idx" class="msg" :class="msg.role">
+        <div class="msg-bubble">
+          <span v-if="msg.role === 'assistant' && !msg.content && !msg.error" class="typing">思考中...</span>
+          <span v-else-if="msg.content" class="msg-text">{{ msg.content }}</span>
+          <div v-if="msg.error" class="msg-error">{{ msg.error }}</div>
+        </div>
+      </div>
+    </div>
+
+    <form class="chat-input" @submit.prevent="send">
+      <textarea
+        v-model="input"
+        rows="1"
+        placeholder="输入问题..."
+        enterkeyhint="send"
+        :disabled="streaming"
+        @keydown.enter.exact.prevent="send"
+      ></textarea>
+      <button v-if="streaming" type="button" class="btn" @click="stop">停止</button>
+      <button v-else type="submit" class="btn btn-primary" :disabled="!input.trim()">发送</button>
+    </form>
+  </div>
+</template>
+
+<script setup>
+import { nextTick, onActivated, ref } from 'vue'
+import { streamAssistantChat } from '../api.js'
+
+const SUGGESTIONS = [
+  '今天大盘怎么看？',
+  '我持仓的主要风险点是什么？',
+  '最近哪些板块有资金流入？',
+]
+
+const messages = ref([])
+const input = ref('')
+const streaming = ref(false)
+const conversationId = ref(null)
+const convTitle = ref('')
+const scrollRef = ref(null)
+let abortController = null
+
+const suggestions = SUGGESTIONS
+
+function scrollToBottom() {
+  nextTick(() => {
+    const el = scrollRef.value
+    if (el) el.scrollTop = el.scrollHeight
+  })
+}
+
+async function send() {
+  const text = input.value.trim()
+  if (!text || streaming.value) return
+  input.value = ''
+  messages.value.push({ role: 'user', content: text })
+  messages.value.push({ role: 'assistant', content: '', error: '' })
+  const assistantMsg = messages.value[messages.value.length - 1]
+  streaming.value = true
+  abortController = new AbortController()
+  scrollToBottom()
+
+  try {
+    await streamAssistantChat({
+      message: text,
+      conversationId: conversationId.value,
+      signal: abortController.signal,
+      onEvent: (event) => {
+        if (!event || typeof event !== 'object') return
+        if (event.type === 'conv_id' && event.conversation_id) {
+          conversationId.value = event.conversation_id
+        } else if (event.type === 'conv_title' && event.title) {
+          convTitle.value = event.title
+        } else if (event.type === 'token') {
+          assistantMsg.content += String(event.content || '')
+          scrollToBottom()
+        } else if (event.type === 'done') {
+          if (typeof event.answer === 'string' && event.answer.trim()) {
+            assistantMsg.content = event.answer
+            scrollToBottom()
+          }
+        } else if (event.type === 'error') {
+          assistantMsg.error = String(event.message || event.content || '助手响应失败')
+        }
+      },
+    })
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      if (!assistantMsg.content) assistantMsg.content = '（已停止）'
+    } else {
+      assistantMsg.error = err?.message || '请求失败，请稍后重试'
+    }
+  } finally {
+    streaming.value = false
+    abortController = null
+    scrollToBottom()
+  }
+}
+
+function stop() {
+  if (abortController) abortController.abort()
+}
+
+function newConversation() {
+  stop()
+  messages.value = []
+  conversationId.value = null
+  convTitle.value = ''
+  input.value = ''
+}
+
+function askSuggestion(text) {
+  input.value = text
+  send()
+}
+
+onActivated(scrollToBottom)
+</script>
+
+<style scoped>
+.chat-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--tabbar-h) - var(--safe-bottom));
+  padding-top: var(--safe-top);
+}
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 8px;
+  flex-shrink: 0;
+}
+
+.chat-head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.chat-head .page-sub {
+  margin: 2px 0 0;
+}
+
+.chat-title-wrap {
+  min-width: 0;
+}
+
+.chat-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 16px 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chat-empty {
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.suggest-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.suggest-chip {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.msg {
+  display: flex;
+  margin-bottom: 10px;
+}
+
+.msg.user {
+  justify-content: flex-end;
+}
+
+.msg.assistant {
+  justify-content: flex-start;
+}
+
+.msg-bubble {
+  max-width: 86%;
+  border-radius: 14px;
+  padding: 10px 13px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.msg.user .msg-bubble {
+  background: var(--primary);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.msg.assistant .msg-bubble {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 4px;
+}
+
+.msg-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.typing {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.msg-error {
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-radius: 8px;
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.chat-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--border);
+  background: #fff;
+  flex-shrink: 0;
+}
+
+.chat-input textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--card-alt);
+  outline: none;
+  line-height: 1.4;
+  max-height: 96px;
+}
+
+.chat-input textarea:focus {
+  border-color: var(--primary);
+  background: #fff;
+}
+
+.chat-input .btn {
+  padding: 10px 16px;
+  flex-shrink: 0;
+}
+</style>
