@@ -1,10 +1,5 @@
 export const STRATEGY_POOL_TABLE_LOOKBACK_DAYS = 30
 
-function metricNumber(value) {
-  const n = Number(value)
-  return Number.isFinite(n) ? n : Number.NEGATIVE_INFINITY
-}
-
 export function toYyyymmdd(value = new Date()) {
   const dt = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(dt.getTime())) return ''
@@ -36,29 +31,20 @@ export function poolTableRange(
   }
 }
 
-export function comparePoolStocks(a, b, strategyKey) {
-  if (strategyKey === 'k_regime') {
-    const sharpe = metricNumber(b?.hist_sharpe_ratio) - metricNumber(a?.hist_sharpe_ratio)
-    if (sharpe) return sharpe
-  }
-  const ret = metricNumber(b?.hist_return) - metricNumber(a?.hist_return)
-  if (ret) return ret
-  return String(b?.date || '').localeCompare(String(a?.date || ''))
+export function comparePoolStocks(a, b) {
+  const dateCmp = String(b?.date || '').localeCompare(String(a?.date || ''))
+  if (dateCmp) return dateCmp
+  const symbolCmp = String(a?.symbol || '').localeCompare(String(b?.symbol || ''))
+  if (symbolCmp) return symbolCmp
+  return String(a?.name || '').localeCompare(String(b?.name || ''))
 }
 
-export function rankPoolStocks(stocks, strategyKey) {
+export function rankPoolStocks(stocks) {
   return [...(stocks || [])]
-    .sort((left, right) => comparePoolStocks(left, right, strategyKey))
+    .sort(comparePoolStocks)
     .map((row, index) => ({ ...row, rank: index + 1 }))
 }
 
-export function isPoolTopRow(row) {
-  return Number(row?.rank) >= 1 && Number(row.rank) <= 3
-}
-
-export function rankingCaption(strategyKey) {
-  if (strategyKey === 'k_regime') {
-    return '近 30 日新开仓 · 默认按夏普、再按路径收益排名。路径收益是约 2020 至今满仓/空仓的账户成绩；信号收益是该信号买入到卖出（未平仓按最新收盘）的价格收益，不含手续费。'
-  }
-  return '近 30 日新开仓 · 默认按路径收益排名。路径收益是约一年、部分仓位的账户成绩；信号收益是该信号买入到卖出（未平仓按最新收盘）的价格收益，不含手续费。'
+export function rankingCaption() {
+  return '近 30 日信号 · 默认按信号日倒序（同日按代码）。信号在信号日收盘后产生，最早 T+1 开盘入场；历史窗口收益是信号日前冻结的回测指标，仅供复盘参考，不是预测。'
 }

@@ -61,11 +61,11 @@
                 <th>信号日</th>
                 <th>名称</th>
                 <th>行业</th>
-                <th class="col-num">买入价</th>
-                <th class="col-num" title="该信号买入到卖出的价格收益；未平仓按最新收盘价估算，不含手续费。">信号收益</th>
-                <th class="col-num" title="该股票按策略回测的账户累计收益，不是单笔信号收益。">路径收益</th>
-                <th class="col-num">胜率</th>
-                <th v-if="showSharpe" class="col-num">夏普</th>
+                <th class="col-num" title="信号日收盘后产生信号，最早在下一交易日（T+1）开盘价入场；涨停/停牌等不可买入情形会标注状态。">入场</th>
+                <th class="col-num" title="从 T+1 开盘入场到平仓价（未平仓按最新收盘价估算）的价格收益，不含手续费。">信号收益</th>
+                <th class="col-num" :title="priorMetricTitle('收益')">前期收益</th>
+                <th class="col-num" :title="priorMetricTitle('胜率')">前期胜率</th>
+                <th class="col-num" :title="priorMetricTitle('夏普')">前期夏普</th>
                 <th class="col-action"></th>
               </tr>
             </thead>
@@ -74,7 +74,7 @@
                 v-for="stock in rankedStocks"
                 :key="`${stock.symbol}-${stock.date}`"
                 class="pool-row"
-                :class="{ selected: isSelected(stock), 'pool-row-top': isPoolTopRow(stock) }"
+                :class="{ selected: isSelected(stock) }"
                 role="button"
                 tabindex="0"
                 @click="onSelectStock(stock)"
@@ -82,9 +82,8 @@
               >
                 <td class="col-rank">
                   <span class="rank-num">{{ stock.rank }}</span>
-                  <span v-if="isPoolTopRow(stock)" class="top-chip">优</span>
                 </td>
-                <td>{{ formatDisplayDate(stock.date) }}</td>
+                <td>{{ formatDisplayDate(stock.signal_date || stock.date) }}</td>
                 <td>
                   <div class="name-cell">
                     <span class="stock-name">{{ stock.name || '未知' }}</span>
@@ -95,14 +94,22 @@
                   <span v-if="stockIndustry(stock)" class="industry-chip">{{ stockIndustry(stock) }}</span>
                   <span v-else class="muted-metric">—</span>
                 </td>
-                <td class="col-num">{{ formatPrice(stock.price) }}</td>
-                <td class="col-num" :class="returnClass(stock.signal_return)" :title="signalReturnTitle(stock)">
-                  {{ formatSignedPct(stock.signal_return) }}
-                  <span v-if="stock.signal_status === 'open'" class="signal-open-chip">持仓</span>
+                <td class="col-num" :title="entryTitle(stock)">
+                  <div>{{ formatPrice(stock.entry_price) }}</div>
+                  <div v-if="stock.entry_date" class="cell-sub">{{ formatDisplayDate(stock.entry_date) }}</div>
+                  <div v-if="hasEntryStatusChip(stock.entry_status)" class="status-line">
+                    <span class="status-chip" :class="entryStatusClass(stock.entry_status)">{{ entryStatusLabel(stock.entry_status) }}</span>
+                  </div>
                 </td>
-                <td class="col-num" :class="returnClass(stock.hist_return)">{{ formatSignedPct(stock.hist_return) }}</td>
-                <td class="col-num">{{ formatPercentage(stock.hist_win_rate) }}</td>
-                <td v-if="showSharpe" class="col-num">{{ formatSharpe(stock.hist_sharpe_ratio) }}</td>
+                <td class="col-num" :title="signalReturnTitle(stock)">
+                  <span :class="returnClass(stock.signal_return)">{{ formatSignedPct(stock.signal_return) }}</span>
+                  <div v-if="hasSignalStatusChip(stock.signal_status)" class="status-line">
+                    <span class="status-chip" :class="signalStatusClass(stock.signal_status)">{{ signalStatusLabel(stock.signal_status) }}</span>
+                  </div>
+                </td>
+                <td class="col-num" :class="returnClass(stock.prior_return)" :title="priorMetricTitle('收益', stock)">{{ formatSignedPct(stock.prior_return) }}</td>
+                <td class="col-num" :title="priorMetricTitle('胜率', stock)">{{ formatPercentage(stock.prior_win_rate) }}</td>
+                <td class="col-num" :title="priorMetricTitle('夏普', stock)">{{ formatSharpe(stock.prior_sharpe_ratio) }}</td>
                 <td class="col-action">
                   <button type="button" class="row-backtest-btn" @click.stop="openBacktestDetail(stock)">
                     回测
@@ -148,7 +155,7 @@
           </header>
 
           <div v-if="forwardReturns?.horizons?.length" class="forward-strip">
-            <span class="forward-label">事后收益</span>
+            <span class="forward-label" :title="forwardLabelTitle">{{ forwardLabel }}</span>
             <span
               v-for="item in forwardReturns.horizons"
               :key="item.days"
@@ -199,7 +206,6 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { loadStrategyPoolBacktestDetail, fetchStrategyPoolStocks, STRATEGY_POOL_TRADE_PREVIEW_LIMIT } from '../api/strategyPool'
 import { useStrategyPoolChart } from '../composables/useStrategyPoolChart'
 import {
-  isPoolTopRow,
   poolTableRange,
   rankPoolStocks,
   rankingCaption,
@@ -265,7 +271,6 @@ const pendingRestore = ref(null)
 
 const rankedStocks = computed(() => rankPoolStocks(stocks.value, selectedStrategy.value))
 const rankingHint = computed(() => rankingCaption(selectedStrategy.value))
-const showSharpe = computed(() => selectedStrategy.value === 'k_regime')
 
 const {
   selectedStock,
@@ -333,7 +338,7 @@ async function openBacktestDetail(stock) {
       symbol: stock.symbol,
       strategy: stock.strategy || selectedStrategy.value,
       preset: stock.preset || selectedPreset.value,
-      signalDate: stock.date,
+      signalDate: stock.signal_date || stock.date,
     })
     detailResult.value = result
     detailMeta.value = meta
@@ -473,20 +478,112 @@ const formatSharpe = (val) => {
   return n.toFixed(2)
 }
 
+const ENTRY_STATUS_META = {
+  pending_entry: { label: '待入场', cls: 'status-pending' },
+  filled: { label: '已入场', cls: 'status-filled' },
+  unbuyable_limit_up: { label: '涨停未买到', cls: 'status-warn' },
+  unbuyable_suspended: { label: '停牌未买到', cls: 'status-warn' },
+  no_price: { label: '无价格', cls: 'status-warn' },
+}
+
+const SIGNAL_STATUS_META = {
+  pending_entry: { label: '待入场', cls: 'status-pending' },
+  open: { label: '持仓', cls: 'status-open' },
+  closed: { label: '已平仓', cls: 'status-closed' },
+  unbuyable: { label: '未成交', cls: 'status-warn' },
+}
+
+function hasEntryStatusChip(status) {
+  return Boolean(status) && status !== 'filled'
+}
+
+function entryStatusLabel(status) {
+  return ENTRY_STATUS_META[status]?.label || status || ''
+}
+
+function entryStatusClass(status) {
+  return ENTRY_STATUS_META[status]?.cls || 'status-closed'
+}
+
+function hasSignalStatusChip(status) {
+  return Boolean(status) && status !== 'closed'
+}
+
+function signalStatusLabel(status) {
+  return SIGNAL_STATUS_META[status]?.label || status || ''
+}
+
+function signalStatusClass(status) {
+  return SIGNAL_STATUS_META[status]?.cls || 'status-closed'
+}
+
+function entryTitle(stock) {
+  const status = stock?.entry_status
+  if (status === 'unbuyable_limit_up') return 'T+1 开盘一字涨停或无法买入，视为未成交'
+  if (status === 'unbuyable_suspended') return 'T+1 停牌，无法买入'
+  if (status === 'no_price') return '缺少 T+1 开盘价，无法计算入场'
+  if (status === 'pending_entry') return '信号日之后尚未到 T+1 入场日'
+  if (stock?.entry_price != null) return 'T+1 开盘价入场'
+  return '暂无入场信息'
+}
+
+function priorMetricTitle(metric, stock) {
+  const base = `信号日前冻结的历史回测${metric}（不含信号日及之后走势，仅供复盘参考，不是预测）`
+  if (!stock) return base
+  const parts = []
+  if (stock.prior_window_start || stock.prior_window_end) {
+    parts.push(`窗口 ${formatDisplayDate(stock.prior_window_start || '')}~${formatDisplayDate(stock.prior_window_end || '')}`)
+  }
+  if (stock.prior_total_trades != null) {
+    parts.push(`${stock.prior_total_trades} 笔交易`)
+  }
+  return parts.length ? `${base}（${parts.join('，')}）` : base
+}
+
+const forwardLabel = computed(() => {
+  const returns = forwardReturns.value
+  const base = Number(returns?.base_price)
+  if (Number.isFinite(base) && base > 0) {
+    return `T+1 入场后收益（基准 ${formatPrice(base)}）`
+  }
+  return 'T+1 入场后收益'
+})
+
+const forwardLabelTitle = computed(() => {
+  const returns = forwardReturns.value
+  const entryDate = formatDisplayDate(returns?.entry_date || '')
+  return entryDate
+    ? `以 ${entryDate} 开盘价（或快照入场价）为基准，向后第 1/3/5/10/20 个交易日收盘价估算，含事后数据，仅供验证`
+    : '以 T+1 开盘价为基准，向后第 1/3/5/10/20 个交易日收盘价估算，含事后数据，仅供验证'
+})
+
 function signalReturnTitle(stock) {
   const value = stock?.signal_return
   const hasValue = value !== null && value !== undefined && Number.isFinite(Number(value))
   const date = formatDisplayDate(stock?.signal_exit_date || '')
+  const net = stock?.signal_return_net
+  const hasNet = net !== null && net !== undefined && Number.isFinite(Number(net))
+  const netText = hasNet ? `，扣费后 ${formatSignedPct(net)}` : ''
+  if (stock?.signal_status === 'unbuyable') {
+    return 'T+1 无法买入（涨停/停牌/无价格），未成交'
+  }
+  if (stock?.signal_status === 'pending_entry') {
+    return '信号已产生，等待 T+1 开盘入场'
+  }
   if (!hasValue) {
     return stock?.signal_status === 'open' ? '持仓中（暂无最新收盘价）' : '暂无信号收益数据'
   }
   if (stock?.signal_status === 'closed') {
-    return date ? `已平仓（${date}）：该信号买价 → 卖价的价格收益，不含手续费` : '已平仓：该信号买价 → 卖价的价格收益，不含手续费'
+    return date
+      ? `已平仓（${date}）：T+1 开盘入场价 → 平仓价的价格收益${netText}`
+      : `已平仓：T+1 开盘入场价 → 平仓价的价格收益${netText}`
   }
   if (stock?.signal_status === 'open') {
-    return date ? `持仓中：按 ${date} 收盘价估算市值收益，含已实现部分` : '持仓中：按最新收盘价估算市值收益'
+    return date
+      ? `持仓中：按 ${date} 收盘价估算，从 T+1 开盘入场价起算${netText}`
+      : `持仓中：按最新收盘价估算，从 T+1 开盘入场价起算${netText}`
   }
-  return '该信号买价到卖价的价格收益，不含手续费'
+  return `T+1 开盘入场价 → 平仓价的价格收益${netText}`
 }
 
 const returnClass = (val) => {
@@ -761,7 +858,7 @@ select {
 
 .pool-workspace {
   display: grid;
-  grid-template-columns: minmax(420px, 560px) minmax(0, 1fr);
+  grid-template-columns: minmax(560px, 720px) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -808,17 +905,50 @@ select {
   color: var(--text-primary);
 }
 
-.top-chip {
+.cell-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.3;
+}
+
+.status-line {
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+.status-chip {
   display: inline-flex;
-  margin-left: 4px;
   padding: 0 5px;
   border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.status-pending {
   background: #fffbeb;
   border: 1px solid #fcd34d;
   color: #b45309;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.5;
+}
+
+.status-filled,
+.status-open {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+
+.status-closed {
+  background: var(--surface-bg-muted);
+  border: 1px solid var(--surface-border);
+  color: var(--text-muted);
+}
+
+.status-warn {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
 }
 
 .pool-table .stock-name {
@@ -845,26 +975,9 @@ select {
   background: #ede9fe;
 }
 
-.pool-row-top td {
-  box-shadow: inset 3px 0 0 #fbbf24;
-}
-
 .return-pos { color: #dc2626; font-weight: 700; }
 .return-neg { color: #15803d; font-weight: 700; }
 .return-flat { color: var(--text-muted); }
-
-.signal-open-chip {
-  display: inline-flex;
-  margin-left: 4px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.5;
-}
 
 .muted-metric {
   color: var(--text-muted);

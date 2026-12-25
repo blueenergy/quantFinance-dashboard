@@ -22,10 +22,17 @@ export function useStrategyPoolChart() {
   const signalDate = computed(() => (
     selectedStock.value?.date || context.value?.signal_date || ''
   ))
+  const entryDate = computed(() => (
+    context.value?.entry_date || selectedStock.value?.entry_date || ''
+  ))
+  const entryPrice = computed(() => {
+    const price = context.value?.entry_price ?? selectedStock.value?.entry_price
+    return price === null || price === undefined ? null : Number(price)
+  })
   const chartMeta = computed(() => ({
     showMa: false,
-    focusDate: signalDate.value,
-    markLineDate: signalDate.value,
+    focusDate: entryDate.value || signalDate.value,
+    markLineDate: signalDate.value || entryDate.value,
     focusBarsBefore: 60,
     focusBarsAfter: 40,
   }))
@@ -79,6 +86,8 @@ export function useStrategyPoolChart() {
     forwardReturns,
     disclaimer,
     signalDate,
+    entryDate,
+    entryPrice,
     chartMeta,
     selectStock,
     clear,
