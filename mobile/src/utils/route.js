@@ -17,6 +17,7 @@ export const SECONDARY_VIEW_TABS = {
   notifications: 'me',
   stock: 'watchlist',
   history: 'assistant',
+  briefing: 'market',
 }
 
 const SECONDARY_VIEWS = Object.keys(SECONDARY_VIEW_TABS)

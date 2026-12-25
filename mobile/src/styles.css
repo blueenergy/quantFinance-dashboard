@@ -497,3 +497,389 @@ a {
 img.captcha-img {
   padding: 0;
 }
+
+/* ── Market briefing feature ───────────────────────────────── */
+.head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.head-title {
+  min-width: 0;
+}
+
+.head-title h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.back-btn {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.mb-link-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.mb-link-card:active {
+  background: var(--card-alt);
+}
+
+.mb-link-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mb-link-arrow {
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.mb-link-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.mb-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mb-hero-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.mb-hero-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.mb-big {
+  font-size: 34px;
+  line-height: 1.05;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+}
+
+.mb-big-sm {
+  font-size: 26px;
+}
+
+.mb-muted {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.mb-row b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.mb-metric-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.mb-metric-row-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mb-metric {
+  background: var(--card-alt);
+  border-radius: 10px;
+  padding: 8px;
+  min-width: 0;
+}
+
+.mb-metric-label {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-metric-value {
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mb-spark {
+  display: block;
+  width: 100%;
+  height: 56px;
+  margin-top: 6px;
+}
+
+.mb-spark-line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.mb-spark-line.up {
+  stroke: var(--up);
+}
+
+.mb-spark-line.down {
+  stroke: var(--down);
+}
+
+.mb-expand-btn {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  padding: 8px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mb-detail-text {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.mb-section-label {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.mb-event {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.mb-event:last-child {
+  border-bottom: 0;
+}
+
+.mb-event-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mb-event-title {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.mb-event-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mb-stars {
+  color: var(--warn);
+  letter-spacing: 1px;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.mb-day-group {
+  margin-top: 8px;
+}
+
+.mb-day-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mb-metrics-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.mb-metric-pill {
+  background: var(--card-alt);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mb-metric-pill b {
+  color: var(--text);
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-position {
+  margin-top: 10px;
+}
+
+.mb-position-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--down-soft), var(--warn-soft), var(--up-soft));
+}
+
+.mb-position-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transform: translate(-50%, -50%);
+}
+
+.mb-position-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.mb-session-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -4px 0 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mb-index-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  min-width: 0;
+}
+
+.mb-index-row:last-child {
+  border-bottom: 0;
+}
+
+.mb-index-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mb-index-value {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.mb-insight-card {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.mb-insight-card:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.mb-insight-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mb-insight-title {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.mb-insight-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-top: 5px;
+}
+
+.mb-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

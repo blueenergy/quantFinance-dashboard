@@ -1,5 +1,6 @@
 <template>
-  <div class="page">
+  <MarketBriefView v-if="secondaryView === 'briefing'" @back="handleBack" />
+  <div v-else class="page">
     <div class="page-head">
       <div>
         <h1>市场</h1>
@@ -7,6 +8,19 @@
       </div>
       <button class="btn" :disabled="loading" @click="load">{{ loading ? '刷新中' : '刷新' }}</button>
     </div>
+
+    <button
+      v-if="showBriefEntry"
+      type="button"
+      class="mb-link-card"
+      @click="openBriefing()"
+    >
+      <div class="mb-link-head">
+        <span>今日速览</span>
+        <span class="mb-link-arrow">进入 ›</span>
+      </div>
+      <p class="mb-link-sub">市场温度 · 隔夜全球 · 今日焦点 · 连板主线 · 未来事件</p>
+    </button>
 
     <template v-if="loading && !regime && !summary">
       <div class="card">
@@ -123,7 +137,9 @@
 </template>
 
 <script setup>
-import { computed, onActivated, ref } from 'vue'
+import { computed, inject, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import MarketBriefView from '../features/market-brief/MarketBriefView.vue'
+import { BRIEF_ENTRY_MODULE_KEYS, moduleAllows } from '../features/market-brief/model.js'
 import {
   fetchMarketAnalysisSummary,
   fetchMarketRegimeAnalysisLatest,
@@ -136,6 +152,13 @@ import {
   fmtTimeLabel,
   summarizeSignal,
 } from '../utils/format.js'
+import {
+  dismissSecondaryHistory,
+  parseRouteQuery,
+  pendingSecondary,
+  pushSecondaryHistory,
+  takePendingSecondary,
+} from '../utils/route.js'
 
 const ALERT_LABELS = { low: '低', medium: '中', high: '高', extreme: '极高' }
 const HINDENBURG_LABELS = { none: '未触发', single: '单次', cluster: '集群' }
@@ -146,6 +169,13 @@ const regime = ref(null)
 const regimeAnalysis = ref(null)
 const summary = ref(null)
 const errors = ref({})
+const secondaryView = ref('')
+let scrollY = 0
+const injectedModuleKeys = inject('visibleModuleKeys', null)
+const visibleKeys = computed(() => injectedModuleKeys?.value ?? injectedModuleKeys ?? null)
+const showBriefEntry = computed(() =>
+  moduleAllows(visibleKeys.value, BRIEF_ENTRY_MODULE_KEYS),
+)
 
 const mcl = computed(() => regime.value?.signals?.mcl || null)
 const hindenburg = computed(() => regime.value?.signals?.hindenburg || null)
@@ -207,7 +237,68 @@ async function load() {
   loading.value = false
 }
 
-onActivated(load)
+function openBriefing({ pushHistory = true } = {}) {
+  if (secondaryView.value) return
+  if (pushHistory) {
+    scrollY = window.scrollY || 0
+    pushSecondaryHistory({ tab: 'market', view: 'briefing' })
+  }
+  secondaryView.value = 'briefing'
+  nextTick(() => {
+    try {
+      window.scrollTo(0, 0)
+    } catch {
+      // ignore
+    }
+  })
+}
+
+function closeBriefing() {
+  secondaryView.value = ''
+  nextTick(() => {
+    try {
+      window.scrollTo(0, scrollY || 0)
+    } catch {
+      // ignore
+    }
+  })
+}
+
+function handleBack() {
+  dismissSecondaryHistory()
+  closeBriefing()
+}
+
+function handlePopState() {
+  const route = parseRouteQuery(window.location.search)
+  if (route.view === 'briefing') {
+    if (!secondaryView.value) openBriefing({ pushHistory: false })
+    return
+  }
+  if (secondaryView.value) closeBriefing()
+}
+
+function handlePendingRoute() {
+  const route = takePendingSecondary('briefing')
+  if (route) openBriefing({ pushHistory: false })
+}
+
+watch(pendingSecondary, (route) => {
+  if (route?.view === 'briefing') handlePendingRoute()
+})
+
+onMounted(() => {
+  window.addEventListener('popstate', handlePopState)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('popstate', handlePopState)
+})
+
+onActivated(() => {
+  handlePendingRoute()
+  if (!secondaryView.value) load()
+})
 </script>
 
 <style scoped>

@@ -36,7 +36,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref } from 'vue'
 import {
   mdiAccountCircleOutline,
   mdiBankOutline,
@@ -117,6 +117,7 @@ const sessionExpired = ref(false)
 const expiredUsername = ref('')
 const sessionEpoch = ref(0)
 const visibleTabIds = ref(null)
+provide('visibleModuleKeys', computed(() => visibleTabIds.value))
 const storedTab = readStorage(TAB_KEY)
 const initialRoute = parseRouteQuery(window.location.search)
 const initialTab = routeTab(initialRoute)

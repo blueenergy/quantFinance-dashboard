@@ -50,6 +50,17 @@ describe('mobile route query helpers', () => {
     expect(window.history.state).toEqual({ mobileSecondary: true })
   })
 
+  it('recognises the briefing secondary view and rejects retired placeholders', () => {
+    expect(parseRouteQuery('?tab=market&view=briefing')).toEqual({
+      tab: 'market',
+      view: 'briefing',
+      symbol: '',
+      id: '',
+    })
+    expect(parseRouteQuery('?tab=market&view=emotion').view).toBe('')
+    expect(parseRouteQuery('?tab=market&view=macro').view).toBe('')
+  })
+
   it('keeps initial deep links pending until the owning view consumes them', () => {
     setPendingSecondary({ tab: 'watchlist', view: 'stock', symbol: '600114.SH', id: '' })
     expect(takePendingSecondary('history')).toBeNull()

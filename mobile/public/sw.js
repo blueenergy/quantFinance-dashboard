@@ -4,7 +4,7 @@
 //   - /m/assets/*: cache-first (content-hashed by Vite, safe to keep forever)
 //   - /api/* and everything else: untouched (always straight to the network)
 // Bump CACHE_VERSION when the shell strategy changes.
-const CACHE_VERSION = 'm-v3'
+const CACHE_VERSION = 'm-v4'
 const SHELL_CACHE = `shell-${CACHE_VERSION}`
 const ASSET_CACHE = `assets-${CACHE_VERSION}`
 const SHELL_URLS = ['/m/', '/m/index.html', '/m/manifest.webmanifest']
