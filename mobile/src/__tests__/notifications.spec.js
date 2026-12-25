@@ -15,6 +15,8 @@ describe('notification helpers', () => {
       'portfolio',
     )
     expect(resolveNotificationTab({ type: 'signal_generated', data: {} })).toBe('watchlist')
+    expect(resolveNotificationTab({ type: 'watchlist_mover', data: {} })).toBe('watchlist')
+    expect(resolveNotificationTab({ type: 'portfolio_risk', data: {} })).toBe('portfolio')
     expect(resolveNotificationTab({ type: 'daily_report' })).toBe('market')
     expect(resolveNotificationTab({ type: 'national_team' })).toBe('national-team')
   })
@@ -30,6 +32,8 @@ describe('notification helpers', () => {
 
   it('provides icons and labels per type', () => {
     expect(notificationMeta('signal_generated').label).toBe('交易信号')
+    expect(notificationMeta('watchlist_mover').label).toBe('自选异动')
+    expect(notificationMeta('portfolio_risk').label).toBe('持仓风险')
     expect(notificationMeta('unknown').label).toBe('通知')
     expect(notificationMeta('worker_timeout').icon).toBeTruthy()
   })
