@@ -1,5 +1,5 @@
 <template>
-  <div class="login-page">
+  <div class="login-page" :class="{ 'login-page-overlay': sessionExpired }">
     <div class="brand">
       <img class="brand-icon" :src="brandIcon" alt="悟空量化" />
       <h1>悟空量化</h1>
@@ -7,6 +7,7 @@
     </div>
 
     <form class="login-card" @submit.prevent="submit">
+      <div v-if="sessionExpired" class="session-notice">登录已过期，请重新登录</div>
       <div v-if="error" class="error-box">{{ error }}</div>
 
       <div class="field">
@@ -75,10 +76,14 @@ import { onMounted, reactive, ref } from 'vue'
 import { fetchCaptcha, loginWithPassword, setSession } from '../api.js'
 
 const emit = defineEmits(['login-success'])
+const props = defineProps({
+  sessionExpired: { type: Boolean, default: false },
+  initialUsername: { type: String, default: '' },
+})
 const brandIcon = `${import.meta.env.BASE_URL}icons/icon-192-v2.png`
 
 const form = reactive({
-  username: '',
+  username: props.initialUsername || '',
   password: '',
   captchaCode: '',
 })
@@ -154,6 +159,32 @@ onMounted(loadCaptcha)
   padding: calc(56px + var(--safe-top)) 24px 32px;
   display: flex;
   flex-direction: column;
+}
+
+.login-page-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  max-width: none;
+  overflow-y: auto;
+  background: var(--bg);
+  align-items: center;
+  padding-top: calc(24px + var(--safe-top));
+}
+
+.login-page-overlay > * {
+  width: 100%;
+  max-width: 392px;
+}
+
+.session-notice {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 13px;
+  text-align: center;
 }
 
 .brand {

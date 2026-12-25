@@ -1,9 +1,8 @@
 <template>
-  <LoginView v-if="!authed" @login-success="handleLoginSuccess" />
-  <div v-else class="app-shell">
+  <div v-if="authed" class="app-shell" :class="{ 'app-shell-expired': sessionExpired }">
     <main class="app-main">
       <KeepAlive>
-        <component :is="activeView" />
+        <component :is="activeView" :key="sessionEpoch" />
       </KeepAlive>
     </main>
     <nav class="tabbar" role="tablist" aria-label="主导航">
@@ -15,6 +14,7 @@
         role="tab"
         :aria-selected="tab === item.id"
         :class="{ active: tab === item.id }"
+        :disabled="sessionExpired"
         @click="switchTab(item.id)"
       >
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
@@ -27,6 +27,12 @@
       </button>
     </nav>
   </div>
+  <LoginView
+    v-if="!authed || sessionExpired"
+    :session-expired="sessionExpired"
+    :initial-username="expiredUsername"
+    @login-success="handleLoginSuccess"
+  />
 </template>
 
 <script setup>
@@ -48,7 +54,9 @@ import AssistantView from './views/AssistantView.vue'
 import MeView from './views/MeView.vue'
 import {
   fetchNavigationTabs,
+  getStoredUser,
   getToken,
+  maybeRefreshSession,
   readStorage,
   writeStorage,
 } from './api.js'
@@ -103,6 +111,9 @@ const TABS = [
 ]
 
 const authed = ref(Boolean(getToken()))
+const sessionExpired = ref(false)
+const expiredUsername = ref('')
+const sessionEpoch = ref(0)
 const visibleTabIds = ref(null)
 const storedTab = readStorage(TAB_KEY)
 const initialQueryTab = urlParam('tab')
@@ -145,7 +156,7 @@ function switchTab(id) {
 }
 
 function flushPendingNotifications() {
-  if (!authed.value || !pendingNotifications) return
+  if (!authed.value || sessionExpired.value || !pendingNotifications) return
   pendingNotifications = false
   window.dispatchEvent(new Event('mobile:open-notifications'))
 }
@@ -187,19 +198,44 @@ function handleSwMessage(event) {
   if (event?.data?.type === 'push-open' && event.data.url) applyDeepLink(event.data.url)
 }
 
+function pollUnread() {
+  if (!authed.value || sessionExpired.value) return
+  refreshUnreadCount()
+}
+
 function handleVisibilityChange() {
-  if (document.visibilityState === 'visible' && authed.value) refreshUnreadCount()
+  if (document.visibilityState === 'visible' && authed.value && !sessionExpired.value) {
+    maybeRefreshSession()
+    refreshUnreadCount()
+  }
 }
 
 function handleLoginSuccess() {
+  const wasExpired = sessionExpired.value
   authed.value = true
+  sessionExpired.value = false
+  expiredUsername.value = ''
+  if (wasExpired) sessionEpoch.value += 1
   refreshNavigation()
   refreshUnreadCount()
   nextTick(() => setTimeout(flushPendingNotifications, 0))
 }
 
+// Session expired (401 after silent refresh failed): keep the shell mounted so
+// the current tab/page is preserved underneath the login overlay.
 function handleUnauthorized() {
+  if (!authed.value) return
+  const user = getStoredUser()
+  expiredUsername.value = user?.username || ''
+  sessionExpired.value = true
+  visibleTabIds.value = null
+  setUnreadCount(0)
+}
+
+function handleLoggedOut() {
   authed.value = false
+  sessionExpired.value = false
+  expiredUsername.value = ''
   visibleTabIds.value = null
   pendingNotifications = false
   setUnreadCount(0)
@@ -207,24 +243,27 @@ function handleUnauthorized() {
 
 onMounted(() => {
   window.addEventListener('mobile:unauthorized', handleUnauthorized)
+  window.addEventListener('mobile:logged-out', handleLoggedOut)
   window.addEventListener('mobile:navigate-tab', handleNavigateTab)
-  window.addEventListener('mobile:notifications-changed', refreshUnreadCount)
+  window.addEventListener('mobile:notifications-changed', pollUnread)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', handleSwMessage)
   }
   if (urlParam('tab') || urlParam('view')) cleanUrlQuery()
   if (authed.value) {
+    maybeRefreshSession()
     refreshNavigation()
     refreshUnreadCount()
     nextTick(() => setTimeout(flushPendingNotifications, 0))
   }
-  unreadTimer = setInterval(refreshUnreadCount, UNREAD_POLL_MS)
+  unreadTimer = setInterval(pollUnread, UNREAD_POLL_MS)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('mobile:unauthorized', handleUnauthorized)
+  window.removeEventListener('mobile:logged-out', handleLoggedOut)
   window.removeEventListener('mobile:navigate-tab', handleNavigateTab)
-  window.removeEventListener('mobile:notifications-changed', refreshUnreadCount)
+  window.removeEventListener('mobile:notifications-changed', pollUnread)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.removeEventListener('message', handleSwMessage)

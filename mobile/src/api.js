@@ -1,11 +1,14 @@
 /**
  * Mobile API client — talks to the same /api gateway as the desktop dashboard.
  * Auth uses the same localStorage keys ('access_token' / 'user_info') so the
- * session is shared on the same device+origin.
+ * session is shared on the same device+origin. The refresh token lives in
+ * localStorage('refresh_token') and is rotated by POST /api/auth/refresh.
  */
 import { parseSseLine, splitSseBuffer } from '../../src/utils/assistantSse.js'
 
 const API_BASE = String(import.meta.env.VITE_API_BASE || '/api').replace(/\/+$/, '')
+const REFRESH_TOKEN_KEY = 'refresh_token'
+const PROACTIVE_REFRESH_THRESHOLD_SECONDS = 30 * 60
 
 export class ApiError extends Error {
   constructor(message, status = 0) {
@@ -43,6 +46,10 @@ export function getToken() {
   return readStorage('access_token')
 }
 
+export function getRefreshToken() {
+  return readStorage(REFRESH_TOKEN_KEY)
+}
+
 export function getStoredUser() {
   try {
     return JSON.parse(readStorage('user_info') || 'null')
@@ -55,19 +62,122 @@ export function setSession(authData) {
   if (!authData?.access_token) return
   writeStorage('access_token', authData.access_token)
   writeStorage('user_info', JSON.stringify(authData.user || null))
+  if (authData.refresh_token) writeStorage(REFRESH_TOKEN_KEY, authData.refresh_token)
+}
+
+export function clearTokens() {
+  removeStorage('access_token')
+  removeStorage(REFRESH_TOKEN_KEY)
 }
 
 export function clearSession() {
-  removeStorage('access_token')
+  clearTokens()
   removeStorage('user_info')
+}
+
+export function getTokenExpiresAt(token = getToken()) {
+  if (!token) return null
+  try {
+    const parts = String(token).split('.')
+    if (parts.length !== 3) return null
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4)
+    const payload = JSON.parse(atob(padded))
+    const exp = Number(payload?.exp)
+    return Number.isFinite(exp) ? exp * 1000 : null
+  } catch {
+    return null
+  }
 }
 
 function notifyUnauthorized() {
   try {
-    window.dispatchEvent(new Event('mobile:unauthorized'))
+    window.dispatchEvent(new CustomEvent('mobile:unauthorized'))
   } catch {
     // ignore
   }
+}
+
+let refreshInFlight = null
+
+async function performRefresh(failedToken) {
+  // Another tab / earlier request may already have rotated the session.
+  const current = getToken()
+  if (failedToken && current && current !== failedToken) return true
+  const refreshToken = getRefreshToken()
+  if (!refreshToken) {
+    clearTokens()
+    return false
+  }
+  let response
+  try {
+    response = await fetch(`${API_BASE}/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    })
+  } catch {
+    // Network failure: keep the refresh token so a later attempt can succeed.
+    return false
+  }
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 400) clearTokens()
+    return false
+  }
+  let data = null
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+  if (!data?.access_token) return false
+  setSession(data)
+  return true
+}
+
+/** Single-flight refresh: rotates refresh token and stores the new pair. */
+export async function refreshSession(failedToken = null) {
+  if (!refreshInFlight) {
+    refreshInFlight = performRefresh(failedToken).finally(() => {
+      refreshInFlight = null
+    })
+  }
+  return refreshInFlight
+}
+
+/** Sliding renewal: refresh proactively when access token is close to expiry. */
+export async function maybeRefreshSession(thresholdSeconds = PROACTIVE_REFRESH_THRESHOLD_SECONDS) {
+  const token = getToken()
+  if (!token || !getRefreshToken()) return false
+  const expiresAt = getTokenExpiresAt(token)
+  if (!expiresAt) return false
+  if (expiresAt - Date.now() > thresholdSeconds * 1000) return false
+  const ok = await refreshSession(token)
+  if (!ok && !getRefreshToken() && getToken()) {
+    clearTokens()
+    notifyUnauthorized()
+  }
+  return ok
+}
+
+/** Best-effort server-side revocation for explicit logout. */
+export async function revokeRefreshToken() {
+  const refreshToken = getRefreshToken()
+  if (!refreshToken) return
+  try {
+    await fetch(`${API_BASE}/auth/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      keepalive: true,
+    })
+  } catch {
+    // Best-effort; client-side clearSession still runs.
+  }
+}
+
+function isAuthEndpoint(path) {
+  return String(path || '').startsWith('/auth/')
 }
 
 export function buildUrl(path, params) {
@@ -84,7 +194,10 @@ export function buildUrl(path, params) {
   return url
 }
 
-export async function apiRequest(path, { method = 'GET', params = null, body = undefined, signal } = {}) {
+export async function apiRequest(
+  path,
+  { method = 'GET', params = null, body = undefined, signal, _retried = false } = {},
+) {
   const headers = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -113,8 +226,13 @@ export async function apiRequest(path, { method = 'GET', params = null, body = u
   if (!response.ok) {
     const detail = payload?.detail ?? payload?.message ?? payload?.error
     const message = typeof detail === 'string' && detail.trim() ? detail : `请求失败 (${response.status})`
-    if (response.status === 401) {
-      clearSession()
+    if (response.status === 401 && !isAuthEndpoint(path)) {
+      if (!_retried && (await refreshSession(token))) {
+        return apiRequest(path, { method, params, body, signal, _retried: true })
+      }
+      // Auth failures already cleared tokens; transient refresh failures (network/5xx)
+      // keep refresh_token so a later reload/retry can still renew the session.
+      if (!getRefreshToken()) clearTokens()
       notifyUnauthorized()
     }
     throw new ApiError(message, response.status)
@@ -286,7 +404,13 @@ export function fetchAssistantStatus() {
  * Stream an assistant reply from POST /api/assistant/chat/stream.
  * Events: conv_id, msg_id, conv_title, token (content), error, done, [DONE].
  */
-export async function streamAssistantChat({ message, conversationId = null, signal, onEvent } = {}) {
+export async function streamAssistantChat({
+  message,
+  conversationId = null,
+  signal,
+  onEvent,
+  _retried = false,
+} = {}) {
   const token = getToken()
   const clientTimeZone =
     typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function'
@@ -331,7 +455,10 @@ export async function streamAssistantChat({ message, conversationId = null, sign
       }
     }
     if (response.status === 401) {
-      clearSession()
+      if (!_retried && (await refreshSession(token))) {
+        return streamAssistantChat({ message, conversationId, signal, onEvent, _retried: true })
+      }
+      if (!getRefreshToken()) clearTokens()
       notifyUnauthorized()
     }
     throw new ApiError(

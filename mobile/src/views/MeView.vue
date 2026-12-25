@@ -180,6 +180,7 @@ import {
   fetchPushConfig,
   getStoredUser,
   registerPushSubscription,
+  revokeRefreshToken,
   sendTestPush,
   unregisterPushSubscription,
   updateNotificationSettings,
@@ -345,8 +346,9 @@ async function logout() {
   } catch {
     // Best-effort cleanup; logout must always succeed.
   }
+  await revokeRefreshToken()
   clearSession()
-  window.dispatchEvent(new Event('mobile:unauthorized'))
+  window.dispatchEvent(new Event('mobile:logged-out'))
 }
 
 function handleOpenNotifications() {
