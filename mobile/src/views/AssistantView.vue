@@ -1,17 +1,34 @@
 <template>
-  <div class="chat-page">
+  <AssistantHistoryView
+    v-if="showHistory"
+    :active-id="conversationId || ''"
+    @back="closeHistory"
+    @select="selectConversation"
+    @deleted="handleConversationDeleted"
+  />
+
+  <div v-else class="chat-page">
     <div class="chat-head">
       <div class="chat-title-wrap">
         <h1>问答</h1>
         <p class="page-sub">{{ convTitle || '问你的量化系统' }}</p>
       </div>
-      <button type="button" class="btn-ghost" :disabled="streaming" @click="newConversation">新对话</button>
+      <div class="chat-actions">
+        <button type="button" class="btn-ghost" :disabled="loadingConversation" @click="openHistory">
+          历史
+        </button>
+        <button type="button" class="btn-ghost" :disabled="streaming" @click="newConversation">
+          新对话
+        </button>
+      </div>
     </div>
 
     <div v-if="unavailable" class="assistant-unavailable">{{ unavailableMessage }}</div>
+    <div v-if="convError" class="error-box chat-error">{{ convError }}</div>
+    <div v-if="loadingConversation" class="notice chat-notice">会话加载中…</div>
 
     <div ref="scrollRef" class="chat-list">
-      <div v-if="!messages.length" class="chat-empty">
+      <div v-if="!messages.length && !loadingConversation" class="chat-empty">
         <p>可以直接问你的量化系统，例如：</p>
         <div class="suggest-list">
           <button
@@ -42,18 +59,39 @@
         rows="1"
         placeholder="输入问题..."
         enterkeyhint="send"
-        :disabled="streaming || unavailable"
+        :disabled="streaming || unavailable || loadingConversation"
         @keydown.enter.exact.prevent="send"
       ></textarea>
       <button v-if="streaming" type="button" class="btn" @click="stop">停止</button>
-      <button v-else type="submit" class="btn btn-primary" :disabled="!input.trim() || unavailable">发送</button>
+      <button
+        v-else
+        type="submit"
+        class="btn btn-primary"
+        :disabled="!input.trim() || unavailable || loadingConversation"
+      >
+        发送
+      </button>
     </form>
   </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onActivated, ref } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { fetchAssistantStatus, streamAssistantChat } from '../api.js'
+import AssistantHistoryView from '../features/assistant/AssistantHistoryView.vue'
+import {
+  fetchAssistantActiveConversation,
+  fetchAssistantConversation,
+  setAssistantActiveConversation,
+} from '../features/assistant/api.js'
+import { mapConversationDetail } from '../features/assistant/history.js'
+import {
+  dismissSecondaryHistory,
+  parseRouteQuery,
+  pendingSecondary,
+  pushSecondaryHistory,
+  takePendingSecondary,
+} from '../utils/route.js'
 
 const SUGGESTIONS = [
   '今天大盘怎么看？',
@@ -69,6 +107,11 @@ const convTitle = ref('')
 const scrollRef = ref(null)
 let abortController = null
 const assistantStatus = ref(null)
+
+const showHistory = ref(false)
+const convError = ref('')
+const loadingConversation = ref(false)
+let restoreAttempted = false
 
 const suggestions = SUGGESTIONS
 
@@ -97,10 +140,110 @@ function scrollToBottom() {
   })
 }
 
+async function loadConversation(id, fallbackTitle = '') {
+  if (!id) return false
+  if (streaming.value) stop()
+  loadingConversation.value = true
+  convError.value = ''
+  try {
+    const detail = await fetchAssistantConversation(id)
+    const mapped = mapConversationDetail(detail, id, fallbackTitle)
+    conversationId.value = mapped.id || id
+    convTitle.value = mapped.title || fallbackTitle || ''
+    messages.value = mapped.messages
+    input.value = ''
+    restoreAttempted = true
+    scrollToBottom()
+    void setAssistantActiveConversation(conversationId.value).catch(() => {})
+    return true
+  } catch (err) {
+    convError.value = err?.message || '会话加载失败'
+    return false
+  } finally {
+    loadingConversation.value = false
+  }
+}
+
+async function maybeRestoreActive() {
+  if (restoreAttempted || messages.value.length || conversationId.value || streaming.value) return
+  restoreAttempted = true
+  let active = null
+  try {
+    active = await fetchAssistantActiveConversation()
+  } catch {
+    return // transient failure: keep normal new-chat entry
+  }
+  if (messages.value.length || conversationId.value || streaming.value) return
+  const cid = String(active?.conversation_id || '').trim()
+  if (!cid) return
+  await loadConversation(cid)
+}
+
+function handlePendingRoute() {
+  const route = takePendingSecondary('history')
+  if (!route) return
+  if (route.id) {
+    restoreAttempted = true
+    showHistory.value = false
+    void loadConversation(route.id)
+  } else {
+    showHistory.value = true
+  }
+}
+
+function openHistory() {
+  if (showHistory.value) return
+  if (streaming.value) stop()
+  convError.value = ''
+  showHistory.value = true
+  pushSecondaryHistory({ tab: 'assistant', view: 'history' })
+}
+
+function closeHistory() {
+  if (!showHistory.value) return
+  showHistory.value = false
+  if (!dismissSecondaryHistory()) {
+    // Initial deep link: the URL was already cleaned by App.vue.
+    void maybeRestoreActive()
+  }
+}
+
+async function selectConversation(conv) {
+  if (!conv?.id) return
+  showHistory.value = false
+  dismissSecondaryHistory()
+  await loadConversation(conv.id, conv.title || '')
+}
+
+function handleConversationDeleted(id) {
+  if (!id || conversationId.value !== id) return
+  stop()
+  messages.value = []
+  conversationId.value = null
+  convTitle.value = ''
+  input.value = ''
+  convError.value = ''
+  restoreAttempted = true
+}
+
+function handlePopState() {
+  const route = parseRouteQuery(window.location.search)
+  if (route.view === 'history') {
+    if (!showHistory.value) showHistory.value = true
+    return
+  }
+  if (showHistory.value) {
+    showHistory.value = false
+    void maybeRestoreActive()
+  }
+}
+
 async function send() {
   const text = input.value.trim()
-  if (!text || streaming.value || unavailable.value) return
+  if (!text || streaming.value || unavailable.value || loadingConversation.value) return
   input.value = ''
+  convError.value = ''
+  restoreAttempted = true
   messages.value.push({ role: 'user', content: text })
   messages.value.push({ role: 'assistant', content: '', error: '' })
   const assistantMsg = messages.value[messages.value.length - 1]
@@ -155,6 +298,8 @@ function newConversation() {
   conversationId.value = null
   convTitle.value = ''
   input.value = ''
+  convError.value = ''
+  restoreAttempted = true
 }
 
 function askSuggestion(text) {
@@ -162,9 +307,25 @@ function askSuggestion(text) {
   send()
 }
 
+watch(pendingSecondary, (route) => {
+  if (route?.view !== 'history') return
+  handlePendingRoute()
+  if (!showHistory.value) void maybeRestoreActive()
+})
+
+onMounted(() => {
+  window.addEventListener('popstate', handlePopState)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('popstate', handlePopState)
+})
+
 onActivated(() => {
   scrollToBottom()
   loadStatus()
+  handlePendingRoute()
+  if (!showHistory.value) void maybeRestoreActive()
 })
 </script>
 
@@ -180,6 +341,7 @@ onActivated(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 12px 16px 8px;
   flex-shrink: 0;
 }
@@ -196,6 +358,13 @@ onActivated(() => {
 
 .chat-title-wrap {
   min-width: 0;
+  flex: 1;
+}
+
+.chat-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .assistant-unavailable {
@@ -205,6 +374,14 @@ onActivated(() => {
   background: var(--warn-soft);
   color: var(--warn);
   font-size: 13px;
+}
+
+.chat-error {
+  margin: 0 16px 8px;
+}
+
+.chat-notice {
+  margin: 0 16px 8px;
 }
 
 .chat-list {

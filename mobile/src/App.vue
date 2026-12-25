@@ -62,16 +62,18 @@ import {
 } from './api.js'
 import { filterVisibleTabs, resolveActiveTabId } from './utils/navigation.js'
 import { refreshUnreadCount, setUnreadCount, unreadCount } from './utils/notificationsStore.js'
+import {
+  SECONDARY_VIEW_TABS,
+  parseRouteQuery,
+  setPendingSecondary,
+} from './utils/route.js'
 
 const TAB_KEY = 'mobile_active_tab_v1'
 const UNREAD_POLL_MS = 60000
 
-function urlParam(name) {
-  try {
-    return new URLSearchParams(window.location.search).get(name) || ''
-  } catch {
-    return ''
-  }
+function routeTab(route) {
+  if (route?.view && SECONDARY_VIEW_TABS[route.view]) return SECONDARY_VIEW_TABS[route.view]
+  return route?.tab || ''
 }
 
 // `modules`: entitlement keys from /api/user/navigation-tabs (any one wins).
@@ -116,18 +118,22 @@ const expiredUsername = ref('')
 const sessionEpoch = ref(0)
 const visibleTabIds = ref(null)
 const storedTab = readStorage(TAB_KEY)
-const initialQueryTab = urlParam('tab')
+const initialRoute = parseRouteQuery(window.location.search)
+const initialTab = routeTab(initialRoute)
 const preferredTab = ref(
-  TABS.some((item) => item.id === initialQueryTab)
-    ? initialQueryTab
+  TABS.some((item) => item.id === initialTab)
+    ? initialTab
     : TABS.some((item) => item.id === storedTab)
       ? storedTab
       : 'market',
 )
-let pendingNotifications = urlParam('view') === 'notifications'
-if (pendingNotifications) {
+let pendingNotifications = initialRoute.view === 'notifications'
+if (initialRoute.view === 'notifications') {
   preferredTab.value = 'me'
   writeStorage(TAB_KEY, 'me')
+} else if (initialRoute.view) {
+  setPendingSecondary(initialRoute)
+  if (preferredTab.value === routeTab(initialRoute)) writeStorage(TAB_KEY, preferredTab.value)
 }
 let unreadTimer = null
 const visibleTabs = computed(() => filterVisibleTabs(TABS, visibleTabIds.value))
@@ -164,16 +170,26 @@ function flushPendingNotifications() {
 function applyDeepLink(rawUrl) {
   try {
     const url = new URL(rawUrl, window.location.origin)
-    const tabId = url.searchParams.get('tab') || ''
-    if (TABS.some((item) => item.id === tabId)) {
-      preferredTab.value = tabId
-      writeStorage(TAB_KEY, tabId)
-    }
-    if (url.searchParams.get('view') === 'notifications') {
+    const route = parseRouteQuery(url.search)
+    if (route.view === 'notifications') {
       preferredTab.value = 'me'
       writeStorage(TAB_KEY, 'me')
       pendingNotifications = true
       nextTick(() => setTimeout(flushPendingNotifications, 0))
+      return
+    }
+    if (route.view) {
+      const targetTab = routeTab(route)
+      if (TABS.some((item) => item.id === targetTab)) {
+        preferredTab.value = targetTab
+        writeStorage(TAB_KEY, targetTab)
+      }
+      setPendingSecondary(route)
+      return
+    }
+    if (route.tab && TABS.some((item) => item.id === route.tab)) {
+      preferredTab.value = route.tab
+      writeStorage(TAB_KEY, route.tab)
     }
   } catch {
     // Ignore malformed deep links.
@@ -215,7 +231,20 @@ function handleLoginSuccess() {
   authed.value = true
   sessionExpired.value = false
   expiredUsername.value = ''
-  if (wasExpired) sessionEpoch.value += 1
+  if (wasExpired) {
+    // The current tab/route was kept under the login overlay; restore a
+    // secondary page from the URL after the view remounts.
+    const route = parseRouteQuery(window.location.search)
+    if (route.view === 'notifications') {
+      preferredTab.value = 'me'
+      pendingNotifications = true
+    } else if (route.view) {
+      setPendingSecondary(route)
+      const targetTab = routeTab(route)
+      if (TABS.some((item) => item.id === targetTab)) preferredTab.value = targetTab
+    }
+    sessionEpoch.value += 1
+  }
   refreshNavigation()
   refreshUnreadCount()
   nextTick(() => setTimeout(flushPendingNotifications, 0))
@@ -238,6 +267,7 @@ function handleLoggedOut() {
   expiredUsername.value = ''
   visibleTabIds.value = null
   pendingNotifications = false
+  setPendingSecondary(null)
   setUnreadCount(0)
 }
 
@@ -250,7 +280,9 @@ onMounted(() => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', handleSwMessage)
   }
-  if (urlParam('tab') || urlParam('view')) cleanUrlQuery()
+  if (initialRoute.tab || initialRoute.view || initialRoute.symbol || initialRoute.id) {
+    cleanUrlQuery()
+  }
   if (authed.value) {
     maybeRefreshSession()
     refreshNavigation()
