@@ -4,7 +4,7 @@
 //   - /m/assets/*: cache-first (content-hashed by Vite, safe to keep forever)
 //   - /api/* and everything else: untouched (always straight to the network)
 // Bump CACHE_VERSION when the shell strategy changes.
-const CACHE_VERSION = 'm-v1'
+const CACHE_VERSION = 'm-v2'
 const SHELL_CACHE = `shell-${CACHE_VERSION}`
 const ASSET_CACHE = `assets-${CACHE_VERSION}`
 const SHELL_URLS = ['/m/', '/m/index.html', '/m/manifest.webmanifest']
@@ -92,5 +92,67 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cached)
       return cached || network
     }),
+  )
+})
+
+// ── Web Push ─────────────────────────────────────────────────────────────
+self.addEventListener('push', (event) => {
+  let payload = {}
+  try {
+    payload = event.data ? event.data.json() : {}
+  } catch {
+    try {
+      payload = { body: event.data ? event.data.text() : '' }
+    } catch {
+      payload = {}
+    }
+  }
+  const title = payload.title || '悟空量化'
+  const options = {
+    body: payload.body || '',
+    icon: '/m/icons/icon-192.png',
+    badge: '/m/icons/icon-192.png',
+    data: {
+      url: payload.url || '/m/?tab=me&view=notifications',
+      notification_id: payload.notification_id || null,
+      type: payload.type || null,
+    },
+  }
+  if (payload.notification_id) options.tag = `notif-${payload.notification_id}`
+  event.waitUntil(self.registration.showNotification(title, options))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const rawUrl = event.notification.data?.url || '/m/'
+  let targetUrl = '/m/'
+  try {
+    const parsed = new URL(rawUrl, self.location.origin)
+    if (parsed.origin === self.location.origin && parsed.pathname.startsWith('/m/')) {
+      targetUrl = `${parsed.pathname}${parsed.search}${parsed.hash}`
+    }
+  } catch {
+    targetUrl = '/m/'
+  }
+
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          try {
+            const url = new URL(client.url)
+            if (url.origin === self.location.origin && url.pathname.startsWith('/m/')) {
+              return client.focus().then(() => {
+                client.postMessage({ type: 'push-open', url: targetUrl })
+                return undefined
+              })
+            }
+          } catch {
+            // ignore malformed client URLs
+          }
+        }
+        return self.clients.openWindow(targetUrl)
+      }),
   )
 })

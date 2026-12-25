@@ -21,13 +21,16 @@
           <path :d="item.icon" fill="currentColor" />
         </svg>
         <span>{{ item.label }}</span>
+        <span v-if="item.id === 'me' && unreadCount > 0" class="tab-badge">
+          {{ unreadCount > 99 ? '99+' : unreadCount }}
+        </span>
       </button>
     </nav>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   mdiAccountCircleOutline,
   mdiBankOutline,
@@ -50,8 +53,18 @@ import {
   writeStorage,
 } from './api.js'
 import { filterVisibleTabs, resolveActiveTabId } from './utils/navigation.js'
+import { refreshUnreadCount, setUnreadCount, unreadCount } from './utils/notificationsStore.js'
 
 const TAB_KEY = 'mobile_active_tab_v1'
+const UNREAD_POLL_MS = 60000
+
+function urlParam(name) {
+  try {
+    return new URLSearchParams(window.location.search).get(name) || ''
+  } catch {
+    return ''
+  }
+}
 
 // `modules`: entitlement keys from /api/user/navigation-tabs (any one wins).
 // Tabs without `modules`: 问答 is gated by DSH status inside the view;
@@ -92,7 +105,20 @@ const TABS = [
 const authed = ref(Boolean(getToken()))
 const visibleTabIds = ref(null)
 const storedTab = readStorage(TAB_KEY)
-const preferredTab = ref(TABS.some((item) => item.id === storedTab) ? storedTab : 'market')
+const initialQueryTab = urlParam('tab')
+const preferredTab = ref(
+  TABS.some((item) => item.id === initialQueryTab)
+    ? initialQueryTab
+    : TABS.some((item) => item.id === storedTab)
+      ? storedTab
+      : 'market',
+)
+let pendingNotifications = urlParam('view') === 'notifications'
+if (pendingNotifications) {
+  preferredTab.value = 'me'
+  writeStorage(TAB_KEY, 'me')
+}
+let unreadTimer = null
 const visibleTabs = computed(() => filterVisibleTabs(TABS, visibleTabIds.value))
 const tab = computed(() => resolveActiveTabId(visibleTabs.value, preferredTab.value))
 const activeView = computed(
@@ -118,19 +144,91 @@ function switchTab(id) {
   writeStorage(TAB_KEY, id)
 }
 
+function flushPendingNotifications() {
+  if (!authed.value || !pendingNotifications) return
+  pendingNotifications = false
+  window.dispatchEvent(new Event('mobile:open-notifications'))
+}
+
+function applyDeepLink(rawUrl) {
+  try {
+    const url = new URL(rawUrl, window.location.origin)
+    const tabId = url.searchParams.get('tab') || ''
+    if (TABS.some((item) => item.id === tabId)) {
+      preferredTab.value = tabId
+      writeStorage(TAB_KEY, tabId)
+    }
+    if (url.searchParams.get('view') === 'notifications') {
+      preferredTab.value = 'me'
+      writeStorage(TAB_KEY, 'me')
+      pendingNotifications = true
+      nextTick(() => setTimeout(flushPendingNotifications, 0))
+    }
+  } catch {
+    // Ignore malformed deep links.
+  }
+}
+
+function cleanUrlQuery() {
+  try {
+    if (!window.location.search) return
+    window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`)
+  } catch {
+    // ignore
+  }
+}
+
+function handleNavigateTab(event) {
+  const id = event?.detail?.tab
+  if (id) switchTab(id)
+}
+
+function handleSwMessage(event) {
+  if (event?.data?.type === 'push-open' && event.data.url) applyDeepLink(event.data.url)
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible' && authed.value) refreshUnreadCount()
+}
+
 function handleLoginSuccess() {
   authed.value = true
   refreshNavigation()
+  refreshUnreadCount()
+  nextTick(() => setTimeout(flushPendingNotifications, 0))
 }
 
 function handleUnauthorized() {
   authed.value = false
   visibleTabIds.value = null
+  pendingNotifications = false
+  setUnreadCount(0)
 }
 
 onMounted(() => {
   window.addEventListener('mobile:unauthorized', handleUnauthorized)
-  if (authed.value) refreshNavigation()
+  window.addEventListener('mobile:navigate-tab', handleNavigateTab)
+  window.addEventListener('mobile:notifications-changed', refreshUnreadCount)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', handleSwMessage)
+  }
+  if (urlParam('tab') || urlParam('view')) cleanUrlQuery()
+  if (authed.value) {
+    refreshNavigation()
+    refreshUnreadCount()
+    nextTick(() => setTimeout(flushPendingNotifications, 0))
+  }
+  unreadTimer = setInterval(refreshUnreadCount, UNREAD_POLL_MS)
 })
-onBeforeUnmount(() => window.removeEventListener('mobile:unauthorized', handleUnauthorized))
+onBeforeUnmount(() => {
+  window.removeEventListener('mobile:unauthorized', handleUnauthorized)
+  window.removeEventListener('mobile:navigate-tab', handleNavigateTab)
+  window.removeEventListener('mobile:notifications-changed', refreshUnreadCount)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.removeEventListener('message', handleSwMessage)
+  }
+  if (unreadTimer) clearInterval(unreadTimer)
+})
 </script>

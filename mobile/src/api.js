@@ -148,6 +148,65 @@ export function loginWithPassword({ username, password, captchaId, captchaCode }
   })
 }
 
+// ── Notifications ───────────────────────────────────────────────────────
+export async function fetchNotifications({ unreadOnly = false, limit = 50 } = {}) {
+  const body = await apiRequest('/notifications', {
+    params: {
+      unread_only: unreadOnly ? 'true' : undefined,
+      limit,
+    },
+  })
+  const data = body?.data || {}
+  return {
+    notifications: Array.isArray(data.notifications) ? data.notifications : [],
+    unreadCount: Number(data.unread_count || 0),
+  }
+}
+
+export function markNotificationRead(notificationId) {
+  return apiRequest(`/notifications/${encodeURIComponent(notificationId)}/read`, {
+    method: 'POST',
+  })
+}
+
+export function markAllNotificationsRead() {
+  return apiRequest('/notifications/read-all', { method: 'POST' })
+}
+
+export function deleteNotification(notificationId) {
+  return apiRequest(`/notifications/${encodeURIComponent(notificationId)}`, {
+    method: 'DELETE',
+  })
+}
+
+// ── Notification settings & Web Push ────────────────────────────────────
+export async function fetchNotificationSettings() {
+  const body = await apiRequest('/notifications/settings')
+  return body?.data || {}
+}
+
+export async function updateNotificationSettings(patch) {
+  const body = await apiRequest('/notifications/settings', { method: 'PUT', body: patch })
+  return body?.data || {}
+}
+
+export async function fetchPushConfig() {
+  const body = await apiRequest('/push/config')
+  return body?.data || { available: false, public_key: null, subscription_count: 0 }
+}
+
+export function registerPushSubscription(subscription) {
+  return apiRequest('/push/subscriptions', { method: 'POST', body: subscription })
+}
+
+export function unregisterPushSubscription(endpoint) {
+  return apiRequest('/push/unsubscribe', { method: 'POST', body: { endpoint } })
+}
+
+export function sendTestPush() {
+  return apiRequest('/push/test', { method: 'POST' })
+}
+
 // ── Navigation / module entitlements ────────────────────────────────────
 export async function fetchNavigationTabs() {
   const body = await apiRequest('/user/navigation-tabs')
