@@ -158,7 +158,7 @@ export function fetchMarketRegimeAnalysisLatest() {
 }
 
 export function fetchMarketAnalysisSummary() {
-  return apiRequest('/market/market-analysis/summary')
+  return apiRequest('/market-analysis/summary')
 }
 
 // ── Watchlist ───────────────────────────────────────────────────────────
