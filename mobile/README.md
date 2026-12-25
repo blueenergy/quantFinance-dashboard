@@ -56,8 +56,10 @@ npx vitest --run mobile/src/__tests__
 8. **深链统一**：`?tab=&view=&symbol=&id=`，push payload 与页面 URL 用同一套 schema；
    加二级页前先上最小路由（vue-router hash 或自写页面栈），不要继续堆 `v-if` 切页。
 9. **写操作分级**：低风险幂等写可做（乐观更新 + 失败回滚）；影响资金/策略的写不在手机做。
-10. **会话**：JWT 默认 8h；滑动续期 / refresh token / 401 保留当前页引导重登是后续
-    优先项（见 vault 设计原则笔记「会话与登录摩擦」与 auth 方案节）。
+10. **会话**：JWT access 8h + 可轮换 refresh token（30 天，存 `localStorage['refresh_token']`）。
+    401 先静默 `POST /api/auth/refresh` 并重试一次（只自动重试幂等请求），失败才在**不卸载当前页**
+    的前提下弹出登录浮层（保留 tab/路由，重登后回到原页重载数据）。并发 401 共享一次刷新；
+    刷新网络/5xx 失败时保留 refresh token 供后续重试；登出调 `POST /api/auth/logout` 撤销。
 11. **缓存更新**：改静态资源结构或图标时 bump `mobile/public/sw.js` 的 `CACHE_VERSION`；
     iOS 主屏图标要换文件名（`-v2`）。不要把数据缓存押在 SW 上（iOS 会回收）。
 12. **代码按 feature 拆**：新增功能放 `src/features/<name>/{api.js, View.vue, components/}`，
