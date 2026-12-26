@@ -213,6 +213,11 @@ function handleNavigateTab(event) {
 
 function handleSwMessage(event) {
   if (event?.data?.type === 'push-open' && event.data.url) applyDeepLink(event.data.url)
+  if (event?.data?.type === 'sw-updated') {
+    // A new service worker has activated and old caches were purged. Reload
+    // once so a standalone PWA does not stay on an old JS bundle for hours.
+    window.location.reload()
+  }
 }
 
 function pollUnread() {

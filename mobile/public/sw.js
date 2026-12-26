@@ -4,7 +4,7 @@
 //   - /m/assets/*: cache-first (content-hashed by Vite, safe to keep forever)
 //   - /api/* and everything else: untouched (always straight to the network)
 // Bump CACHE_VERSION when the shell strategy changes.
-const CACHE_VERSION = 'm-v4'
+const CACHE_VERSION = 'm-v5'
 const SHELL_CACHE = `shell-${CACHE_VERSION}`
 const ASSET_CACHE = `assets-${CACHE_VERSION}`
 const SHELL_URLS = ['/m/', '/m/index.html', '/m/manifest.webmanifest']
@@ -28,6 +28,17 @@ self.addEventListener('activate', (event) => {
             .filter((key) => key !== SHELL_CACHE && key !== ASSET_CACHE)
             .map((key) => caches.delete(key)),
         ),
+      )
+      .then(() =>
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+          for (const client of clients) {
+            try {
+              client.postMessage({ type: 'sw-updated', version: CACHE_VERSION })
+            } catch {
+              // ignore
+            }
+          }
+        }),
       )
       .then(() => self.clients.claim()),
   )
