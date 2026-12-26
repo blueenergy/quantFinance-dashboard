@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createManualSignal, fetchTradeHistoryBySymbol } from '../api.js'
+import { createManualSignal, fetchAccountLineageHoldings, fetchTradeHistoryBySymbol } from '../api.js'
 
 function jsonResponse(body, status = 200) {
   return {
@@ -130,6 +130,31 @@ describe('fetchTradeHistoryBySymbol', () => {
     expect(calls).toEqual([
       {
         url: '/api/trade-executions/symbol/600114.SH?limit=50',
+        auth: 'Bearer token-1',
+      },
+    ])
+  })
+})
+
+
+describe('fetchAccountLineageHoldings', () => {
+  it('requests lineage holdings for the selected securities account', async () => {
+    localStorage.setItem('access_token', 'token-1')
+    const calls = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        calls.push({ url: String(url), auth: options.headers?.Authorization })
+        return jsonResponse({ success: true, data: { holdings: [{ symbol: '600114.SH' }] } })
+      }),
+    )
+
+    const rows = await fetchAccountLineageHoldings('acc-1')
+
+    expect(rows).toEqual([{ symbol: '600114.SH' }])
+    expect(calls).toEqual([
+      {
+        url: '/api/portfolio-plans/account-lineage-holdings?securities_account_id=acc-1',
         auth: 'Bearer token-1',
       },
     ])

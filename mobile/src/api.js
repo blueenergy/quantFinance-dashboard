@@ -382,6 +382,17 @@ export async function fetchTraderEquity(accountId) {
   return Array.isArray(body?.data) ? body.data : []
 }
 
+export async function fetchAccountLineageHoldings(accountId) {
+  if (!accountId) return []
+  const body = await apiRequest('/portfolio-plans/account-lineage-holdings', {
+    params: { securities_account_id: accountId },
+  })
+  if (body?.success === false) {
+    throw new ApiError(body?.message || body?.detail || '加载策略组合持仓失败', 0)
+  }
+  return Array.isArray(body?.data?.holdings) ? body.data.holdings : []
+}
+
 export async function fetchTradeHistoryBySymbol(symbol, { limit = 50 } = {}) {
   const body = await apiRequest(`/trade-executions/symbol/${encodeURIComponent(symbol)}`, {
     params: { limit },

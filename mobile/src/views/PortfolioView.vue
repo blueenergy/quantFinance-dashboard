@@ -17,6 +17,27 @@
     <div v-if="notice" class="notice">{{ notice }}</div>
     <div v-if="error" class="error-box">{{ error }}</div>
 
+    <div class="holding-view-switch" role="tablist" aria-label="持仓展示方式">
+      <button
+        type="button"
+        class="chip holding-view-tab"
+        :class="{ 'chip-primary': holdingView === 'account' }"
+        data-test="holding-view-account"
+        @click="setHoldingView('account')"
+      >
+        账户持仓
+      </button>
+      <button
+        type="button"
+        class="chip holding-view-tab"
+        :class="{ 'chip-primary': holdingView === 'strategies' }"
+        data-test="holding-view-strategies"
+        @click="setHoldingView('strategies')"
+      >
+        按策略组合
+      </button>
+    </div>
+
     <div v-if="accounts.length" class="account-chips">
       <button
         v-for="acc in accounts"
@@ -140,7 +161,7 @@
       </section>
 
       <!-- 持仓明细 -->
-      <section class="card">
+      <section v-if="holdingView === 'account'" class="card">
         <div class="card-title">
           <span>持仓明细</span>
           <span class="chip">{{ positions.length }} 只</span>
@@ -184,6 +205,57 @@
           </div>
         </div>
       </section>
+
+      <section v-if="holdingView === 'strategies'" class="card" data-test="strategy-holdings">
+        <div class="card-title">
+          <span>策略组合持仓</span>
+          <span class="chip">{{ strategyGroups.length }} 组</span>
+        </div>
+        <div v-if="strategyLoading" class="strategy-loading">
+          <div class="skeleton" />
+          <div class="skeleton" style="width: 70%" />
+        </div>
+        <div v-else-if="strategyError" class="error-box strategy-error">
+          {{ strategyError }}
+          <button type="button" class="btn" @click="loadLineageHoldings(selectedId)">
+            重试
+          </button>
+        </div>
+        <div v-else-if="!strategyGroups.length" class="empty">
+          暂无绑定当前账户的策略组合持仓
+        </div>
+        <div v-else class="strategy-groups">
+          <article v-for="group in strategyGroups" :key="group.key" class="strategy-group">
+            <div class="strategy-group-head">
+              <div class="list-main">
+                <div class="list-title">{{ lineageDisplayName(group) }}</div>
+                <div class="list-sub">
+                  {{ group.holdings.length }} 只持仓 · {{ group.totalShares }} 股
+                </div>
+              </div>
+              <span v-if="group.paused" class="chip chip-warn">已暂停</span>
+            </div>
+            <button
+              v-for="holding in group.holdings"
+              :key="`${group.key}-${holding.symbol}`"
+              type="button"
+              class="strategy-position-row"
+              data-test="strategy-position"
+              @click="openStock(holding.symbol)"
+            >
+              <span class="list-main">
+                <strong>{{ holding.stock_name || holding.symbol }}</strong>
+                <span class="list-sub">{{ holding.symbol }}</span>
+              </span>
+              <span class="strategy-position-shares">{{ holding.shares }} 股</span>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+          </article>
+        </div>
+        <p v-if="positions.length" class="strategy-note">
+          手工/未归因持仓只在「账户持仓」中显示。
+        </p>
+      </section>
     </template>
 
     <TradeSheet
@@ -201,6 +273,7 @@
 <script setup>
 import { computed, onActivated, ref } from 'vue'
 import {
+  fetchAccountLineageHoldings,
   fetchSecuritiesAccounts,
   fetchTraderAccount,
   fetchTraderEquity,
@@ -210,6 +283,10 @@ import {
 } from '../api.js'
 import StockDetailView from '../features/stock/StockDetailView.vue'
 import TradeSheet from '../features/portfolio/TradeSheet.vue'
+import {
+  groupLineageHoldings,
+  lineageDisplayName,
+} from '../features/portfolio/lineageHoldings.js'
 import {
   buildEquitySeries,
   fmtDateLabel,
@@ -242,6 +319,11 @@ const tradeOpen = ref(false)
 const tradeAction = ref('buy')
 const tradePosition = ref(null)
 const selectedSymbol = ref('')
+const holdingView = ref('account')
+const lineageHoldings = ref([])
+const strategyLoading = ref(false)
+const strategyError = ref('')
+let lineageSeq = 0
 let loadSeq = 0
 
 const series = computed(() => buildEquitySeries(equityRows.value, 60))
@@ -260,6 +342,7 @@ const tradeBlocked = computed(() => {
   if (!acc.live_trading_enabled) return true
   return acc.trading_ready === false
 })
+const strategyGroups = computed(() => groupLineageHoldings(lineageHoldings.value))
 
 async function loadAccounts() {
   const list = await fetchSecuritiesAccounts()
@@ -269,12 +352,50 @@ async function loadAccounts() {
   }
 }
 
+async function loadLineageHoldings(accountId = selectedId.value) {
+  const id = accountId
+  const seq = ++lineageSeq
+  if (id) selectedId.value = id
+  if (!id) {
+    lineageHoldings.value = []
+    strategyLoading.value = false
+    strategyError.value = ''
+    return
+  }
+  strategyLoading.value = true
+  strategyError.value = ''
+  try {
+    const rows = await fetchAccountLineageHoldings(id)
+    if (seq !== lineageSeq) return
+    lineageHoldings.value = rows
+  } catch (err) {
+    if (seq !== lineageSeq) return
+    strategyError.value = err?.message || '加载策略组合持仓失败'
+  } finally {
+    if (seq === lineageSeq) strategyLoading.value = false
+  }
+}
+
+function setHoldingView(view) {
+  const next = view === 'strategies' ? 'strategies' : 'account'
+  if (holdingView.value === next) {
+    if (next === 'strategies' && !strategyLoading.value) loadLineageHoldings(selectedId.value)
+    return
+  }
+  holdingView.value = next
+  if (next === 'strategies' && !strategyLoading.value) {
+    loadLineageHoldings(selectedId.value)
+  }
+}
+
 async function loadAccountData() {
   const id = selectedId.value
   if (!id) {
     account.value = null
     positions.value = []
     equityRows.value = []
+    lineageHoldings.value = []
+    strategyError.value = ''
     loading.value = false
     hasLoaded.value = true
     return
@@ -301,6 +422,9 @@ async function loadAccountData() {
       hasLoaded.value = true
     }
   }
+  if (holdingView.value === 'strategies') {
+    await loadLineageHoldings(id)
+  }
 }
 
 async function reload() {
@@ -323,6 +447,8 @@ function selectAccount(id) {
   if (id === selectedId.value) return
   selectedId.value = id
   writeStorage(ACCOUNT_KEY, id)
+  lineageHoldings.value = []
+  strategyError.value = ''
   loadAccountData()
 }
 
@@ -458,5 +584,95 @@ onActivated(reload)
   color: var(--muted);
   font-size: 18px;
   line-height: 1;
+}
+.holding-view-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.holding-view-tab {
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  font-weight: 600;
+}
+
+.holding-view-tab.chip-primary {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.strategy-loading {
+  padding-top: 4px;
+}
+
+.strategy-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.strategy-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.strategy-group {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--card-alt);
+}
+
+.strategy-group-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.strategy-position-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  padding: 9px 0;
+  text-align: left;
+}
+
+.strategy-position-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.strategy-position-row .list-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.strategy-position-shares {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.strategy-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 </style>

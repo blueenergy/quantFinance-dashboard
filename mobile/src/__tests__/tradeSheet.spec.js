@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
     },
   ]),
   fetchTraderEquity: vi.fn(async () => []),
+  fetchAccountLineageHoldings: vi.fn(async () => []),
   createManualSignal: vi.fn(async () => ({ success: true, order_id: 'manual_1' })),
   readStorage: vi.fn(() => ''),
   writeStorage: vi.fn(),
@@ -85,6 +86,87 @@ describe('PortfolioView mobile trading', () => {
       price: null,
     })
     expect(wrapper.text()).toContain('订单已提交：manual_1')
+    wrapper.unmount()
+  })
+})
+
+
+describe('PortfolioView strategy-group holdings', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.fetchAccountLineageHoldings.mockResolvedValue([
+      {
+        symbol: '600114.SH',
+        stock_name: '上海机电',
+        strategy_template_id: 'alpha',
+        strategy_name: 'Alpha',
+        params_hash: 'a1b2c3d4e5f6',
+        params_hash_short: 'a1b2c3d4',
+        shares: 800,
+        paused: false,
+      },
+      {
+        symbol: '300750.SZ',
+        stock_name: '宁德时代',
+        strategy_template_id: 'alpha',
+        strategy_name: 'Alpha',
+        params_hash: 'a1b2c3d4e5f6',
+        params_hash_short: 'a1b2c3d4',
+        shares: 400,
+        paused: false,
+      },
+      {
+        symbol: '600114.SH',
+        stock_name: '上海机电',
+        strategy_template_id: 'beta',
+        strategy_name: 'Beta',
+        params_hash: 'b1b2c3d4e5f6',
+        params_hash_short: 'b1b2c3d4',
+        shares: 200,
+        paused: true,
+      },
+    ])
+  })
+
+  it('groups account lineage holdings by strategy and keeps rows clickable', async () => {
+    const wrapper = mount(PortfolioView, { attachTo: document.body })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(api.fetchAccountLineageHoldings).not.toHaveBeenCalled()
+    await wrapper.find('[data-test="holding-view-strategies"]').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    const section = wrapper.find('[data-test="strategy-holdings"]')
+    expect(section.text()).toContain('Alpha')
+    expect(section.text()).toContain('Beta')
+    expect(section.text()).toContain('已暂停')
+    expect(section.findAll('[data-test="strategy-position"]')).toHaveLength(3)
+    expect(section.text()).toContain('800 股')
+    expect(section.text()).toContain('手工/未归因持仓只在「账户持仓」中显示')
+
+    await wrapper.find('[data-test="holding-view-account"]').trigger('click')
+    expect(wrapper.find('[data-test="open-position"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('shows a retryable error when the strategy holdings endpoint fails', async () => {
+    api.fetchAccountLineageHoldings.mockRejectedValueOnce(new Error('策略数据暂不可用'))
+    const wrapper = mount(PortfolioView, { attachTo: document.body })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    await wrapper.find('[data-test="holding-view-strategies"]').trigger('click')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.find('[data-test="strategy-holdings"]').text()).toContain('策略数据暂不可用')
+    expect(wrapper.find('[data-test="strategy-holdings"] button').text()).toContain('重试')
     wrapper.unmount()
   })
 })
