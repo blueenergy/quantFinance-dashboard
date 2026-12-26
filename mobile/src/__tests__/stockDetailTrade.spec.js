@@ -96,3 +96,22 @@ describe('StockDetailView trade history and stock action chooser', () => {
     })
   })
 })
+
+describe('StockDetailView sell compact flow', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows a compact selected-position summary instead of the full holdings selector', async () => {
+    const wrapper = mount(StockDetailView, { props: { symbol: '600114.SH' } })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+
+    await wrapper.find('[data-test="stock-buy-sell"]').trigger('click')
+    await wrapper.find('[data-test="stock-action-sell"]').trigger('click')
+
+    expect(wrapper.find('[data-test="trade-selected-position"]').text()).toContain('上海机电')
+    expect(wrapper.find('[data-test="trade-selected-position"]').text()).toContain('可卖 1000 股')
+    expect(wrapper.find('[data-test="trade-positions"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="trade-size"]').element.value).toBe('1000')
+  })
+})

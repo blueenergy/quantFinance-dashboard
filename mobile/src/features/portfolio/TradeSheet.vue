@@ -56,6 +56,7 @@
             autocomplete="off"
             placeholder="600114 / 600114.SH"
             :disabled="submitting"
+            :readonly="Boolean(initialSymbol)"
             @input="onSymbolInput"
           />
           <div v-if="symbolSuggestions.length" class="trade-suggestions" data-test="trade-suggestions">
@@ -75,25 +76,19 @@
           </div>
           <p v-if="searching" class="trade-hint">搜索中…</p>
           <p v-else-if="searchError" class="trade-hint trade-hint-error">{{ searchError }}</p>
-          <p v-else-if="selectedPosition" class="trade-hint">
+          <p v-else-if="selectedPosition && form.action !== 'sell'" class="trade-hint">
             持仓 {{ selectedPosition.stock_name || selectedPosition.symbol }} · 可卖
             {{ selectedPosition.available_qty ?? selectedPosition.quantity ?? 0 }} 股
           </p>
         </div>
 
-        <div v-if="form.action === 'sell' && positions.length" class="field">
-          <label for="mobile-trade-position">从持仓选择</label>
-          <div class="trade-position-list" data-test="trade-positions">
-            <button
-              v-for="position in positions"
-              :key="position.symbol"
-              type="button"
-              class="btn trade-position-btn"
-              @click="choosePosition(position)"
-            >
-              {{ position.stock_name || position.symbol }}
-              <span>{{ position.symbol }} · 可卖 {{ position.available_qty ?? position.quantity ?? 0 }}</span>
-            </button>
+        <div v-if="form.action === 'sell' && initialSymbol && positions.length && selectedPosition" class="card-alt trade-selected-position" data-test="trade-selected-position">
+          <div class="trade-selected-head">
+            <span>{{ selectedPosition.stock_name || selectedPosition.symbol }}</span>
+            <span class="chip chip-down">持仓</span>
+          </div>
+          <div class="trade-selected-meta">
+            {{ selectedPosition.symbol }} · 可卖 {{ selectedPosition.available_qty ?? selectedPosition.quantity ?? 0 }} 股
           </div>
         </div>
 
@@ -475,17 +470,17 @@ export default {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 48px 0 0;
+  padding-top: 24px;
   background: rgba(15, 23, 42, 0.38);
 }
 
 .trade-sheet {
   width: min(640px, 100%);
-  max-height: calc(100vh - 48px);
+  max-height: calc(100vh - 24px);
   overflow-y: auto;
   background: var(--bg);
   border-radius: 18px 18px 0 0;
-  padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
 
@@ -494,7 +489,7 @@ export default {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .trade-sheet-head h2 {
@@ -510,7 +505,11 @@ export default {
 .trade-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
+}
+
+.trade-form .field {
+  margin-bottom: 2px;
 }
 
 .trade-toggle {
@@ -634,5 +633,24 @@ export default {
 
 .trade-confirm-row b {
   text-align: right;
+}
+
+.trade-selected-position {
+  margin-bottom: 10px;
+}
+
+.trade-selected-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.trade-selected-meta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
 }
 </style>
