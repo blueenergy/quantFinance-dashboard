@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-head">
       <div class="head-left">
-        <button type="button" class="back-btn" aria-label="返回市场" @click="$emit('back')">←</button>
+        <button type="button" class="back-btn" aria-label="返回市场概览" @click="$emit('back')">←</button>
         <div class="head-title">
           <h1>今日速览</h1>
           <p class="page-sub">市场温度 · 隔夜全球 · 今日焦点 · 连板主线</p>

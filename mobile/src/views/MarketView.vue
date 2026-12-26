@@ -169,7 +169,7 @@ const regime = ref(null)
 const regimeAnalysis = ref(null)
 const summary = ref(null)
 const errors = ref({})
-const secondaryView = ref('')
+const secondaryView = ref('briefing')
 let scrollY = 0
 const injectedModuleKeys = inject('visibleModuleKeys', null)
 const visibleKeys = computed(() => injectedModuleKeys?.value ?? injectedModuleKeys ?? null)
@@ -255,6 +255,9 @@ function openBriefing({ pushHistory = true } = {}) {
 
 function closeBriefing() {
   secondaryView.value = ''
+  // The briefing is the default market tab screen, so the overview is only
+  // fetched the first time the user asks for it (back from briefing).
+  if (!regime.value && !summary.value && !loading.value) load()
   nextTick(() => {
     try {
       window.scrollTo(0, scrollY || 0)
