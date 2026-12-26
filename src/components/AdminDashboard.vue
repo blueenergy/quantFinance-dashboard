@@ -218,6 +218,7 @@
             <th>账户</th>
             <th>券商</th>
             <th>通道</th>
+            <th>节点</th>
             <th>实盘信号</th>
             <th>自动托管</th>
             <th>映射</th>
@@ -239,6 +240,12 @@
               </span>
               <div class="muted" style="font-size:12px">
                 {{ row.executor_transport === 'qmt_shm' ? (row.qmt_shm_tag || '-') : (row.qmt_mailbox_root || '-') }}
+              </div>
+            </td>
+            <td>
+              <div>{{ row.executor_node_id || '-' }}</div>
+              <div v-if="row.executor_transport === 'qmt_shm'" class="muted" style="font-size:12px">
+                {{ row.node_online === true ? '节点在线' : (row.node_online === false ? '节点离线' : '节点未上报') }}
               </div>
             </td>
             <td>{{ row.live_trading_enabled ? '已开启' : '关闭' }}</td>
@@ -276,12 +283,40 @@
         <h3>QMT 客户端</h3>
       </div>
       <p class="broker-hint">
-        登记 QMT 端点：file 型为 bqbox 信箱根目录；shm 型为 Windows 共享内存网关（tag、配置、终端日志），
-        网关心跳由 Windows 采集器写入并在此显示。
+        登记 QMT 端点：file 型为 bqbox 信箱根目录；shm 型为 Windows 共享内存网关（节点、tag、配置、终端日志），
+        网关心跳由 Windows 采集器写入并在此显示。shm 端点与账户执行器必须绑定到运行 QMT 的节点。
       </p>
+      <datalist id="qmtNodeOptions">
+        <option v-for="node in qmtNodes" :key="node.node_id" :value="node.node_id">
+          {{ node.hostname || node.node_id }}{{ node.online ? '（在线）' : (node.online === false ? '（离线）' : '') }}
+        </option>
+      </datalist>
+      <div v-if="qmtNodes.length" style="margin-bottom:12px">
+        <div class="section-header" style="margin-bottom:8px"><h3 style="font-size:14px">Windows QMT 节点</h3></div>
+        <table class="broker-table">
+          <thead>
+            <tr><th>节点</th><th>主机名</th><th>状态</th><th>supervisor 心跳</th><th>采集器心跳</th><th>纳管账户</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="node in qmtNodes" :key="node.node_id">
+              <td>{{ node.node_id }}</td>
+              <td>{{ node.hostname || '-' }}</td>
+              <td>
+                <span :class="node.online === true ? 'tag tag-status-active' : 'tag tag-status-inactive'">
+                  {{ node.online === true ? '在线' : (node.online === false ? '离线' : '未上报') }}
+                </span>
+              </td>
+              <td class="muted">{{ formatTs(node.last_seen_at) }}</td>
+              <td class="muted">{{ formatTs(node.collector_seen_at) }}</td>
+              <td class="muted">{{ (node.managed_account_ids || []).length }} 个</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div class="broker-add-bar" style="margin-bottom:10px; flex-wrap: wrap; gap: 6px;">
         <input v-model="newQmtClient.name" placeholder="名称，如 国信证券-交易网关" class="search-input" style="max-width:200px" />
         <input v-model="newQmtClient.broker" placeholder="券商，如 国信证券" class="search-input" style="max-width:140px" />
+        <input v-model="newQmtClient.node_id" list="qmtNodeOptions" placeholder="节点 ID（shm 必填）" class="search-input" style="max-width:180px" />
         <select v-model="newQmtClient.transport" class="search-input" style="max-width:140px">
           <option value="file">file（bqbox）</option>
           <option value="shm">shm（共享内存）</option>
@@ -310,7 +345,7 @@
       <div v-if="qmtClients.length === 0" class="empty-msg">暂无 QMT 端点</div>
       <table v-else class="broker-table">
         <thead>
-          <tr><th>名称</th><th>券商</th><th>传输</th><th>类型</th><th>端点信息</th><th>状态</th><th>操作</th></tr>
+          <tr><th>名称</th><th>券商</th><th>传输</th><th>类型</th><th>节点</th><th>端点信息</th><th>状态</th><th>操作</th></tr>
         </thead>
         <tbody>
           <tr v-for="client in qmtClients" :key="client.id">
@@ -318,6 +353,7 @@
             <td>{{ client.broker }}</td>
             <td>{{ client.transport || (client.mailbox_root ? 'file' : 'shm') }}</td>
             <td>{{ qmtEndpointKindText(client) }}</td>
+            <td>{{ client.node_id || '-' }}</td>
             <td class="muted">
               <template v-if="(client.transport || (client.mailbox_root ? 'file' : 'shm')) === 'file'">
                 {{ client.mailbox_root || '-' }}
@@ -376,8 +412,13 @@
                 </option>
               </select>
             </label>
+            <label>执行节点<input v-model="executorForm.executor_node_id" list="qmtNodeOptions" placeholder="如 quantworks" /></label>
             <label>shm tag 前缀<input v-model="executorForm.qmt_shm_tag" placeholder="如 QMTEV_GS_" /></label>
-            <label>trader 配置路径<input v-model="executorForm.qmt_shm_config" placeholder="D:\trading\quantTrader\config.qmt_shm.json" /></label>
+            <label>trader 配置路径（留空则由节点自动生成）<input v-model="executorForm.qmt_shm_config" placeholder="可留空，supervisor 自动生成" /></label>
+            <label class="executor-check">
+              <input v-model="executorForm.qmt_shm_allow_orders" type="checkbox" />
+              允许下单（与 QMT 网关模型 ALLOW_ORDERS 同步）
+            </label>
           </template>
           <template v-else>
             <label>
@@ -532,14 +573,18 @@ export default {
         trader_client_id: '',
         trader_container_name: '',
         executor_transport: 'qmt_bridge_file',
+        executor_node_id: '',
         qmt_shm_tag: '',
         qmt_shm_config: '',
+        qmt_shm_allow_orders: false,
         auto_manage: false,
       },
       qmtClients: [],
+      qmtNodes: [],
       newQmtClient: {
         name: '',
         broker: '',
+        node_id: '',
         transport: 'file',
         endpoint_kind: 'trade_gateway',
         mailbox_root: '',
@@ -576,13 +621,20 @@ export default {
         if (broker && client.broker !== broker) return false
         const clientTransport = client.transport || (client.mailbox_root ? 'file' : 'shm')
         if (clientTransport !== transport) return false
+        if (
+          transport === 'shm'
+          && this.executorForm.executor_node_id
+          && client.node_id !== this.executorForm.executor_node_id
+        ) return false
         const kind = client.endpoint_kind || (clientTransport === 'file' ? 'mailbox' : 'trade_gateway')
         return kind === 'mailbox' || kind === 'trade_gateway'
       })
     },
     newQmtClientReady() {
       if (!this.newQmtClient.name || !this.newQmtClient.broker) return false
-      if (this.newQmtClient.transport === 'shm') return Boolean(this.newQmtClient.tag_prefix)
+      if (this.newQmtClient.transport === 'shm') {
+        return Boolean(this.newQmtClient.tag_prefix && this.newQmtClient.node_id)
+      }
       return Boolean(this.newQmtClient.mailbox_root)
     },
     maxLoginCount() {
@@ -847,8 +899,10 @@ export default {
         trader_client_id: row.trader_client_id || `quant-trader-${suffix}`,
         trader_container_name: row.trader_container_name || `quant-trader-${suffix}`,
         executor_transport: transport,
+        executor_node_id: row.executor_node_id || '',
         qmt_shm_tag: row.qmt_shm_tag || '',
         qmt_shm_config: row.qmt_shm_config || '',
+        qmt_shm_allow_orders: Boolean(row.qmt_shm_allow_orders),
         auto_manage: Boolean(row.auto_manage),
       }
       this.selectedExecutorClientId = ''
@@ -865,6 +919,9 @@ export default {
         )
         if (matched) {
           this.selectedExecutorClientId = matched.id
+          if (!this.executorForm.executor_node_id && matched.node_id) {
+            this.executorForm.executor_node_id = matched.node_id
+          }
         } else if (!this.executorForm.qmt_shm_tag && candidates.length === 1) {
           this.selectedExecutorClientId = candidates[0].id
           this.onExecutorClientChange()
@@ -895,6 +952,7 @@ export default {
       if (this.executorForm.executor_transport === 'qmt_shm') {
         this.executorForm.qmt_shm_tag = client.tag_prefix || ''
         this.executorForm.qmt_shm_config = client.config_path || ''
+        if (client.node_id) this.executorForm.executor_node_id = client.node_id
         if (client.qmt_account_id) this.executorForm.qmt_account_id = client.qmt_account_id
       } else {
         this.executorForm.qmt_mailbox_root = client.mailbox_root
@@ -908,6 +966,12 @@ export default {
         console.error('加载 QMT 客户端失败:', error)
         this.qmtClients = []
       }
+      try {
+        this.qmtNodes = await this.apiGet('/admin/qmt-nodes')
+      } catch (error) {
+        console.error('加载 QMT 节点失败:', error)
+        this.qmtNodes = []
+      }
     },
 
     async addQmtClient() {
@@ -920,6 +984,7 @@ export default {
           transport: form.transport,
           endpoint_kind: form.transport === 'shm' ? form.endpoint_kind : 'mailbox',
         }
+        if (form.node_id) payload.node_id = form.node_id
         if (form.transport === 'shm') {
           for (const key of ['tag_prefix', 'qmt_account_id', 'config_path', 'terminal_name', 'log_dir', 'model_name']) {
             if (form[key]) payload[key] = form[key]
@@ -954,7 +1019,7 @@ export default {
 
     resetNewQmtClient() {
       this.newQmtClient = {
-        name: '', broker: '', transport: 'file', endpoint_kind: 'trade_gateway',
+        name: '', broker: '', node_id: '', transport: 'file', endpoint_kind: 'trade_gateway',
         mailbox_root: '', tag_prefix: '', qmt_account_id: '',
         config_path: '', terminal_name: '', log_dir: '', model_name: '',
       }
@@ -970,9 +1035,13 @@ export default {
           executor_transport: this.executorForm.executor_transport,
           auto_manage: this.executorForm.auto_manage,
         }
+        if (this.executorForm.executor_node_id) {
+          data.executor_node_id = this.executorForm.executor_node_id
+        }
         if (isShm) {
           data.qmt_shm_tag = this.executorForm.qmt_shm_tag
           data.qmt_shm_config = this.executorForm.qmt_shm_config
+          data.qmt_shm_allow_orders = Boolean(this.executorForm.qmt_shm_allow_orders)
         } else {
           data.qmt_mailbox_root = this.executorForm.qmt_mailbox_root
           data.trader_client_id = this.executorForm.trader_client_id
@@ -1013,6 +1082,7 @@ export default {
         no_mapping: '缺映射',
         worker_stale: '心跳过期',
         gateway_down: '网关无应答',
+        node_down: '节点离线',
         not_managed: '未托管',
         not_live: '未开启实盘',
       }
