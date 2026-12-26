@@ -382,6 +382,37 @@ export async function fetchTraderEquity(accountId) {
   return Array.isArray(body?.data) ? body.data : []
 }
 
+/**
+ * Create a manual live trade signal for quantTrader to consume.
+ * The backend enforces account readiness; QMT remains the final gate.
+ */
+export async function createManualSignal({
+  securities_account_id,
+  symbol,
+  action,
+  size,
+  price = null,
+}) {
+  const body = {
+    securities_account_id: String(securities_account_id || ''),
+    symbol: String(symbol || ''),
+    action: String(action || ''),
+    size: Number(size),
+    strategy: 'manual',
+  }
+  if (price !== null && price !== undefined && price !== '') {
+    body.price = Number(price)
+  }
+  const result = await apiRequest('/trade-signals/manual-create', {
+    method: 'POST',
+    body,
+  })
+  if (result?.success === false) {
+    throw new ApiError(result?.message || '下单失败', 0)
+  }
+  return result
+}
+
 // ── National team ───────────────────────────────────────────────────────
 export function fetchNationalTeamSnapshot(params = {}) {
   return apiRequest('/etf/national-team/snapshot', { params })

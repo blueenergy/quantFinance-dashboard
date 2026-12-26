@@ -3,11 +3,12 @@
     <div class="page-head">
       <div>
         <h1>持仓</h1>
-        <p class="page-sub">证券账户 · 只读</p>
+        <p class="page-sub">证券账户 · 可按需下单</p>
       </div>
       <button class="btn" :disabled="loading" @click="reload">{{ loading ? '刷新中' : '刷新' }}</button>
     </div>
 
+    <div v-if="notice" class="notice">{{ notice }}</div>
     <div v-if="error" class="error-box">{{ error }}</div>
 
     <div v-if="accounts.length" class="account-chips">
@@ -67,6 +68,38 @@
           </div>
         </template>
         <div v-else class="empty">暂无账户快照</div>
+      </section>
+
+      <!-- 下单入口 -->
+      <section v-if="selectedAccount" class="card trade-entry-card">
+        <div class="card-title">
+          <span>交易操作</span>
+          <span v-if="selectedAccount.trading_ready === false" class="chip chip-warn">未就绪</span>
+          <span v-else-if="selectedAccount.live_trading_enabled" class="chip chip-primary">实盘已开启</span>
+        </div>
+        <p class="trade-entry-hint">
+          {{ selectedAccount.trading_status_reason || '下单将创建交易信号，由 quantTrader 执行，QMT 为最终下单闸门。' }}
+        </p>
+        <div class="trade-entry-actions">
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-test="open-buy"
+            :disabled="tradeBlocked"
+            @click="openTrade('buy')"
+          >
+            买入
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            data-test="open-sell"
+            :disabled="tradeBlocked"
+            @click="openTrade('sell')"
+          >
+            卖出
+          </button>
+        </div>
       </section>
 
       <!-- 资金曲线 -->
@@ -129,6 +162,16 @@
         </div>
       </section>
     </template>
+
+    <TradeSheet
+      :open="tradeOpen"
+      :account="selectedAccount"
+      :positions="positions"
+      :initial-action="tradeAction"
+      :initial-position="tradePosition"
+      @close="tradeOpen = false"
+      @submitted="handleTradeSubmitted"
+    />
   </div>
 </template>
 
@@ -142,6 +185,7 @@ import {
   readStorage,
   writeStorage,
 } from '../api.js'
+import TradeSheet from '../features/portfolio/TradeSheet.vue'
 import {
   buildEquitySeries,
   fmtDateLabel,
@@ -169,6 +213,10 @@ const equityRows = ref([])
 const loading = ref(false)
 const hasLoaded = ref(false)
 const error = ref('')
+const notice = ref('')
+const tradeOpen = ref(false)
+const tradeAction = ref('buy')
+const tradePosition = ref(null)
 let loadSeq = 0
 
 const series = computed(() => buildEquitySeries(equityRows.value, 60))
@@ -178,6 +226,15 @@ const chartCoords = computed(() =>
 const polyline = computed(() =>
   chartCoords.value.map((point) => `${point.x},${point.y}`).join(' '),
 )
+const selectedAccount = computed(() =>
+  accounts.value.find((acc) => String(acc.id || acc._id || '') === String(selectedId.value)) || null,
+)
+const tradeBlocked = computed(() => {
+  const acc = selectedAccount.value
+  if (!acc) return true
+  if (!acc.live_trading_enabled) return true
+  return acc.trading_ready === false
+})
 
 async function loadAccounts() {
   const list = await fetchSecuritiesAccounts()
@@ -244,6 +301,20 @@ function selectAccount(id) {
   loadAccountData()
 }
 
+function openTrade(action = 'buy', position = null) {
+  if (tradeBlocked.value) return
+  tradeAction.value = action === 'sell' ? 'sell' : 'buy'
+  tradePosition.value = position || (tradeAction.value === 'sell' ? positions.value[0] || null : null)
+  tradeOpen.value = true
+}
+
+function handleTradeSubmitted(result) {
+  const orderId = result?.order_id || '已进入执行队列'
+  notice.value = `订单已提交：${orderId}`
+  tradeOpen.value = false
+  reload()
+}
+
 onActivated(reload)
 </script>
 
@@ -300,5 +371,28 @@ onActivated(reload)
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
+}
+
+.trade-entry-card {
+  margin-bottom: 12px;
+}
+
+.trade-entry-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.trade-entry-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
 }
 </style>
