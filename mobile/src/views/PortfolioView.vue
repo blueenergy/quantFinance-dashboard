@@ -1,9 +1,15 @@
 <template>
-  <div class="page">
+  <StockDetailView
+    v-if="selectedSymbol"
+    :key="selectedSymbol"
+    :symbol="selectedSymbol"
+    @back="closeStock"
+  />
+  <div v-else class="page">
     <div class="page-head">
       <div>
         <h1>持仓</h1>
-        <p class="page-sub">证券账户 · 可按需下单</p>
+        <p class="page-sub">证券账户 · 点击股票查看详情与交易</p>
       </div>
       <button class="btn" :disabled="loading" @click="reload">{{ loading ? '刷新中' : '刷新' }}</button>
     </div>
@@ -141,23 +147,40 @@
         </div>
         <div v-if="!positions.length" class="empty">暂无持仓</div>
         <div v-else class="list">
-          <div v-for="pos in positions" :key="pos.symbol" class="list-row">
-            <div class="list-main">
-              <div class="list-title">
-                {{ positionTitle(pos) }}
-                <span class="symbol">{{ pos.symbol }}</span>
+          <div v-for="pos in positions" :key="pos.symbol" class="list-row position-row">
+            <button
+              type="button"
+              class="position-open-btn"
+              data-test="open-position"
+              @click="openStock(pos.symbol)"
+            >
+              <div class="list-main">
+                <div class="list-title">
+                  {{ positionTitle(pos) }}
+                  <span class="symbol">{{ pos.symbol }}</span>
+                </div>
+                <div class="list-sub">
+                  {{ pos.quantity }} 股 · 成本 {{ fmtNumber(pos.cost_price) }} · 现价 {{ fmtNumber(pos.current_price) }}
+                  <template v-if="pos.price_is_stale"> · 价格延迟</template>
+                </div>
               </div>
-              <div class="list-sub">
-                {{ pos.quantity }} 股 · 成本 {{ fmtNumber(pos.cost_price) }} · 现价 {{ fmtNumber(pos.current_price) }}
-                <template v-if="pos.price_is_stale"> · 价格延迟</template>
+              <div class="list-right">
+                <div class="list-value">{{ fmtMoney(pos.market_value) }}</div>
+                <div class="list-value-sub" :class="pnlClass(pos.unrealized_pnl)">
+                  {{ fmtSignedMoney(pos.unrealized_pnl) }} ({{ fmtPct(pos.unrealized_pnl_pct) }})
+                </div>
               </div>
-            </div>
-            <div class="list-right">
-              <div class="list-value">{{ fmtMoney(pos.market_value) }}</div>
-              <div class="list-value-sub" :class="pnlClass(pos.unrealized_pnl)">
-                {{ fmtSignedMoney(pos.unrealized_pnl) }} ({{ fmtPct(pos.unrealized_pnl_pct) }})
-              </div>
-            </div>
+              <span class="chevron" aria-hidden="true">›</span>
+            </button>
+            <button
+              type="button"
+              class="btn position-sell-btn"
+              data-test="open-position-sell"
+              :disabled="tradeBlocked"
+              @click="openTrade('sell', pos)"
+            >
+              卖出
+            </button>
           </div>
         </div>
       </section>
@@ -185,6 +208,7 @@ import {
   readStorage,
   writeStorage,
 } from '../api.js'
+import StockDetailView from '../features/stock/StockDetailView.vue'
 import TradeSheet from '../features/portfolio/TradeSheet.vue'
 import {
   buildEquitySeries,
@@ -217,6 +241,7 @@ const notice = ref('')
 const tradeOpen = ref(false)
 const tradeAction = ref('buy')
 const tradePosition = ref(null)
+const selectedSymbol = ref('')
 let loadSeq = 0
 
 const series = computed(() => buildEquitySeries(equityRows.value, 60))
@@ -299,6 +324,15 @@ function selectAccount(id) {
   selectedId.value = id
   writeStorage(ACCOUNT_KEY, id)
   loadAccountData()
+}
+
+function openStock(symbol) {
+  if (!symbol) return
+  selectedSymbol.value = symbol
+}
+
+function closeStock() {
+  selectedSymbol.value = ''
 }
 
 function openTrade(action = 'buy', position = null) {
@@ -394,5 +428,35 @@ onActivated(reload)
   background: var(--danger);
   border-color: var(--danger);
   color: #fff;
+}
+.position-row {
+  align-items: stretch;
+  gap: 8px;
+}
+
+.position-open-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+}
+
+.position-sell-btn {
+  flex-shrink: 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.chevron {
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
 }
 </style>

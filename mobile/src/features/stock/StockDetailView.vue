@@ -72,15 +72,26 @@
           </div>
         </div>
 
-        <button
-          type="button"
-          class="btn btn-block watch-btn"
-          :class="{ 'btn-primary': !inWatchlist }"
-          :disabled="watchBusy || loading || !canonicalSymbol"
-          @click="toggleWatchlist"
-        >
-          {{ watchBusy ? '处理中...' : inWatchlist ? '移除自选' : '+ 加入自选' }}
-        </button>
+        <div class="stock-actions">
+          <button
+            type="button"
+            class="btn btn-primary stock-action-btn"
+            data-test="stock-buy-sell"
+            :disabled="!canonicalSymbol || loading"
+            @click="openActionSheet"
+          >
+            买入 / 卖出
+          </button>
+          <button
+            type="button"
+            class="btn stock-action-btn"
+            :class="{ 'btn-primary': !inWatchlist }"
+            :disabled="watchBusy || loading || !canonicalSymbol"
+            @click="toggleWatchlist"
+          >
+            {{ watchBusy ? '处理中...' : inWatchlist ? '移除自选' : '+ 加入自选' }}
+          </button>
+        </div>
         <div v-if="watchError" class="error-box action-msg">{{ watchError }}</div>
         <div v-if="watchNotice" class="notice action-msg">{{ watchNotice }}</div>
       </section>
@@ -196,6 +207,8 @@
         </template>
       </section>
 
+      <StockHistorySection :symbol="canonicalSymbol" />
+
       <section v-if="infoRows.length" class="card">
         <div class="card-title">
           <span>基本信息</span>
@@ -209,11 +222,36 @@
         </div>
       </section>
     </template>
+
+    <StockActionSheet
+      :open="actionSheetOpen"
+      :symbol="canonicalSymbol"
+      :name="displayName"
+      @close="actionSheetOpen = false"
+      @select="handleActionSelect"
+    />
+    <TradeSheet
+      :open="tradeSheetOpen"
+      :account="tradingAccount"
+      :positions="positions"
+      :initial-symbol="canonicalSymbol"
+      :initial-name="displayName"
+      :initial-price="tradeReferencePrice"
+      :initial-action="tradeAction"
+      :initial-position="selectedPosition"
+      @close="tradeSheetOpen = false"
+      @submitted="handleTradeSubmitted"
+    />
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import {
+  fetchSecuritiesAccounts,
+  fetchTraderPositions,
+  readStorage,
+} from '../../api.js'
 import {
   fetchStockDailyKline,
   fetchStockInfo,
@@ -222,6 +260,9 @@ import {
   addToWatchlist,
   removeFromWatchlist,
 } from './api.js'
+import StockActionSheet from '../portfolio/StockActionSheet.vue'
+import StockHistorySection from '../portfolio/StockHistorySection.vue'
+import TradeSheet from '../portfolio/TradeSheet.vue'
 import { findStoredSymbol, normalizeSymbol, sameSymbol } from './symbols.js'
 import {
   DAILY_CHART_H,
@@ -255,6 +296,12 @@ const error = ref('')
 const watchBusy = ref(false)
 const watchError = ref('')
 const watchNotice = ref('')
+const actionSheetOpen = ref(false)
+const tradeSheetOpen = ref(false)
+const tradeAction = ref('buy')
+const accounts = ref([])
+const positions = ref([])
+const selectedAccountId = ref(readStorage('mobile_securities_account_id') || '')
 
 const chartMode = ref('intraday')
 const dailyRows = ref([])
@@ -318,6 +365,51 @@ const storedSymbol = computed(() => findStoredSymbol(watchlistSymbols.value, can
 const inWatchlist = computed(() => Boolean(storedSymbol.value))
 
 const dailyChart = computed(() => buildDailyCandles(dailyRows.value))
+
+const tradingAccount = computed(() =>
+  accounts.value.find((acc) => String(acc.id || acc._id || '') === String(selectedAccountId.value))
+  || accounts.value[0]
+  || null,
+)
+const selectedPosition = computed(() =>
+  positions.value.find((position) => sameSymbol(position?.symbol, canonicalSymbol.value)) || null,
+)
+const tradeReferencePrice = computed(() => {
+  const value = selectedPosition.value?.current_price ?? lastPrice.value
+  return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null
+})
+
+function openActionSheet() {
+  if (!canonicalSymbol.value) return
+  actionSheetOpen.value = true
+}
+
+function handleActionSelect(action) {
+  tradeAction.value = action === 'sell' ? 'sell' : 'buy'
+  actionSheetOpen.value = false
+  tradeSheetOpen.value = true
+}
+
+function handleTradeSubmitted(result) {
+  const orderId = result?.order_id || '已进入执行队列'
+  watchNotice.value = `订单已提交：${orderId}`
+  tradeSheetOpen.value = false
+}
+
+async function loadTradingContext() {
+  if (!canonicalSymbol.value) return
+  const [accountsRes, positionsRes] = await Promise.allSettled([
+    fetchSecuritiesAccounts(),
+    fetchTraderPositions(selectedAccountId.value || ''),
+  ])
+  if (accountsRes.status === 'fulfilled') {
+    accounts.value = accountsRes.value || []
+    if (!accounts.value.some((acc) => String(acc.id || acc._id || '') === String(selectedAccountId.value))) {
+      selectedAccountId.value = String(accounts.value[0]?.id || accounts.value[0]?._id || '')
+    }
+  }
+  if (positionsRes.status === 'fulfilled') positions.value = positionsRes.value || []
+}
 
 const infoRows = computed(() => {
   const data = info.value
@@ -414,6 +506,7 @@ async function load() {
     fetchStockIntradayLine(canonicalSymbol.value),
     fetchWatchlistSymbols(),
   ])
+  await loadTradingContext()
 
   if (infoRes.status === 'fulfilled') info.value = infoRes.value
   else info.value = null
@@ -509,8 +602,14 @@ onMounted(load)
   margin: 12px 0;
 }
 
-.watch-btn {
-  margin-top: 2px;
+.stock-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.stock-action-btn {
+  width: 100%;
 }
 
 .action-msg {

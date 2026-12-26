@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createManualSignal } from '../api.js'
+import { createManualSignal, fetchTradeHistoryBySymbol } from '../api.js'
 
 function jsonResponse(body, status = 200) {
   return {
@@ -108,5 +108,30 @@ describe('createManualSignal', () => {
         size: 100,
       }),
     ).rejects.toMatchObject({ message: '下单被拒绝' })
+  })
+})
+
+
+describe('fetchTradeHistoryBySymbol', () => {
+  it('requests symbol history with the encoded symbol and limit', async () => {
+    localStorage.setItem('access_token', 'token-1')
+    const calls = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options = {}) => {
+        calls.push({ url: String(url), auth: options.headers?.Authorization })
+        return jsonResponse({ success: true, data: [{ order_id: 'o1' }] })
+      }),
+    )
+
+    const rows = await fetchTradeHistoryBySymbol('600114.SH', { limit: 50 })
+
+    expect(rows).toEqual([{ order_id: 'o1' }])
+    expect(calls).toEqual([
+      {
+        url: '/api/trade-executions/symbol/600114.SH?limit=50',
+        auth: 'Bearer token-1',
+      },
+    ])
   })
 })

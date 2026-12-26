@@ -382,6 +382,16 @@ export async function fetchTraderEquity(accountId) {
   return Array.isArray(body?.data) ? body.data : []
 }
 
+export async function fetchTradeHistoryBySymbol(symbol, { limit = 50 } = {}) {
+  const body = await apiRequest(`/trade-executions/symbol/${encodeURIComponent(symbol)}`, {
+    params: { limit },
+  })
+  if (body?.success === false) {
+    throw new ApiError(body?.message || body?.detail || '加载历史交易失败', 0)
+  }
+  return Array.isArray(body?.data) ? body.data : []
+}
+
 /**
  * Create a manual live trade signal for quantTrader to consume.
  * The backend enforces account readiness; QMT remains the final gate.

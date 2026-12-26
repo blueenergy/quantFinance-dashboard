@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" class="trade-sheet-wrap" role="dialog" aria-modal="true" :aria-label="sheetTitle">
+  <div v-if="open" class="trade-sheet-wrap" role="dialog" aria-modal="true" :aria-label="sheetTitle" @click.self="close">
     <div class="trade-sheet" data-test="trade-sheet">
       <div class="trade-sheet-head">
         <div>
@@ -232,6 +232,9 @@ export default {
     open: { type: Boolean, default: false },
     account: { type: Object, default: null },
     positions: { type: Array, default: () => [] },
+    initialSymbol: { type: String, default: '' },
+    initialName: { type: String, default: '' },
+    initialPrice: { type: Number, default: null },
     initialAction: { type: String, default: 'buy' },
     initialPosition: { type: Object, default: null },
   },
@@ -285,7 +288,7 @@ export default {
     })
     const referencePrice = computed(() => {
       const position = selectedPosition.value
-      const value = position?.current_price
+      const value = position?.current_price ?? props.initialPrice
       return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null
     })
     const validation = computed(() => validateTradeForm(
@@ -306,7 +309,10 @@ export default {
       form.size = 100
       form.priceType = 'market'
       form.price = ''
-      form.symbol = ''
+      form.symbol = normalizeSymbol(props.initialSymbol || '')
+      if (form.action === 'sell' && props.initialPosition?.symbol) {
+        form.size = Number(props.initialPosition.available_qty ?? props.initialPosition.quantity ?? 0)
+      }
       error.value = ''
       notice.value = ''
       reviewVisible.value = false
@@ -315,6 +321,10 @@ export default {
       symbolQuery.value = ''
       if (props.initialPosition?.symbol) {
         choosePosition(props.initialPosition)
+        if (props.initialAction === 'buy') {
+          form.action = 'buy'
+          form.size = 100
+        }
       }
     }
 
