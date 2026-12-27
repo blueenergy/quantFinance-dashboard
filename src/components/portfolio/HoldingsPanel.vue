@@ -34,6 +34,8 @@
       @open-swap="(row) => $emit('open-swap', row)"
       @quick-reduce="(...args) => $emit('quick-reduce', ...args)"
       @open-llm="openLlm"
+      @hover-holding="(...args) => $emit('hover-holding', ...args)"
+      @leave-holding="$emit('leave-holding')"
     />
 
     <HoldingsBenchPanel
@@ -121,6 +123,8 @@ const emit = defineEmits([
   'load-bench-risk',
   'load-bench-llm-risk',
   'risk-changed',
+  'hover-holding',
+  'leave-holding',
 ])
 
 const holdingsEditMode = ref(false)

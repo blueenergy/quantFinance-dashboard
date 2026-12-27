@@ -248,7 +248,23 @@
           @quick-reduce="openQuickReduceModal"
           @toggle-bench="benchExpanded = !benchExpanded"
           @load-bench-risk="loadBenchRisk"
+          @hover-holding="onHoldingHover"
+          @leave-holding="onHoldingLeave"
           @load-bench-llm-risk="loadBenchLlmRisk"
+        />
+        <HoldingKlinePopover
+          v-if="hoveredHolding.symbol"
+          :symbol="hoveredHolding.symbol"
+          :name="hoveredHolding.name"
+          :tf="holdingKline.tf.value"
+          :rows="holdingKline.rows.value"
+          :loading="holdingKline.loading.value"
+          :error="holdingKline.error.value"
+          :anchor-rect="holdingKline.anchorRect.value"
+          @set-tf="holdingKline.setTf"
+          @close="onHoldingLeave"
+          @hover-enter="onHoldingPopoverEnter"
+          @hover-leave="onHoldingPopoverLeave"
         />
       </div>
 
@@ -347,7 +363,7 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import PortfolioIdentityCard from '../components/portfolio/PortfolioIdentityCard.vue'
 import PortfolioNarrativeCard from '../components/portfolio/PortfolioNarrativeCard.vue'
 import CurrentPeriodStatus from '../components/portfolio/CurrentPeriodStatus.vue'
@@ -365,6 +381,7 @@ import LineageTimeline from '../components/portfolio/LineageTimeline.vue'
 import PortfolioEquityChart from '../components/portfolio/PortfolioEquityChart.vue'
 import PortfolioReconcileBanner from '../components/portfolio/PortfolioReconcileBanner.vue'
 import PortfolioSummaryCards from '../components/portfolio/PortfolioSummaryCards.vue'
+import HoldingKlinePopover from '../components/portfolio/HoldingKlinePopover.vue'
 import SwapModal from '../components/portfolio/SwapModal.vue'
 import FastActionModal from '../components/portfolio/FastActionModal.vue'
 import ManualRebalanceModal from '../components/portfolio/ManualRebalanceModal.vue'
@@ -372,6 +389,7 @@ import LiquidateModal from '../components/portfolio/LiquidateModal.vue'
 import { useHoldingsOps } from '../composables/useHoldingsOps'
 import { usePlanOps } from '../composables/usePlanOps'
 import { useReselectPlanItems } from '../composables/useReselectPlanItems'
+import { sharedHoldingKlineLoader, useHoldingKline } from '../composables/useHoldingKline'
 import {
   buildPlanCompletionRows,
   buildPlanReviewRiskSummary,
@@ -941,10 +959,56 @@ const latestHoldingsPnlTitle = computed(() => {
 
 watch(latestHoldingRows, () => {
   syncManualTargets()
+  onHoldingLeave()
 }, { immediate: true })
 
 watch(selectedLatestPlanId, (planId, previousPlanId) => {
-  if (previousPlanId && planId !== previousPlanId) resetHoldingsOpsState()
+  if (previousPlanId && planId !== previousPlanId) {
+    onHoldingLeave()
+    resetHoldingsOpsState()
+  }
+})
+
+const holdingKline = useHoldingKline({ loader: sharedHoldingKlineLoader() })
+const hoveredHolding = ref({ symbol: '', name: '' })
+let holdingLeaveTimer = null
+const HOLDING_LEAVE_DELAY_MS = 160
+
+function clearHoldingLeaveTimer() {
+  if (holdingLeaveTimer) {
+    clearTimeout(holdingLeaveTimer)
+    holdingLeaveTimer = null
+  }
+}
+
+function onHoldingHover({ symbol, name } = {}, event) {
+  const code = String(symbol || '').trim()
+  if (!code) return
+  clearHoldingLeaveTimer()
+  hoveredHolding.value = { symbol: code, name: name || '' }
+  holdingKline.hover(code, event)
+}
+
+function onHoldingLeave() {
+  clearHoldingLeaveTimer()
+  hoveredHolding.value = { symbol: '', name: '' }
+  holdingKline.leave()
+}
+
+function onHoldingPopoverEnter() {
+  clearHoldingLeaveTimer()
+}
+
+function onHoldingPopoverLeave() {
+  clearHoldingLeaveTimer()
+  holdingLeaveTimer = setTimeout(() => {
+    holdingLeaveTimer = null
+    onHoldingLeave()
+  }, HOLDING_LEAVE_DELAY_MS)
+}
+
+onBeforeUnmount(() => {
+  clearHoldingLeaveTimer()
 })
 </script>
 

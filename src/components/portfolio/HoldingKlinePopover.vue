@@ -1,0 +1,226 @@
+<template>
+  <Teleport to="body">
+    <div
+      v-if="symbol"
+      ref="panelRef"
+      class="holding-kline-popover"
+      :style="panelStyle"
+      role="dialog"
+      aria-label="持仓 K 线预览"
+      @mouseenter="onPopoverEnter"
+      @mouseleave="onPopoverLeave"
+    >
+      <header class="holding-kline-popover__head">
+        <span class="holding-kline-popover__title">
+          <strong>{{ symbol }}</strong>
+          <span v-if="name" class="holding-kline-popover__name">{{ name }}</span>
+        </span>
+        <div class="holding-kline-popover__tf" role="group" aria-label="K 线周期">
+          <button
+            v-for="item in tfOptions"
+            :key="item.value"
+            type="button"
+            class="holding-kline-popover__tf-btn"
+            :class="{ active: tf === item.value }"
+            @click.stop="selectTf(item.value)"
+          >{{ item.label }}</button>
+        </div>
+      </header>
+      <div class="holding-kline-popover__chart">
+        <StockKLineChart
+          v-if="rows.length"
+          :records="rows"
+          :tf="tf"
+          :height="chartHeight"
+          tone="on-light"
+          :chart-meta="chartMeta"
+        />
+        <p v-else-if="loading" class="holding-kline-popover__state">正在加载 K 线…</p>
+        <p v-else-if="error" class="holding-kline-popover__state holding-kline-popover__state--error">{{ error }}</p>
+        <p v-else class="holding-kline-popover__state">暂无 K 线数据</p>
+      </div>
+      <footer class="holding-kline-popover__foot">
+        悬停代码列查看，移出关闭
+      </footer>
+    </div>
+  </Teleport>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import StockKLineChart from '../StockKLineChart.vue'
+import { HOLDING_KLINE_TF_OPTIONS } from '../../composables/useHoldingKline'
+
+const props = defineProps({
+  symbol: { type: String, default: '' },
+  name: { type: String, default: '' },
+  tf: { type: String, default: '1d' },
+  rows: { type: Array, default: () => [] },
+  loading: { type: Boolean, default: false },
+  error: { type: String, default: '' },
+  anchorRect: { type: Object, default: null },
+})
+
+const emit = defineEmits(['close', 'set-tf', 'hover-enter', 'hover-leave'])
+
+const tfOptions = HOLDING_KLINE_TF_OPTIONS
+const chartHeight = 260
+const panelWidth = 420
+const panelGap = 8
+const viewportMargin = 12
+
+const panelRef = ref(null)
+const pointerInside = ref(false)
+
+const chartMeta = computed(() => ({
+  showDecisionGs: true,
+  showMa: true,
+}))
+
+const panelStyle = computed(() => {
+  const anchor = props.anchorRect
+  if (!anchor || typeof window === 'undefined') return {}
+  const width = Math.min(panelWidth, window.innerWidth - viewportMargin * 2)
+  const estimatedHeight = chartHeight + 84
+  let left = anchor.right + 4
+  if (left + width > window.innerWidth - viewportMargin) {
+    left = anchor.left - width - 4
+  }
+  if (left < viewportMargin) {
+    left = viewportMargin
+  }
+  let top = anchor.top
+  if (top + estimatedHeight > window.innerHeight - viewportMargin) {
+    top = window.innerHeight - viewportMargin - estimatedHeight
+  }
+  if (top < viewportMargin) {
+    top = viewportMargin
+  }
+  return {
+    top: `${top}px`,
+    left: `${left}px`,
+    width: `${width}px`,
+  }
+})
+
+function selectTf(nextTf) {
+  emit('set-tf', nextTf)
+}
+
+function onPopoverEnter() {
+  pointerInside.value = true
+  emit('hover-enter')
+}
+
+function onPopoverLeave() {
+  pointerInside.value = false
+  emit('hover-leave')
+}
+
+function onKeydown(event) {
+  if (event.key === 'Escape') {
+    pointerInside.value = false
+    emit('close')
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+})
+</script>
+
+<style scoped>
+.holding-kline-popover {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  font-family: inherit;
+  padding: 8px 10px 6px;
+  position: fixed;
+  z-index: 2800;
+}
+
+.holding-kline-popover__head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.holding-kline-popover__title {
+  align-items: baseline;
+  color: #111827;
+  display: inline-flex;
+  font-size: 14px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.holding-kline-popover__name {
+  color: #475569;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holding-kline-popover__tf {
+  background: #f1f5f9;
+  border-radius: 6px;
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 2px;
+}
+
+.holding-kline-popover__tf-btn {
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: #475569;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 3px 8px;
+}
+
+.holding-kline-popover__tf-btn:hover {
+  color: #111827;
+}
+
+.holding-kline-popover__tf-btn.active {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+  color: #111827;
+  font-weight: 600;
+}
+
+.holding-kline-popover__chart {
+  min-height: 120px;
+}
+
+.holding-kline-popover__state {
+  color: #64748b;
+  font-size: 12px;
+  margin: 0;
+  padding: 40px 0;
+  text-align: center;
+}
+
+.holding-kline-popover__state--error {
+  color: #b91c1c;
+}
+
+.holding-kline-popover__foot {
+  color: #94a3b8;
+  font-size: 11px;
+  padding-top: 2px;
+  text-align: right;
+}
+</style>

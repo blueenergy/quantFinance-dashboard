@@ -27,7 +27,7 @@
       <tbody>
         <template v-for="row in latestHoldingRows" :key="row.symbol">
           <tr :class="riskRowClass(row.symbol)">
-            <td>
+            <td @mouseenter="emitHoldHover(row, $event)" @mouseleave="emitHoldLeave">
               <AppLink
                 v-if="row.symbol"
                 tab="stock-workbench"
@@ -232,8 +232,17 @@ const props = defineProps({
   signedMoney: { type: Function, required: true },
 })
 
-const emit = defineEmits(['update-target', 'open-swap', 'quick-reduce', 'open-llm'])
+const emit = defineEmits(['update-target', 'open-swap', 'quick-reduce', 'open-llm', 'hover-holding', 'leave-holding'])
 const expandedSymbols = ref(new Set())
+
+function emitHoldHover(row, event) {
+  if (!row?.symbol) return
+  emit('hover-holding', { symbol: row.symbol, name: row.name || '' }, event)
+}
+
+function emitHoldLeave() {
+  emit('leave-holding')
+}
 
 function llmKey(scope, row) {
   return `${scope}:${row?.symbol || row?.name || 'unknown'}`

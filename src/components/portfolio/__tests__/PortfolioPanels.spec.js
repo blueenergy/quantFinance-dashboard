@@ -170,6 +170,30 @@ describe('HoldingsTable', () => {
     expect(wrapper.find('.pnl-pct').text()).toBe('(-12.34%)')
   })
 
+  it('emits hover-holding from the code cell only', async () => {
+    const wrapper = mount(HoldingsTable, {
+      props: {
+        ...tableFunctions,
+        latestHoldingRows: [row],
+      },
+      global: {
+        stubs: { AppLink: { template: '<a><slot /></a>' } },
+      },
+    })
+
+    const cells = wrapper.findAll('tbody tr:first-child td')
+    // Hovering a non-code cell must not trigger the K-line preview.
+    await cells[1].trigger('mouseenter')
+    expect(wrapper.emitted('hover-holding')).toBeUndefined()
+
+    await cells[0].trigger('mouseenter')
+    expect(wrapper.emitted('hover-holding')).toHaveLength(1)
+    expect(wrapper.emitted('hover-holding')[0][0]).toEqual({ symbol: '600000.SH', name: '浦发银行' })
+
+    await cells[0].trigger('mouseleave')
+    expect(wrapper.emitted('leave-holding')).toHaveLength(1)
+  })
+
   it('hides target shares and fast actions until edit mode', async () => {
     const wrapper = mount(HoldingsTable, {
       props: {
