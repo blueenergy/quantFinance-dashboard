@@ -9,7 +9,21 @@ import {
 } from '../useHoldingKline'
 
 vi.mock('../../utils/chartDom', () => ({
-  waitForChartDom: vi.fn(async () => false),
+  waitForChartDom: vi.fn(async () => true),
+}))
+
+const capturedOptions = []
+vi.mock('../../utils/echarts/loadEcharts', () => ({
+  loadEcharts: vi.fn(async () => ({
+    init: () => ({
+      setOption: vi.fn((option) => capturedOptions.push(option)),
+      resize: vi.fn(),
+      dispose: vi.fn(),
+      on: vi.fn(),
+      dispatchAction: vi.fn(),
+      clear: vi.fn(),
+    }),
+  })),
 }))
 
 function fakeEvent(left = 100, right = 180, top = 300, bottom = 330) {
@@ -285,5 +299,53 @@ describe('HoldingKlinePopover fullscreen and G/S defaults', () => {
     await wrapper.vm.$nextTick()
     expect(chart.props('chartMeta').showDecisionGs).toBe(false)
     wrapper.unmount()
+  })
+})
+
+describe('StockKLineChart G/S marker gating', () => {
+  const attach = () => {
+    const host = document.createElement('div')
+    host.style.width = '400px'
+    host.style.height = '300px'
+    document.body.appendChild(host)
+    return host
+  }
+
+  it('skips auto-collected G/S scatter markers when showDecisionGs is false', async () => {
+    const { default: StockKLineChart } = await import('../../components/StockKLineChart.vue')
+    const host = attach()
+    capturedOptions.length = 0
+    const wrapper = mount(StockKLineChart, {
+      attachTo: host,
+      props: {
+        records: [{ trade_date: '20261225', open: 10, high: 11, low: 9, close: 10.5, vol: 100, mj20: 10, gs_signal: 'g' }],
+        chartMeta: { showDecisionGs: false, showMa: true },
+      },
+    })
+    await flushPromises()
+    const option = capturedOptions[capturedOptions.length - 1]
+    expect(option.series.some((item) => item.name === 'G')).toBe(false)
+    expect(option.series.some((item) => item.name === '决策线')).toBe(false)
+    wrapper.unmount()
+    host.remove()
+  })
+
+  it('shows G/S markers when showDecisionGs is true', async () => {
+    const { default: StockKLineChart } = await import('../../components/StockKLineChart.vue')
+    const host = attach()
+    capturedOptions.length = 0
+    const wrapper = mount(StockKLineChart, {
+      attachTo: host,
+      props: {
+        records: [{ trade_date: '20261225', open: 10, high: 11, low: 9, close: 10.5, vol: 100, mj20: 10, gs_signal: 'g' }],
+        chartMeta: { showDecisionGs: true, showMa: true },
+      },
+    })
+    await flushPromises()
+    const option = capturedOptions[capturedOptions.length - 1]
+    expect(option.series.some((item) => item.name === 'G')).toBe(true)
+    expect(option.series.some((item) => item.name === '决策线')).toBe(true)
+    wrapper.unmount()
+    host.remove()
   })
 })

@@ -333,7 +333,7 @@ async function renderChart() {
 
   const markers = Array.isArray(props.markers) && props.markers.length
     ? props.markers
-    : collectDecisionGsMarkers(rows)
+    : (props.chartMeta?.showDecisionGs === false ? [] : collectDecisionGsMarkers(rows))
 
   instance.setOption(
     buildShenwanKlineOption(rows, {
