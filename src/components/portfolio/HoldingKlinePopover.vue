@@ -34,7 +34,7 @@
           :height="chartHeight"
           tone="on-light"
           :chart-meta="chartMeta"
-          @fullscreen-change="(value) => emit('fullscreen-change', value)"
+          @fullscreen-change="onFullscreenChange"
         />
         <p v-else-if="loading" class="holding-kline-popover__state">正在加载 K 线…</p>
         <p v-else-if="error" class="holding-kline-popover__state holding-kline-popover__state--error">{{ error }}</p>
@@ -70,13 +70,20 @@ const panelWidth = 420
 const viewportMargin = 12
 
 const panelRef = ref(null)
+const isFullscreen = ref(false)
 
 const chartMeta = computed(() => ({
   // Small hover preview: skip decision-line G/S markers, they crowd the
   // candles at 260px height. MA lines are enough to read the trend.
-  showDecisionGs: false,
+  // Fullscreen has room for them, so restore G/S there.
+  showDecisionGs: isFullscreen.value,
   showMa: true,
 }))
+
+function onFullscreenChange(value) {
+  isFullscreen.value = Boolean(value)
+  emit('fullscreen-change', isFullscreen.value)
+}
 
 const panelStyle = computed(() => {
   const anchor = props.anchorRect
