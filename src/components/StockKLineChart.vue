@@ -120,6 +120,8 @@ const props = defineProps({
   },
 })
 
+const emit = defineEmits(['fullscreen-change'])
+
 const toneClass = computed(() => `stock-kline-chart--${props.tone}`)
 const { detailMaximized: maximized, toggleDetailFullscreen, exitDetailFullscreen } = useDetailFullscreen()
 
@@ -279,7 +281,8 @@ watch(
   { deep: true },
 )
 
-watch(maximized, async () => {
+watch(maximized, async (value) => {
+  emit('fullscreen-change', value)
   await nextTick()
   chart?.resize()
 })

@@ -251,3 +251,32 @@ describe('HoldingKlinePopover', () => {
     wrapper.unmount()
   })
 })
+
+describe('HoldingKlinePopover fullscreen and G/S defaults', () => {
+  it('defaults to MA-only chart meta (no G/S markers) and forwards fullscreen-change', async () => {
+    const { default: HoldingKlinePopover } = await import('../../components/portfolio/HoldingKlinePopover.vue')
+    const wrapper = mount(HoldingKlinePopover, {
+      attachTo: document.body,
+      props: {
+        symbol: '600000.SH',
+        anchorRect: { left: 100, right: 180, top: 300, bottom: 330 },
+        rows: [{ trade_date: '20261225', open: 10, high: 11, low: 9, close: 10.5, vol: 100 }],
+      },
+      global: {
+        stubs: {
+          StockKLineChart: {
+            name: 'StockKLineChart',
+            props: ['chartMeta'],
+            template: '<div class="chart-stub">{{ chartMeta.showDecisionGs ? "gs" : "nogs" }}</div>',
+          },
+        },
+      },
+    })
+    const chart = wrapper.findComponent({ name: 'StockKLineChart' })
+    expect(chart.props('chartMeta').showDecisionGs).toBe(false)
+    expect(chart.props('chartMeta').showMa).toBe(true)
+    chart.vm.$emit('fullscreen-change', true)
+    expect(wrapper.emitted('fullscreen-change')?.[0]).toEqual([true])
+    wrapper.unmount()
+  })
+})

@@ -34,6 +34,7 @@
           :height="chartHeight"
           tone="on-light"
           :chart-meta="chartMeta"
+          @fullscreen-change="(value) => emit('fullscreen-change', value)"
         />
         <p v-else-if="loading" class="holding-kline-popover__state">正在加载 K 线…</p>
         <p v-else-if="error" class="holding-kline-popover__state holding-kline-popover__state--error">{{ error }}</p>
@@ -61,7 +62,7 @@ const props = defineProps({
   anchorRect: { type: Object, default: null },
 })
 
-const emit = defineEmits(['close', 'set-tf', 'hover-enter', 'hover-leave'])
+const emit = defineEmits(['close', 'set-tf', 'hover-enter', 'hover-leave', 'fullscreen-change'])
 
 const tfOptions = HOLDING_KLINE_TF_OPTIONS
 const chartHeight = 260
@@ -71,7 +72,9 @@ const viewportMargin = 12
 const panelRef = ref(null)
 
 const chartMeta = computed(() => ({
-  showDecisionGs: true,
+  // Small hover preview: skip decision-line G/S markers, they crowd the
+  // candles at 260px height. MA lines are enough to read the trend.
+  showDecisionGs: false,
   showMa: true,
 }))
 

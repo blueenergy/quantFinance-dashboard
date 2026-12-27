@@ -266,6 +266,7 @@
           @close="onHoldingLeave"
           @hover-enter="onHoldingPopoverEnter"
           @hover-leave="onHoldingPopoverLeave"
+          @fullscreen-change="onHoldingKlineFullscreenChange"
         />
       </div>
 
@@ -973,6 +974,7 @@ watch(selectedLatestPlanId, (planId, previousPlanId) => {
 
 const holdingKline = useHoldingKline({ loader: sharedHoldingKlineLoader() })
 const hoveredHolding = ref({ symbol: '', name: '' })
+const holdingKlineFullscreen = ref(false)
 let holdingLeaveTimer = null
 // Generous grace period: the pointer has to cross the 4px seam between the
 // code cell and the panel; 600ms makes the hand-off reliable while still
@@ -987,6 +989,9 @@ function clearHoldingLeaveTimer() {
 }
 
 function scheduleHoldingLeave() {
+  // While the preview is expanded to fullscreen the pointer necessarily
+  // leaves the popover; unmounting it would destroy the fullscreen chart.
+  if (holdingKlineFullscreen.value) return
   clearHoldingLeaveTimer()
   holdingLeaveTimer = setTimeout(() => {
     holdingLeaveTimer = null
@@ -1010,8 +1015,15 @@ function onHoldingCellLeave() {
 
 function onHoldingLeave() {
   clearHoldingLeaveTimer()
+  holdingKlineFullscreen.value = false
   hoveredHolding.value = { symbol: '', name: '' }
   holdingKline.leave()
+}
+
+function onHoldingKlineFullscreenChange(value) {
+  holdingKlineFullscreen.value = Boolean(value)
+  if (!value) return
+  clearHoldingLeaveTimer()
 }
 
 function onHoldingPopoverEnter() {
