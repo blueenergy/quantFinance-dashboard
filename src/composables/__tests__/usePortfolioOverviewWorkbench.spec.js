@@ -84,6 +84,74 @@ describe('usePortfolioOverviewWorkbench', () => {
     vi.useRealTimers()
   })
 
+  it('uses the lineage live account from reconcile over the portfolio account', async () => {
+    api.listPortfolios.mockResolvedValue({
+      data: {
+        portfolios: [
+          {
+            ...portfolio('a'),
+            execution_venue: 'live',
+            securities_account_id: 'acct-portfolio',
+          },
+        ],
+      },
+    })
+    api.getPortfolioPlanLiveSummary.mockResolvedValue({
+      data: {
+        equity: { rows: [] },
+        positions: { positions: [], summary: {} },
+        trades: [],
+        reconcile: { securities_account_id: 'acct-bound' },
+      },
+    })
+    traderApi.getSecuritiesAccounts.mockResolvedValue([
+      { _id: 'acct-bound', broker: 'miniQMT', account_id: 'A1', trading_ready: true },
+      { _id: 'acct-portfolio', broker: 'miniQMT', account_id: 'A2', trading_ready: true },
+    ])
+
+    const host = mountWorkbench()
+    await flushPromises()
+    host.workbench.selectedPortfolioKey.value = 'strategy-a:hash-a'
+    await nextTick()
+    await flushPromises()
+
+    expect(host.workbench.liveLineageAccountId.value).toBe('acct-bound')
+    expect(host.workbench.selectedLiveAccountId.value).toBe('acct-bound')
+    host.wrapper.unmount()
+  })
+
+  it('leaves the lineage account empty when no live signals are bound', async () => {
+    api.listPortfolios.mockResolvedValue({
+      data: {
+        portfolios: [
+          {
+            ...portfolio('a'),
+            execution_venue: 'live',
+            securities_account_id: 'acct-portfolio',
+          },
+        ],
+      },
+    })
+    api.getPortfolioPlanLiveSummary.mockResolvedValue({
+      data: {
+        equity: { rows: [] },
+        positions: { positions: [], summary: {} },
+        trades: [],
+        reconcile: { securities_account_id: '' },
+      },
+    })
+
+    const host = mountWorkbench()
+    await flushPromises()
+    host.workbench.selectedPortfolioKey.value = 'strategy-a:hash-a'
+    await nextTick()
+    await flushPromises()
+
+    expect(host.workbench.liveLineageAccountId.value).toBe('')
+    expect(host.workbench.selectedLiveAccountId.value).toBe('acct-portfolio')
+    host.wrapper.unmount()
+  })
+
   it('does not let a slow portfolio A response overwrite portfolio B', async () => {
     const timelineA = deferred()
     api.getPortfolioPlanLineageTimeline.mockImplementation((planId) => (

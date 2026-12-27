@@ -71,6 +71,10 @@ export function usePortfolioOverviewWorkbench({
 
   const securitiesAccounts = ref([])
   const selectedLiveAccountId = ref('')
+  // Account the live lineage has already published signals to. Non-empty once a
+  // lineage has live signals: the backend rejects publish/top-up to a different
+  // account (409), so the selector is locked to it instead of silently drifting.
+  const liveLineageAccountId = ref('')
 
   let active = true
   let requestEpoch = 0
@@ -276,6 +280,12 @@ export function usePortfolioOverviewWorkbench({
   }
 
   function syncSelectedLiveAccount() {
+    // A lineage that has live signals is locked to the account they went to;
+    // prefer it over the portfolio row so the selector and the backend agree.
+    if (liveLineageAccountId.value) {
+      selectedLiveAccountId.value = liveLineageAccountId.value
+      return
+    }
     const portfolioAccount = selectedPortfolio.value?.securities_account_id
     if (portfolioAccount) {
       selectedLiveAccountId.value = portfolioAccount
@@ -293,6 +303,7 @@ export function usePortfolioOverviewWorkbench({
 
   function clearDetailState() {
     portfolioSummary.value = null
+    liveLineageAccountId.value = ''
     timelineData.value = null
     latestPlanDetail.value = null
     equityRows.value = []
@@ -366,6 +377,7 @@ export function usePortfolioOverviewWorkbench({
       positionSummary: summaryData.positions?.summary || null,
       tradeRows: summaryData.trades || [],
       reconcile: summaryData.reconcile || null,
+      lineageAccountId: summaryData.reconcile?.securities_account_id || '',
     }
   }
 
@@ -420,6 +432,7 @@ export function usePortfolioOverviewWorkbench({
       positionRows.value = detailData.positionRows
       positionSummary.value = detailData.positionSummary
       tradeRows.value = detailData.tradeRows
+      liveLineageAccountId.value = detailData.lineageAccountId || ''
       consumePendingExpand(nextTimeline)
       onReconcileData(detailData.reconcile)
       onPlanDetailLoaded()
@@ -706,6 +719,7 @@ export function usePortfolioOverviewWorkbench({
     forceRebalanceSubmitting,
     securitiesAccounts,
     selectedLiveAccountId,
+    liveLineageAccountId,
     selectedPortfolio,
     selectedPortfolioDisplay,
     selectedLatestPlanId,

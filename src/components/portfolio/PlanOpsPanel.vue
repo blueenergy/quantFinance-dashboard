@@ -40,12 +40,22 @@
     </div>
 
     <div v-else class="plan-ops-actions">
-      <select :value="selectedLiveAccountId" @change="$emit('update:selectedLiveAccountId', $event.target.value)">
+      <select
+        :value="selectedLiveAccountId"
+        :disabled="Boolean(boundLiveAccountId)"
+        @change="$emit('update:selectedLiveAccountId', $event.target.value)"
+      >
         <option value="">请选择账户</option>
         <option v-for="account in liveAccountOptions" :key="account.id" :value="account.id">
           {{ account.label }}
         </option>
       </select>
+      <span v-if="boundLiveAccountId" class="muted">
+        该血缘已绑定此账户，不可切换
+      </span>
+      <div v-if="boundLiveAccountId && selectedLiveAccountId && selectedLiveAccountId !== boundLiveAccountId" class="warning-text">
+        当前所选账户与血缘绑定账户不一致，发布会被拒绝
+      </div>
       <div v-if="selectedLiveAccountNotReady" class="warning-text">
         账户未就绪：{{ selectedLiveAccountOption?.reason || '配置未完成' }}，发布会被拒绝
       </div>
@@ -244,6 +254,7 @@ const props = defineProps({
   paperExecuteReadyText: { type: String, default: '' },
   paperExecuteLoading: { type: Boolean, default: false },
   selectedLiveAccountId: { type: String, default: '' },
+  boundLiveAccountId: { type: String, default: '' },
   liveAccountOptions: { type: Array, default: () => [] },
   canPublishLiveSignals: { type: Boolean, default: false },
   hasPublishedLiveSignals: { type: Boolean, default: false },

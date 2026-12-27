@@ -149,6 +149,7 @@
         :paper-execute-ready-text="paperExecuteReadyText"
         :paper-execute-loading="paperExecuteLoading"
         v-model:selected-live-account-id="selectedLiveAccountId"
+        :bound-live-account-id="liveLineageAccountId"
         :live-account-options="liveAccountOptions"
         :can-publish-live-signals="canPublishLiveSignals"
         :has-published-live-signals="selectedPlanHasPublishedLiveSignals"
@@ -491,6 +492,7 @@ const {
   forceRebalanceSubmitting,
   securitiesAccounts,
   selectedLiveAccountId,
+  liveLineageAccountId,
   selectedPortfolio,
   selectedPortfolioDisplay,
   selectedLatestPlanId,
