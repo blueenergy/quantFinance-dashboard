@@ -66,11 +66,9 @@ const emit = defineEmits(['close', 'set-tf', 'hover-enter', 'hover-leave'])
 const tfOptions = HOLDING_KLINE_TF_OPTIONS
 const chartHeight = 260
 const panelWidth = 420
-const panelGap = 8
 const viewportMargin = 12
 
 const panelRef = ref(null)
-const pointerInside = ref(false)
 
 const chartMeta = computed(() => ({
   showDecisionGs: true,
@@ -82,9 +80,13 @@ const panelStyle = computed(() => {
   if (!anchor || typeof window === 'undefined') return {}
   const width = Math.min(panelWidth, window.innerWidth - viewportMargin * 2)
   const estimatedHeight = chartHeight + 84
-  let left = anchor.right + 4
+  // Sit just right of the code cell, leaving a small gap so the cell stays
+  // visible. Leaving the cell the pointer crosses that gap straight onto the
+  // panel; if there is no room on the right, open on the left instead.
+  const gap = 6
+  let left = anchor.right + gap
   if (left + width > window.innerWidth - viewportMargin) {
-    left = anchor.left - width - 4
+    left = anchor.left - gap - width
   }
   if (left < viewportMargin) {
     left = viewportMargin
@@ -108,18 +110,26 @@ function selectTf(nextTf) {
 }
 
 function onPopoverEnter() {
-  pointerInside.value = true
   emit('hover-enter')
 }
 
-function onPopoverLeave() {
-  pointerInside.value = false
+function onPopoverLeave(event) {
+  // The panel sits flush on the code cell; if the pointer slipped off the
+  // left edge back onto the code cell, keep the preview alive.
+  if (isInsideAnchor(event)) return
   emit('hover-leave')
+}
+
+function isInsideAnchor(event) {
+  const anchor = props.anchorRect
+  if (!anchor) return false
+  const x = event.clientX
+  const y = event.clientY
+  return x >= anchor.left && x <= anchor.right && y >= anchor.top && y <= anchor.bottom
 }
 
 function onKeydown(event) {
   if (event.key === 'Escape') {
-    pointerInside.value = false
     emit('close')
   }
 }

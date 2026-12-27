@@ -250,7 +250,7 @@
           @toggle-bench="benchExpanded = !benchExpanded"
           @load-bench-risk="loadBenchRisk"
           @hover-holding="onHoldingHover"
-          @leave-holding="onHoldingLeave"
+          @leave-holding="onHoldingCellLeave"
           @load-bench-llm-risk="loadBenchLlmRisk"
         />
         <HoldingKlinePopover
@@ -974,7 +974,10 @@ watch(selectedLatestPlanId, (planId, previousPlanId) => {
 const holdingKline = useHoldingKline({ loader: sharedHoldingKlineLoader() })
 const hoveredHolding = ref({ symbol: '', name: '' })
 let holdingLeaveTimer = null
-const HOLDING_LEAVE_DELAY_MS = 160
+// Generous grace period: the pointer has to cross the 4px seam between the
+// code cell and the panel; 600ms makes the hand-off reliable while still
+// closing promptly when the user really leaves.
+const HOLDING_LEAVE_DELAY_MS = 600
 
 function clearHoldingLeaveTimer() {
   if (holdingLeaveTimer) {
@@ -983,12 +986,26 @@ function clearHoldingLeaveTimer() {
   }
 }
 
+function scheduleHoldingLeave() {
+  clearHoldingLeaveTimer()
+  holdingLeaveTimer = setTimeout(() => {
+    holdingLeaveTimer = null
+    onHoldingLeave()
+  }, HOLDING_LEAVE_DELAY_MS)
+}
+
 function onHoldingHover({ symbol, name } = {}, event) {
   const code = String(symbol || '').trim()
   if (!code) return
   clearHoldingLeaveTimer()
   hoveredHolding.value = { symbol: code, name: name || '' }
   holdingKline.hover(code, event)
+}
+
+// Leaving the code cell does not close instantly: the pointer is usually on
+// its way to the panel that now sits flush against the cell.
+function onHoldingCellLeave() {
+  scheduleHoldingLeave()
 }
 
 function onHoldingLeave() {
@@ -1002,11 +1019,7 @@ function onHoldingPopoverEnter() {
 }
 
 function onHoldingPopoverLeave() {
-  clearHoldingLeaveTimer()
-  holdingLeaveTimer = setTimeout(() => {
-    holdingLeaveTimer = null
-    onHoldingLeave()
-  }, HOLDING_LEAVE_DELAY_MS)
+  scheduleHoldingLeave()
 }
 
 onBeforeUnmount(() => {

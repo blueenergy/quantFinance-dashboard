@@ -215,4 +215,39 @@ describe('HoldingKlinePopover', () => {
     expect(document.body.querySelector('.holding-kline-popover').textContent).toContain('暂无 K 线数据')
     wrapper.unmount()
   })
+
+  it('sits flush on the code cell so the pointer can reach it', async () => {
+    const { default: HoldingKlinePopover } = await import('../../components/portfolio/HoldingKlinePopover.vue')
+    const wrapper = mount(HoldingKlinePopover, {
+      attachTo: document.body,
+      props: {
+        symbol: '600000.SH',
+        anchorRect: { left: 100, right: 180, top: 300, bottom: 330 },
+        rows: [{ trade_date: '20261225' }],
+      },
+    })
+    const panel = document.body.querySelector('.holding-kline-popover')
+    expect(panel.style.left).toBe('186px')
+    expect(panel.style.top).toBe('300px')
+    wrapper.unmount()
+  })
+
+  it('does not emit hover-leave when the pointer lands back on the code cell', async () => {
+    const { default: HoldingKlinePopover } = await import('../../components/portfolio/HoldingKlinePopover.vue')
+    const wrapper = mount(HoldingKlinePopover, {
+      attachTo: document.body,
+      props: {
+        symbol: '600000.SH',
+        anchorRect: { left: 100, right: 180, top: 300, bottom: 330 },
+        rows: [{ trade_date: '20261225' }],
+      },
+    })
+    const panel = document.body.querySelector('.holding-kline-popover')
+    panel.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true, clientX: 120, clientY: 315 }))
+    expect(wrapper.emitted('hover-leave')).toBeUndefined()
+
+    panel.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true, clientX: 600, clientY: 315 }))
+    expect(wrapper.emitted('hover-leave')).toHaveLength(1)
+    wrapper.unmount()
+  })
 })
