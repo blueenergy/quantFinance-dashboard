@@ -121,23 +121,19 @@
             >
               {{ assistantUnavailableMessage }}
               <div v-if="assistantStatus?.reason === 'not_entitled'" class="assistant-unavailable__actions">
-                <template v-if="accessRequest?.status === 'pending'">
-                  <span data-testid="assistant-access-pending">已提交申请，等待管理员开通。</span>
-                </template>
-                <template v-else-if="accessRequest?.status === 'approved'">
-                  <span data-testid="assistant-access-approved">已开通，关闭后重新打开即可使用。</span>
-                </template>
-                <template v-else>
-                  <button
-                    type="button"
-                    class="assistant-unavailable__btn"
-                    data-testid="assistant-access-request"
-                    :disabled="accessRequestLoading"
-                    @click="requestAccess"
-                  >
-                    {{ accessRequestLoading ? '提交中…' : '申请开通' }}
-                  </button>
-                </template>
+                <span v-if="assistantModule?.pending_request" data-testid="assistant-access-pending">
+                  已提交申请，等待管理员审核开通。
+                </span>
+                <button
+                  v-else-if="assistantModule?.can_request"
+                  type="button"
+                  class="assistant-unavailable__btn"
+                  data-testid="assistant-access-request"
+                  :disabled="accessRequestLoading"
+                  @click="requestAccess"
+                >
+                  {{ accessRequestLoading ? '提交中…' : '申请开通' }}
+                </button>
               </div>
             </div>
             <div v-if="!messages.length && !isStreaming" class="assistant-welcome">
@@ -281,7 +277,7 @@ import {
   listAssistantConversations,
   provisionAssistant,
   renameAssistantConversation,
-  requestAssistantAccess,
+  requestAssistantModule,
   setAssistantActiveConversation,
   streamAssistantChat,
 } from '../api/assistant.js'
@@ -315,7 +311,6 @@ const streamingContent = ref('')
 const errorMessage = ref('')
 const messagesRef = ref(null)
 const inputRef = ref(null)
-const accessRequest = ref(null)
 const accessRequestLoading = ref(false)
 
 let abortController = null
@@ -326,6 +321,7 @@ const contextLabel = computed(() => describeAssistantContext(props.context || {}
 const assistantBlocked = computed(
   () => Boolean(assistantStatus.value) && assistantStatus.value.available !== true,
 )
+const assistantModule = computed(() => assistantStatus.value?.module || null)
 const assistantUnavailableMessage = computed(
   () =>
     assistantStatus.value?.message ||
@@ -365,7 +361,6 @@ async function loadStatus() {
   try {
     const res = await getAssistantStatus()
     assistantStatus.value = res && typeof res === 'object' ? res : null
-    accessRequest.value = res?.access_request || null
     if (assistantStatus.value?.available !== true
       && NEEDS_PROVISION_REASONS.has(assistantStatus.value?.reason)) {
       await provisionAndReloadStatus()
@@ -405,8 +400,13 @@ async function requestAccess() {
   if (accessRequestLoading.value) return
   accessRequestLoading.value = true
   try {
-    const res = await requestAssistantAccess()
-    accessRequest.value = res?.request || { status: 'pending' }
+    await requestAssistantModule()
+    if (assistantStatus.value) {
+      assistantStatus.value = {
+        ...assistantStatus.value,
+        module: { ...(assistantStatus.value.module || {}), pending_request: true },
+      }
+    }
   } catch (err) {
     errorMessage.value = err?.message || '申请提交失败，请稍后重试'
   } finally {

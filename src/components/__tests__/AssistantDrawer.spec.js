@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 const api = vi.hoisted(() => ({
   getAssistantStatus: vi.fn(),
   provisionAssistant: vi.fn(),
-  requestAssistantAccess: vi.fn(),
+  requestAssistantModule: vi.fn(),
   getAssistantSuggestions: vi.fn(),
   listAssistantConversations: vi.fn(),
   createAssistantConversation: vi.fn(),
@@ -303,13 +303,12 @@ describe('AssistantDrawer', () => {
       initialized: false,
       running: false,
       reason: 'not_entitled',
-      message: '当前账号暂未开通「问小悟」使用权，请联系管理员。',
-      access_request: null,
+      message: '「问小悟」尚未开通。',
+      module: { key: 'assistant', granted: false, can_request: true, pending_request: false },
     })
-    api.requestAssistantAccess.mockResolvedValue({
-      ok: true,
-      already_pending: false,
-      request: { id: 'r1', username: 'alice', status: 'pending' },
+    api.requestAssistantModule.mockResolvedValue({
+      success: true,
+      message: '已提交「🤖 问小悟」的开通申请',
     })
     const wrapper = mountDrawer()
     await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
@@ -322,7 +321,7 @@ describe('AssistantDrawer', () => {
     await btn.trigger('click')
     await flushPromises()
 
-    expect(api.requestAssistantAccess).toHaveBeenCalledTimes(1)
+    expect(api.requestAssistantModule).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-testid="assistant-access-pending"]').exists()).toBe(true)
   })
 
@@ -330,8 +329,8 @@ describe('AssistantDrawer', () => {
     api.getAssistantStatus.mockResolvedValueOnce({
       available: false,
       reason: 'not_entitled',
-      message: '当前账号暂未开通「问小悟」使用权，请联系管理员。',
-      access_request: { id: 'r1', username: 'alice', status: 'pending' },
+      message: '「问小悟」尚未开通。',
+      module: { key: 'assistant', granted: false, can_request: true, pending_request: true },
     })
     const wrapper = mountDrawer()
     await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')

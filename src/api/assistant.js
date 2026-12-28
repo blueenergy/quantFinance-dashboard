@@ -9,11 +9,12 @@ export function provisionAssistant() {
   return request({ url: '/assistant/provision', method: 'post', timeout: 180000 })
 }
 
-export function requestAssistantAccess(note = '') {
+// 「问小悟」作为一个普通模块，申请走统一的模块授权链路。
+export function requestAssistantModule() {
   return request({
-    url: '/assistant/access-request',
+    url: '/entitlements/request',
     method: 'post',
-    data: note ? { note } : {},
+    data: { module_key: 'assistant' },
   })
 }
 
