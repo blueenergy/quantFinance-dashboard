@@ -2,13 +2,18 @@
   <div class="module-grants">
     <div class="grants-header">
       <span class="muted">
-        共 {{ userTotal }} 人 · 模块目录 {{ totalModules }} 个（模块的可见性规则在「模块设置」里改）
+        {{ matrix.rows.length }} 人 · {{ matrix.columns.length }} 个模块（模块的可见性规则在「模块设置」里改）
       </span>
       <button class="btn" @click="reloadAll">🔄 刷新</button>
     </div>
 
     <div v-if="errorMessage" class="result error">{{ errorMessage }}</div>
     <div v-if="resultMessage" class="result success">{{ resultMessage }}</div>
+
+    <p class="muted perm-note">
+      原「用户权限总览」列表已由矩阵取代（同样带 service_level、管理员标记与逐模块状态），
+      接口 <code>/api/admin/entitlements/users</code> 仍保留供脚本/排查使用。
+    </p>
 
     <!-- 直接授权（线下收款后的手工开通；mapping 之外的入口） -->
     <div class="block">
@@ -117,116 +122,6 @@
       </table>
     </div>
 
-    <!-- 用户 × 模块 mapping -->
-    <div class="block">
-      <h4>用户 × 模块总览</h4>
-      <div class="row">
-        <input v-model="userSearch" class="input" placeholder="搜索用户名" @keyup.enter="reloadUsers(1)" >
-        <label class="checkline">
-          <input v-model="baseOnly" type="checkbox" @change="reloadUsers(1)" >
-          只看无额外授权
-        </label>
-        <button class="btn" :disabled="usersLoading" @click="reloadUsers(1)">🔍 查询</button>
-        <button class="btn" :disabled="usersLoading" @click="expandAll(false)">全部收起</button>
-        <button class="btn" :disabled="usersLoading" @click="expandAll(true)">全部展开</button>
-      </div>
-      <p v-if="usersLoading" class="muted">加载中…</p>
-      <table v-else class="table slim">
-        <thead>
-          <tr>
-            <th class="col-user">用户</th>
-            <th>角色</th>
-            <th>显式授权</th>
-            <th>可访问</th>
-            <th>权限明细</th>
-          </tr>
-        </thead>
-        <tbody>
-          <template v-for="u in users" :key="u.username">
-            <tr>
-              <td class="col-user">
-                <strong>{{ u.username }}</strong><br>
-                <small class="muted">{{ u.service_level || '—' }}</small>
-              </td>
-              <td>
-                <span v-if="u.is_admin" class="tag tag-admin">管理员</span>
-                <span v-else class="tag">用户</span>
-              </td>
-              <td>
-                <div v-if="u.granted.length" class="mini-chips">
-                  <span
-                    v-for="m in u.granted"
-                    :key="'int-gr-' + u.username + '-' + m.key"
-                    :class="['chip', isStale(m) ? 'chip-stale' : 'chip-granted']"
-                    :title="m.key + ' · state=' + m.state + ' · 点 × 撤销'"
-                  >
-                    {{ m.title }}
-                    <button class="chip-x" title="撤销" @click="grantFor(u.username, false, m.key)">×</button>
-                  </span>
-                </div>
-                <span v-else class="muted">无</span>
-              </td>
-              <td>
-                <span v-if="u.is_admin" title="管理员可访问除 closed 外全部模块">全部（{{ u.effective_count }}）</span>
-                <span v-else>{{ u.effective_count }} 个</span>
-              </td>
-              <td>
-                <button class="btn btn-link" @click="toggleUser(u.username)">
-                  {{ expanded[u.username] ? '收起' : '展开生效模块' }}
-                </button>
-              </td>
-            </tr>
-            <tr v-show="expanded[u.username]" class="detail-row">
-              <td colspan="5">
-                <div class="detail">
-                  <div class="detail-head">
-                    <strong>{{ u.username }}</strong>
-                    <span class="muted">· 生效模块 {{ u.effective_count }} 个</span>
-                    <span class="spacer"></span>
-                    <input v-model="detailGrantModule[u.username]" class="select" list="module-options" placeholder="选择模块" >
-                    <button class="btn btn-primary" :disabled="!detailGrantModule[u.username]" @click="grantFor(u.username, true)">开通</button>
-                  </div>
-                  <div class="chips">
-                    <span v-if="u.is_admin" class="chip chip-admin">
-                      <strong>全部开放模块</strong>
-                      <small>管理员在运行时额外获得全部非 closed 模块</small>
-                    </span>
-                    <span
-                      v-for="m in u.effective"
-                      :key="'eff-' + u.username + '-' + m.key"
-                      :class="['chip', m.via === 'granted' ? 'chip-granted' : 'chip-' + m.state]"
-                      :title="m.key + ' · state=' + m.state + (m.via === 'granted' ? ' · 显式开通' : '')"
-                    >
-                      {{ m.title }}
-                      <small v-if="m.via === 'granted'">显式</small>
-                    </span>
-                  </div>
-                  <div class="legend">
-                    <span class="chip chip-granted">显式开通</span>
-                    <span class="chip chip-default">default</span>
-                    <span class="chip chip-quota">quota</span>
-                    <span class="chip chip-admin">管理员全开</span>
-                    <span class="chip chip-stale">失效（closed/未知 key）</span>
-                  </div>
-                </div>
-              </td>
-            </tr>
-          </template>
-          <tr v-if="users.length === 0">
-            <td colspan="5" class="muted">没有符合条件的用户</td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-if="userTotalPages > 1" class="pager">
-        <button class="btn" :disabled="userPage <= 1 || usersLoading" @click="reloadUsers(userPage - 1)">上一页</button>
-        <span class="muted">第 {{ userPage }} / {{ userTotalPages }} 页</span>
-        <button class="btn" :disabled="userPage >= userTotalPages || usersLoading" @click="reloadUsers(userPage + 1)">下一页</button>
-      </div>
-    </div>
-
-    <datalist id="module-options">
-      <option v-for="mod in modules" :key="'opt-' + mod.key" :value="mod.key">{{ mod.title }}</option>
-    </datalist>
   </div>
 </template>
 
@@ -246,19 +141,8 @@ export default {
   setup() {
     const modules = ref([])
     const pending = ref([])
-    const totalModules = ref(0)
     const grantUsername = ref('')
     const grantModule = ref('')
-    const users = ref([])
-    const userSearch = ref('')
-    const baseOnly = ref(false)
-    const userPage = ref(1)
-    const userPageSize = 50
-    const userTotal = ref(0)
-    const userTotalPages = ref(1)
-    const usersLoading = ref(false)
-    const expanded = ref({})
-    const detailGrantModule = ref({})
     const busy = ref(false)
     const matrix = ref({ rows: [], columns: [], truncated: false })
     const matrixSearch = ref('')
@@ -280,10 +164,6 @@ export default {
       }
     }
 
-    function isStale(m) {
-      return m.state === 'closed' || m.state === 'unknown'
-    }
-
     async function loadModules() {
       const data = await request({ method: 'get', url: '/admin/modules' })
       modules.value = data.modules || []
@@ -298,68 +178,20 @@ export default {
       pending.value = data.requests || []
     }
 
-    async function loadUsers(page = userPage.value) {
-      usersLoading.value = true
-      try {
-        const data = await request({
-          method: 'get',
-          url: '/admin/entitlements/users',
-          params: {
-            page,
-            page_size: userPageSize,
-            search: userSearch.value || '',
-            base_only: baseOnly.value,
-          },
-        })
-        users.value = data.users || []
-        totalModules.value = data.total_modules || 0
-        const pg = data.pagination || {}
-        userPage.value = pg.page || page
-        userTotal.value = pg.total || 0
-        userTotalPages.value = pg.total_pages || 1
-        // 未展开的用户默认保持收起
-        const next = {}
-        for (const u of users.value) next[u.username] = !!expanded.value[u.username]
-        expanded.value = next
-      } finally {
-        usersLoading.value = false
-      }
-    }
-
-    async function reloadUsers(page = 1) {
-      errorMessage.value = ''
-      try {
-        await loadUsers(page)
-      } catch (err) {
-        errorMessage.value = extractErrorMessage(err)
-      }
-    }
-
     async function reloadAll() {
       errorMessage.value = ''
       resultMessage.value = ''
       try {
         await loadModules()
         await loadPending()
-        await loadUsers(1)
         await loadMatrix()
       } catch (err) {
         errorMessage.value = extractErrorMessage(err)
       }
     }
 
-    function toggleUser(username) {
-      expanded.value = { ...expanded.value, [username]: !expanded.value[username] }
-    }
-
-    function expandAll(open) {
-      const next = {}
-      for (const u of users.value) next[u.username] = open
-      expanded.value = next
-    }
-
     async function grantFor(username, granted, moduleKey) {
-      const key = moduleKey || detailGrantModule.value[username]
+      const key = moduleKey
       if (!username || !key) return
       busy.value = true
       errorMessage.value = ''
@@ -371,7 +203,7 @@ export default {
           data: { module_key: key, granted },
         })
         resultMessage.value = `${username} · ${moduleTitle(key)} 已${granted ? '开通' : '撤销'}`
-        await loadUsers()
+        await loadMatrix()
       } catch (err) {
         errorMessage.value = extractErrorMessage(err)
       } finally {
@@ -470,7 +302,6 @@ export default {
         })
         resultMessage.value = `${row.username} · ${col.title} 已${granted ? '开通' : '取消'}`
         await loadMatrix()
-        await loadUsers()
       } catch (err) {
         row.cells = prev
         errorMessage.value = extractErrorMessage(err)
@@ -482,14 +313,12 @@ export default {
     onMounted(reloadAll)
 
     return {
-      modules, pending, totalModules, grantUsername, grantModule,
-      users, userSearch, baseOnly, userPage, userTotal, userTotalPages,
-      usersLoading, expanded, detailGrantModule, busy,
+      modules, pending, grantUsername, grantModule, busy,
       errorMessage, resultMessage,
       matrix, matrixSearch, includeClosed, matrixLoading,
-      moduleTitle, formatTime, isStale,
+      moduleTitle, formatTime,
       loadMatrix, cellMark, cellClass, cellTitle, toggleCell,
-      reloadAll, reloadUsers, toggleUser, expandAll, grantFor, grant, decide,
+      reloadAll, grant, decide,
     }
   },
 }
@@ -509,24 +338,15 @@ export default {
 .col-user { min-width: 110px; }
 .checkline { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 .pager { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
-.btn-link { background: none; border: none; color: #1565c0; cursor: pointer; padding: 0; }
 .tag { display: inline-block; padding: 0 6px; border-radius: 3px; background: #eceff1; font-size: 12px; }
 .tag-admin { background: #e3f2fd; color: #1565c0; }
-.mini-chips { display: flex; flex-wrap: wrap; gap: 4px; max-width: 360px; }
-.detail-row > td { padding: 0 0 8px; }
-.detail { padding: 10px 12px; border: 1px solid #e0e0e0; border-radius: 6px; background: #fafafa; }
-.detail-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.detail-head .spacer { flex: 1; }
-.chips, .legend { display: flex; flex-wrap: wrap; gap: 6px; }
-.legend { margin-top: 8px; font-size: 11px; opacity: 0.9; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; font-size: 12px; background: #eceff1; border: 1px solid transparent; }
-.chip small { color: #666; font-size: 11px; }
 .chip-granted { background: #e8f5e9; border-color: #a5d6a7; }
+.perm-note { font-size: 12px; margin: -8px 0 20px; }
+.perm-note code { background: #f5f5f5; padding: 0 3px; border-radius: 3px; }
 .chip-default { background: #eceff1; }
 .chip-quota { background: #fff8e1; border-color: #ffe082; }
 .chip-admin { background: #e3f2fd; border-color: #90caf9; }
-.chip-stale { background: #ffebee; border-color: #ef9a9a; }
-.chip-x { background: none; border: none; color: #c62828; cursor: pointer; padding: 0 0 0 2px; line-height: 1; }
 .matrix-wrap { overflow: auto; max-height: 62vh; border: 1px solid #e2e8f0; border-radius: 6px; margin-top: 8px; }
 .matrix { border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .matrix th, .matrix td { border-bottom: 1px solid #eef2f7; border-right: 1px solid #eef2f7; padding: 0; }
@@ -534,7 +354,7 @@ export default {
 .sticky-user { position: sticky; left: 0; z-index: 3; background: #fff; text-align: left; padding: 4px 8px !important; min-width: 120px; white-space: nowrap; }
 thead .sticky-user { z-index: 4; background: #f8fafc; }
 .col-level { padding: 4px 8px !important; white-space: nowrap; }
-.col-mod { writing-mode: vertical-rl; transform: rotate(180deg); padding: 8px 2px !important; white-space: nowrap; max-height: 140px; font-weight: 500; }
+.col-mod { writing-mode: vertical-rl; padding: 8px 2px !important; white-space: nowrap; max-height: 140px; font-weight: 500; text-orientation: mixed; }
 .col-mod.state-closed { color: #b91c1c; }
 .col-mod.state-subscribable { color: #1d4ed8; }
 .col-title { display: inline-block; max-height: 130px; overflow: hidden; text-overflow: ellipsis; }
