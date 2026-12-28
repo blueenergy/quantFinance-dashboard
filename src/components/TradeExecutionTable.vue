@@ -187,7 +187,7 @@
             </v-chip>
           </template>
           <template #item.target_price="{ item }">
-            {{ item.target_price?.toFixed(2) || item.price?.toFixed(2) || '-' }}
+            {{ item.target_price?.toFixed(2) || item.price?.toFixed(2) || item.reference_price?.toFixed(2) || '-' }}
           </template>
           <template #item.filled_price="{ item }">
             {{ item.filled_price?.toFixed(2) || '-' }}
