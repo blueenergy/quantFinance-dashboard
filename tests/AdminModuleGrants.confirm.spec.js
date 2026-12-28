@@ -42,6 +42,13 @@ function stubConfirm(answer) {
 
 const flush = () => new Promise(r => setTimeout(r, 10))
 
+// 模块设置页默认只读快览，测试里先勾上「编辑」
+const enableEditing = async (w) => {
+  const toggle = w.findAll('label.checkline').find(l => l.text().includes('编辑')).find('input')
+  await toggle.setValue(true)
+  await flush()
+}
+
 beforeEach(() => { req.mockClear() })
 afterEach(() => { delete globalThis.confirm })
 
@@ -99,7 +106,10 @@ test('模块状态修改前确认，取消则控件回滚', async () => {
   const confirmFn = stubConfirm(false)
   const w = mount(Catalog)
   await flush()
-  await w.findAll('select')[0].setValue('default')
+  await enableEditing(w)
+  await flush()
+  const selects = w.findAll('select.state-select')
+  await selects[0].setValue('default')
   await flush()
   expect(confirmFn).toHaveBeenCalled()
   const msg = confirmFn.mock.calls[0][0]
@@ -112,10 +122,12 @@ test('额度保存确认一次（不重复确认）', async () => {
   const confirmFn = stubConfirm(false)
   const w = mount(Catalog)
   await flush()
+  await enableEditing(w)
+  await flush()
   const num = w.find('input.num')
   await num.setValue(5)
   await flush()
-  const saveBtn = w.findAll('button').find(b => b.text() === '保存额度')
+  const saveBtn = w.findAll('button').find(b => b.text() === '保存')
   await saveBtn.trigger('click')
   await flush()
   expect(confirmFn).toHaveBeenCalledTimes(1)
