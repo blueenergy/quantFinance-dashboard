@@ -18,9 +18,12 @@
           <input v-model="groupBy" type="checkbox">
           按分组显示
         </label>
-        <label class="checkline" :title="editing ? '当前可编辑' : '只读预览，勾选后可改状态/额度'">
+        <label
+          :class="['edit-toggle', { on: editing }]"
+          :title="editing ? '当前可编辑，点击退出' : '只读预览，点击开始编辑'"
+        >
           <input v-model="editing" type="checkbox">
-          编辑
+          {{ editing ? '✏️ 编辑中（点击退出）' : '✏️ 编辑' }}
         </label>
         <button class="btn" @click="loadModules">🔄 刷新</button>
       </div>
@@ -316,6 +319,9 @@ export default {
 .num { width: 56px; }
 .select.mini { padding: 1px 2px; font-size: 12px; }
 .checkline { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.edit-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 12px; border: 1px solid #cbd5e1; border-radius: 999px; cursor: pointer; user-select: none; background: #fff; }
+.edit-toggle.on { border-color: #f59e0b; background: #fffbeb; color: #92400e; font-weight: 600; }
+.edit-toggle input { cursor: pointer; }
 .hint { font-size: 12px; color: #666; margin: 2px 0 10px; line-height: 1.6; }
 .hint code { background: #f5f5f5; padding: 0 3px; border-radius: 3px; }
 .edit-banner { background: #fff8e1; border: 1px solid #ffe082; color: #8d6e00; border-radius: 4px; padding: 4px 8px; font-size: 12px; margin: 2px 0 8px; }

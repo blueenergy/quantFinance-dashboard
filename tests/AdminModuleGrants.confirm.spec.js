@@ -44,7 +44,7 @@ const flush = () => new Promise(r => setTimeout(r, 10))
 
 // 模块设置页默认只读快览，测试里先勾上「编辑」
 const enableEditing = async (w) => {
-  const toggle = w.findAll('label.checkline').find(l => l.text().includes('编辑')).find('input')
+  const toggle = w.find('label.edit-toggle input')
   await toggle.setValue(true)
   await flush()
 }
