@@ -260,6 +260,7 @@ import {
   getAssistantStatus,
   getAssistantSuggestions,
   listAssistantConversations,
+  provisionAssistant,
   renameAssistantConversation,
   setAssistantActiveConversation,
   streamAssistantChat,
@@ -333,14 +334,47 @@ function formatTime(value) {
   return `${date.getMonth() + 1}/${date.getDate()} ${hhmm}`
 }
 
+const NEEDS_PROVISION_REASONS = new Set([
+  'workspace_not_initialized',
+  'unknown_principal',
+])
+
 async function loadStatus() {
   try {
     const res = await getAssistantStatus()
     assistantStatus.value = res && typeof res === 'object' ? res : null
+    if (assistantStatus.value?.available !== true
+      && NEEDS_PROVISION_REASONS.has(assistantStatus.value?.reason)) {
+      await provisionAndReloadStatus()
+    }
   } catch {
     // Keep the drawer usable on transient status failures; the stream itself
     // still enforces DSH entitlement and returns a readable error event.
     assistantStatus.value = null
+  }
+}
+
+async function provisionAndReloadStatus() {
+  if (assistantStatus.value) {
+    assistantStatus.value = {
+      ...assistantStatus.value,
+      message: '正在为你准备「问小悟」，首次使用约需半分钟…',
+    }
+  }
+  try {
+    const res = await provisionAssistant()
+    if (res?.status && typeof res.status === 'object') {
+      assistantStatus.value = res.status
+      return
+    }
+  } catch {
+    // fall through to a fresh status read below
+  }
+  try {
+    const res = await getAssistantStatus()
+    assistantStatus.value = res && typeof res === 'object' ? res : null
+  } catch {
+    // keep the previous status
   }
 }
 

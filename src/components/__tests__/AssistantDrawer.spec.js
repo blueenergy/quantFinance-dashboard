@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 const api = vi.hoisted(() => ({
   getAssistantStatus: vi.fn(),
+  provisionAssistant: vi.fn(),
   getAssistantSuggestions: vi.fn(),
   listAssistantConversations: vi.fn(),
   createAssistantConversation: vi.fn(),
@@ -258,5 +259,37 @@ describe('AssistantDrawer', () => {
     const messages = wrapper.findAll('[data-testid="assistant-message"]')
     expect(messages).toHaveLength(2)
     expect(messages[1].text()).toContain('最终回答')
+  })
+
+  it('auto-provisions when status reports workspace_not_initialized', async () => {
+    api.getAssistantStatus.mockResolvedValueOnce({
+      backend: 'dsh',
+      supported: true,
+      available: false,
+      entitled: true,
+      initialized: false,
+      running: false,
+      reason: 'workspace_not_initialized',
+      message: '正在为你准备「问小悟」，请稍候…',
+    })
+    api.provisionAssistant.mockResolvedValue({
+      ok: true,
+      status: {
+        backend: 'dsh',
+        supported: true,
+        available: true,
+        entitled: true,
+        initialized: true,
+        running: true,
+        reason: null,
+        message: '',
+      },
+    })
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    expect(api.provisionAssistant).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="assistant-unavailable"]').exists()).toBe(false)
   })
 })

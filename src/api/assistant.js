@@ -5,6 +5,10 @@ export function getAssistantStatus() {
   return request({ url: '/assistant/status', method: 'get' })
 }
 
+export function provisionAssistant() {
+  return request({ url: '/assistant/provision', method: 'post', timeout: 180000 })
+}
+
 export function getAssistantSuggestions(params = {}) {
   const query = {}
   for (const key of ['tab', 'symbol', 'name']) {
