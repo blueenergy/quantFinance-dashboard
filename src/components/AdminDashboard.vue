@@ -452,9 +452,22 @@
       </div>
     </v-dialog>
 
-    <!-- 权限管理 -->
+    <!-- 权限管理：授权 mapping 与模块属性分两页 -->
     <div v-if="activeTab === 'permissions'" class="permissions-section">
-      <ModuleAdmin :current-user="currentUser" />
+      <div class="perm-subtabs">
+        <button
+          v-for="sub in permissionSubTabs"
+          :key="sub.id"
+          :class="['perm-subtab', { active: permissionSubTab === sub.id }]"
+          @click="permissionSubTab = sub.id"
+        >
+          <span class="perm-subtab-icon">{{ sub.icon }}</span>
+          <span>{{ sub.name }}</span>
+          <small>{{ sub.hint }}</small>
+        </button>
+      </div>
+      <AdminModuleGrants v-if="permissionSubTab === 'grants'" :current-user="currentUser" />
+      <AdminModuleCatalog v-else-if="permissionSubTab === 'catalog'" />
     </div>
 
     <!-- 登录日志 -->
@@ -504,7 +517,8 @@ import AdminLogsTable from './AdminLogsTable.vue'
 import UserDetailModal from './UserDetailModal.vue'
 import DataCollectionMonitor from './DataCollectionMonitor.vue'
 import LlmTokenUsage from './LlmTokenUsage.vue'
-import ModuleAdmin from './ModuleAdmin.vue'
+import AdminModuleGrants from './AdminModuleGrants.vue'
+import AdminModuleCatalog from './AdminModuleCatalog.vue'
 import DataPulse from './DataPulse.vue'
 import ScheduleManagement from './ScheduleManagement.vue'
 
@@ -518,7 +532,8 @@ export default {
     UserDetailModal,
     DataCollectionMonitor,
     LlmTokenUsage,
-    ModuleAdmin,
+    AdminModuleGrants,
+    AdminModuleCatalog,
     DataPulse,
     ScheduleManagement
   },
@@ -528,6 +543,11 @@ export default {
   data() {
     return {
       activeTab: 'overview',
+      permissionSubTab: 'grants',
+      permissionSubTabs: [
+        { id: 'grants', name: '模块授权', icon: '🔑', hint: '谁有哪个模块' },
+        { id: 'catalog', name: '模块设置', icon: '🧩', hint: '每个模块的属性' },
+      ],
       loading: false,
       searchTimer: null,
       
@@ -652,6 +672,10 @@ export default {
       // 如果没有保存的标签页，保存当前默认值
       localStorage.setItem('adminDashboardTab', this.activeTab)
       console.log('[AdminDashboard] 首次访问，保存默认标签页:', this.activeTab)
+    }
+    const savedPermTab = localStorage.getItem('adminPermissionSubTab')
+    if (savedPermTab && this.permissionSubTabs.some(t => t.id === savedPermTab)) {
+      this.permissionSubTab = savedPermTab
     }
     
     // 并行加载初始数据以降低首屏等待时间
@@ -1170,6 +1194,9 @@ export default {
   watch: {
     activeTab() {
       this.tabChanged()
+    },
+    permissionSubTab(val) {
+      localStorage.setItem('adminPermissionSubTab', val)
     }
   }
 }
@@ -1416,6 +1443,37 @@ export default {
 .permissions-section {
   margin-bottom: 40px;
 }
+
+/* 模块与权限：两个子页（授权 mapping / 模块属性） */
+.perm-subtabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.perm-subtab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 16px;
+  min-width: 160px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.perm-subtab:hover { border-color: #93c5fd; }
+.perm-subtab.active {
+  border-color: var(--primary-color, #2563eb);
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+.perm-subtab-icon { font-size: 16px; }
+.perm-subtab small { color: #64748b; font-size: 11px; }
 
 table {
   width: 100%;
