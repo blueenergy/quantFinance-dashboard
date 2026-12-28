@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 const api = vi.hoisted(() => ({
   getAssistantStatus: vi.fn(),
   provisionAssistant: vi.fn(),
+  requestAssistantAccess: vi.fn(),
   getAssistantSuggestions: vi.fn(),
   listAssistantConversations: vi.fn(),
   createAssistantConversation: vi.fn(),
@@ -291,5 +292,52 @@ describe('AssistantDrawer', () => {
 
     expect(api.provisionAssistant).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-testid="assistant-unavailable"]').exists()).toBe(false)
+  })
+
+  it('offers 申请开通 to a user without access and shows pending after submit', async () => {
+    api.getAssistantStatus.mockResolvedValueOnce({
+      backend: 'dsh',
+      supported: false,
+      available: false,
+      entitled: false,
+      initialized: false,
+      running: false,
+      reason: 'not_entitled',
+      message: '当前账号暂未开通「问小悟」使用权，请联系管理员。',
+      access_request: null,
+    })
+    api.requestAssistantAccess.mockResolvedValue({
+      ok: true,
+      already_pending: false,
+      request: { id: 'r1', username: 'alice', status: 'pending' },
+    })
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    const btn = wrapper.find('[data-testid="assistant-access-request"]')
+    expect(btn.exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('DSH')
+
+    await btn.trigger('click')
+    await flushPromises()
+
+    expect(api.requestAssistantAccess).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('[data-testid="assistant-access-pending"]').exists()).toBe(true)
+  })
+
+  it('does not offer the request button once a request is already pending', async () => {
+    api.getAssistantStatus.mockResolvedValueOnce({
+      available: false,
+      reason: 'not_entitled',
+      message: '当前账号暂未开通「问小悟」使用权，请联系管理员。',
+      access_request: { id: 'r1', username: 'alice', status: 'pending' },
+    })
+    const wrapper = mountDrawer()
+    await wrapper.find('[data-testid="assistant-launcher"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="assistant-access-request"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="assistant-access-pending"]').exists()).toBe(true)
   })
 })

@@ -9,6 +9,14 @@ export function provisionAssistant() {
   return request({ url: '/assistant/provision', method: 'post', timeout: 180000 })
 }
 
+export function requestAssistantAccess(note = '') {
+  return request({
+    url: '/assistant/access-request',
+    method: 'post',
+    data: note ? { note } : {},
+  })
+}
+
 export function getAssistantSuggestions(params = {}) {
   const query = {}
   for (const key of ['tab', 'symbol', 'name']) {

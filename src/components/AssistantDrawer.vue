@@ -120,6 +120,25 @@
               data-testid="assistant-unavailable"
             >
               {{ assistantUnavailableMessage }}
+              <div v-if="assistantStatus?.reason === 'not_entitled'" class="assistant-unavailable__actions">
+                <template v-if="accessRequest?.status === 'pending'">
+                  <span data-testid="assistant-access-pending">已提交申请，等待管理员开通。</span>
+                </template>
+                <template v-else-if="accessRequest?.status === 'approved'">
+                  <span data-testid="assistant-access-approved">已开通，关闭后重新打开即可使用。</span>
+                </template>
+                <template v-else>
+                  <button
+                    type="button"
+                    class="assistant-unavailable__btn"
+                    data-testid="assistant-access-request"
+                    :disabled="accessRequestLoading"
+                    @click="requestAccess"
+                  >
+                    {{ accessRequestLoading ? '提交中…' : '申请开通' }}
+                  </button>
+                </template>
+              </div>
             </div>
             <div v-if="!messages.length && !isStreaming" class="assistant-welcome">
               <div class="assistant-welcome__badge">✦ 小悟</div>
@@ -262,6 +281,7 @@ import {
   listAssistantConversations,
   provisionAssistant,
   renameAssistantConversation,
+  requestAssistantAccess,
   setAssistantActiveConversation,
   streamAssistantChat,
 } from '../api/assistant.js'
@@ -295,6 +315,8 @@ const streamingContent = ref('')
 const errorMessage = ref('')
 const messagesRef = ref(null)
 const inputRef = ref(null)
+const accessRequest = ref(null)
+const accessRequestLoading = ref(false)
 
 let abortController = null
 let restoreInFlight = false
@@ -343,6 +365,7 @@ async function loadStatus() {
   try {
     const res = await getAssistantStatus()
     assistantStatus.value = res && typeof res === 'object' ? res : null
+    accessRequest.value = res?.access_request || null
     if (assistantStatus.value?.available !== true
       && NEEDS_PROVISION_REASONS.has(assistantStatus.value?.reason)) {
       await provisionAndReloadStatus()
@@ -375,6 +398,19 @@ async function provisionAndReloadStatus() {
     assistantStatus.value = res && typeof res === 'object' ? res : null
   } catch {
     // keep the previous status
+  }
+}
+
+async function requestAccess() {
+  if (accessRequestLoading.value) return
+  accessRequestLoading.value = true
+  try {
+    const res = await requestAssistantAccess()
+    accessRequest.value = res?.request || { status: 'pending' }
+  } catch (err) {
+    errorMessage.value = err?.message || '申请提交失败，请稍后重试'
+  } finally {
+    accessRequestLoading.value = false
   }
 }
 
@@ -940,6 +976,25 @@ onBeforeUnmount(() => {
   color: #991b1b;
   font-size: 12px;
   line-height: 1.55;
+}
+
+.assistant-unavailable__actions {
+  margin-top: 8px;
+}
+
+.assistant-unavailable__btn {
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.assistant-unavailable__btn:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .assistant-empty {
