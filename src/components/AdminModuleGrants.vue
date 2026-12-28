@@ -114,8 +114,8 @@
             <td>{{ req.reason || '—' }}</td>
             <td>{{ formatTime(req.created_at) }}</td>
             <td>
-              <button class="btn btn-success" @click="decide(req._id, 'approved')">批准</button>
-              <button class="btn btn-danger" @click="decide(req._id, 'rejected')">拒绝</button>
+              <button class="btn btn-success" @click="decide(req, 'approved')">批准</button>
+              <button class="btn btn-danger" @click="decide(req, 'rejected')">拒绝</button>
             </td>
           </tr>
         </tbody>
@@ -136,6 +136,9 @@ function extractErrorMessage(err) {
   return err.message || '请求失败'
 }
 
+// 请求器与内置 window 并存时改名，避免 setup 里 request 被 await 调用遮蔽歧义。
+const http = request
+
 export default {
   name: 'AdminModuleGrants',
   setup() {
@@ -151,6 +154,17 @@ export default {
     const errorMessage = ref('')
     const resultMessage = ref('')
 
+    // 误点一次就会改线上权限，所有写入前都确认一次。
+    // 撤销类给明显提示；开通类说明立即生效。
+    function confirmChange({ username, moduleKey, granted }) {
+      const title = moduleTitle(moduleKey)
+      const action = granted ? '开通' : '取消'
+      const warn = granted
+        ? `确认给「${username}」${action}「${title}」？\n立即生效，该用户下次打开页面即可访问。`
+        : `确认取消「${username}」的「${title}」？\n立即生效，该用户将失去对该模块的访问。`
+      return window.confirm(warn)
+    }
+
     function moduleTitle(key) {
       return modules.value.find(m => m.key === key)?.title || key
     }
@@ -165,12 +179,12 @@ export default {
     }
 
     async function loadModules() {
-      const data = await request({ method: 'get', url: '/admin/modules' })
+      const data = await http({ method: 'get', url: '/admin/modules' })
       modules.value = data.modules || []
     }
 
     async function loadPending() {
-      const data = await request({
+      const data = await http({
         method: 'get',
         url: '/admin/module-requests',
         params: { status: 'pending' },
@@ -193,11 +207,12 @@ export default {
     async function grantFor(username, granted, moduleKey) {
       const key = moduleKey
       if (!username || !key) return
+      if (!confirmChange({ username, moduleKey: key, granted })) return
       busy.value = true
       errorMessage.value = ''
       resultMessage.value = ''
       try {
-        await request({
+        await http({
           method: 'put',
           url: `/admin/entitlements/user/${encodeURIComponent(username)}`,
           data: { module_key: key, granted },
@@ -215,11 +230,18 @@ export default {
       await grantFor(grantUsername.value, granted, grantModule.value)
     }
 
-    async function decide(requestId, status) {
+    async function decide(req, status) {
+      const verb = status === 'approved' ? '批准' : '拒绝'
+      const extra = status === 'approved' ? '\n批准后立即开通该模块。' : ''
+      if (!window.confirm(`确认${verb}「${req.username || ''}」申请的「${moduleTitle(req.module_key)}」？${extra}`)) return
+      await decideRequest(req._id, status)
+    }
+
+    async function decideRequest(requestId, status) {
       errorMessage.value = ''
       resultMessage.value = ''
       try {
-        await request({
+        await http({
           method: 'put',
           url: `/admin/module-requests/${requestId}`,
           data: { status },
@@ -235,7 +257,7 @@ export default {
       matrixLoading.value = true
       errorMessage.value = ''
       try {
-        const data = await request({
+        const data = await http({
           method: 'get',
           url: '/admin/entitlements/matrix',
           params: { search: matrixSearch.value || '', include_closed: includeClosed.value },
@@ -283,6 +305,7 @@ export default {
     }
 
     async function setCell(row, col, granted) {
+      if (!confirmChange({ username: row.username, moduleKey: col.key, granted })) return
       // 乐观更新
       const prev = JSON.parse(JSON.stringify(row.cells || {}))
       if (granted) row.cells = { ...row.cells, [col.key]: { mark: 'granted', revocable: true } }
@@ -295,7 +318,7 @@ export default {
       errorMessage.value = ''
       resultMessage.value = ''
       try {
-        await request({
+        await http({
           method: 'put',
           url: `/admin/entitlements/user/${encodeURIComponent(row.username)}`,
           data: { module_key: col.key, granted },

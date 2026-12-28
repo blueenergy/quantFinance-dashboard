@@ -99,6 +99,8 @@
 import { ref, computed, onMounted } from 'vue'
 import request from '../utils/request'
 
+const http = request
+
 function extractErrorMessage(err) {
   const data = err.response?.data
   if (data && typeof data === 'object') return data.detail || data.message || '请求失败'
@@ -168,7 +170,7 @@ export default {
     async function loadModules() {
       errorMessage.value = ''
       try {
-        const data = await request({ method: 'get', url: '/admin/modules' })
+        const data = await http({ method: 'get', url: '/admin/modules' })
         modules.value = data.modules || []
         resetQuotaDraft(modules.value)
       } catch (err) {
@@ -176,11 +178,42 @@ export default {
       }
     }
 
+    const STATE_LABELS = {
+      default: 'default 默认开通（所有用户可见）',
+      quota: 'quota 有额度（所有用户可见）',
+      subscribable: 'subscribable 可申请（需开通）',
+      closed: 'closed 不开放（不展示、不生效）',
+    }
+
+    // 模块状态 / 仅管理员 / 额度都是全员生效，改前确认。
+    function confirmUpdate(mod, patch) {
+      let change = ''
+      if (patch.state !== undefined && patch.state !== mod.state) {
+        change = `状态：${STATE_LABELS[mod.state] || mod.state} → ${STATE_LABELS[patch.state] || patch.state}`
+      } else if (patch.admin_only !== undefined) {
+        change = patch.admin_only ? '改为仅管理员可见' : '取消仅管理员限制'
+      } else if (patch.quota) {
+        change = `额度：未订阅 ${patch.quota.default.limit}/${periodLabel(patch.quota.default.period)}，`
+          + `已订阅 ${patch.quota.subscribed.limit}/${periodLabel(patch.quota.subscribed.period)}`
+      } else {
+        return true
+      }
+      return window.confirm(`确认修改模块「${mod.title}」？\n${change}\n立即对全部用户生效。`)
+    }
+
+    function periodLabel(period) {
+      return period === 'month' ? '月' : '周'
+    }
+
     async function updateModule(mod, patch) {
+      if (!confirmUpdate(mod, patch)) {
+        await loadModules()  // 取消时把控件回滚到服务端值
+        return
+      }
       errorMessage.value = ''
       resultMessage.value = ''
       try {
-        await request({ method: 'put', url: `/admin/modules/${mod.key}`, data: patch })
+        await http({ method: 'put', url: `/admin/modules/${mod.key}`, data: patch })
         resultMessage.value = `「${mod.title}」已更新`
       } catch (err) {
         errorMessage.value = extractErrorMessage(err)
@@ -195,7 +228,18 @@ export default {
         default: { limit: Number(d.default) || 0, period: p.default },
         subscribed: { limit: Number(d.subscribed) || 0, period: p.subscribed },
       }
-      await updateModule(mod, { quota })
+      if (!confirmUpdate(mod, { quota })) return
+      try {
+        await http({
+          method: 'put',
+          url: `/admin/modules/${mod.key}`,
+          data: { quota },
+        })
+        resultMessage.value = `「${mod.title}」额度已更新`
+      } catch (err) {
+        errorMessage.value = extractErrorMessage(err)
+      }
+      await loadModules()
     }
 
     onMounted(loadModules)
