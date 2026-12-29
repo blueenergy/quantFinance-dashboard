@@ -54,11 +54,30 @@
               >
                 {{ item.raw.account_type === 'simulated' ? '观察模式' : '真实交易' }}
               </v-chip>
+              <v-chip
+                v-if="item.raw.is_mock"
+                size="x-small"
+                color="orange"
+                class="ml-1"
+              >
+                券商模拟
+              </v-chip>
             </template>
           </v-list-item>
         </template>
       </v-select>
       
+      <!-- 券商模拟账户提示 -->
+      <v-alert v-if="currentAccount && currentAccount.is_mock" type="warning" variant="tonal" class="mt-2">
+        <div class="d-flex align-center">
+          <span>🎭</span>
+          <div class="ml-2">
+            <strong>券商模拟账户</strong>：该账户走真实 QMT 执行链路，但资金是券商提供的模拟盘，<br>
+            <small>不要在真实 P&amp;L 汇总中把它当成实盘资金。</small>
+          </div>
+        </div>
+      </v-alert>
+
       <!-- 观察模式提示 -->
       <v-alert v-if="currentAccount && currentAccount.account_type === 'simulated'" type="info" variant="tonal" class="mt-2">
         <div class="d-flex align-center">
@@ -686,7 +705,7 @@ const positionHeaders = [
 const accountOptions = computed(() => {
   return securitiesAccounts.value.map(acc => ({
     value: acc.id,
-    title: `${acc.broker} - ${acc.account_id}`,
+    title: `${acc.broker} - ${acc.account_id}${acc.is_mock ? '（券商模拟）' : ''}`,
     raw: acc
   }))
 })

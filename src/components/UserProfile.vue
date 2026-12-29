@@ -364,6 +364,9 @@
                   <span class="account-type-badge" :class="account.account_type">
                     {{ account.account_type === 'simulated' ? '🧪 模拟' : '💼 真实' }}
                   </span>
+                  <span v-if="account.is_mock" class="account-mock-badge" title="券商侧模拟账户：走真实 QMT 执行，但资金是券商给的模拟盘">
+                    🎭 券商模拟
+                  </span>
                 </div>
                 <div class="account-actions">
                   <button @click="editAccount(account)" class="edit-btn">编辑</button>
@@ -448,6 +451,17 @@
             <small class="form-hint">
               <strong>观察模式：</strong>Worker 会生成交易信号，但 quantTrader 不会执行，您可以观察信号质量<br>
               <strong>真实交易：</strong>配置后 quantTrader 会自动执行交易信号
+            </small>
+          </div>
+
+          <!-- 券商模拟账户标记（仅真实账户可选：走真实 QMT 执行但资金是券商模拟盘） -->
+          <div v-if="currentAccount.account_type === 'real'" class="form-group">
+            <label>
+              <input type="checkbox" v-model="currentAccount.is_mock" />
+              券商模拟账户（mock 盘，走真实 QMT 执行但不是真金白银）
+            </label>
+            <small class="form-hint">
+              只影响展示与汇总标识，不改变下单能力。国金 QMT 模拟端账户应勾选此项。
             </small>
           </div>
           
@@ -697,6 +711,7 @@ export default {
       broker: '',
       account_id: '',
       account_type: 'simulated',  // 默认模拟账户
+      is_mock: false,
       initial_cash: 1000000,  // 默认100万
       live_trading_enabled: false,
       risk_limits: {
@@ -1378,6 +1393,7 @@ export default {
         broker: '',
         account_id: '',
         account_type: 'simulated',
+        is_mock: false,
         initial_cash: 1000000,
         live_trading_enabled: false,
         risk_limits: {
@@ -1404,6 +1420,7 @@ export default {
         broker: account.broker,
         account_id: account.account_id,
         account_type: account.account_type || 'simulated',  // 使用原有的账户类型
+        is_mock: !!account.is_mock,
         initial_cash: account.initial_cash || 1000000,  // 使用原有的初始资金
         live_trading_enabled: !!account.live_trading_enabled,
         risk_limits: {
@@ -1478,6 +1495,7 @@ export default {
           const updateData = {
             broker: currentAccount.broker,
             account_type: currentAccount.account_type,
+            is_mock: currentAccount.account_type === 'real' ? !!currentAccount.is_mock : false,
             live_trading_enabled: currentAccount.account_type === 'real' ? currentAccount.live_trading_enabled : false,
             risk_limits: currentAccount.account_type === 'real' ? cleanRiskLimits(currentAccount.risk_limits) : {},
             fee_model: currentAccount.account_type === 'real' ? cleanFeeModel(currentAccount.fee_model) : {}
@@ -1496,6 +1514,7 @@ export default {
           const createData = {
             broker: currentAccount.broker,
             account_type: currentAccount.account_type,
+            is_mock: currentAccount.account_type === 'real' ? !!currentAccount.is_mock : false,
             live_trading_enabled: currentAccount.account_type === 'real' ? currentAccount.live_trading_enabled : false,
             risk_limits: currentAccount.account_type === 'real' ? cleanRiskLimits(currentAccount.risk_limits) : {},
             fee_model: currentAccount.account_type === 'real' ? cleanFeeModel(currentAccount.fee_model) : {}
@@ -1997,6 +2016,17 @@ export default {
 .account-type-badge.real {
   background: #28a745;
   color: white;
+}
+
+.account-mock-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #f0ad4e;
+  color: #fff;
 }
 
 .account-id {
