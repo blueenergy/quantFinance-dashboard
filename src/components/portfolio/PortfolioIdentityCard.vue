@@ -3,7 +3,7 @@
     <div class="identity-row">
       <div class="identity-main">
         <strong :title="portfolio.strategy_template_id">
-          {{ portfolio.strategy_name || portfolio.strategy_template_id }}
+          {{ displayName }}
         </strong>
         <span
           v-if="venueLabel"
@@ -13,6 +13,9 @@
           {{ venueLabel }}
         </span>
         <span v-if="portfolio.paused" class="paused-pill">已暂停</span>
+        <span v-if="portfolio.model_id" class="meta model-id" :title="`模型 ${portfolio.model_id}`">
+          模型 {{ portfolio.model_id }}
+        </span>
         <span v-if="paramLine" class="meta">{{ paramLine }}</span>
         <span v-if="rangeText" class="meta">{{ rangeText }}</span>
         <span v-if="planCountText" class="meta">{{ planCountText }}</span>
@@ -64,7 +67,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import AppLink from '../common/AppLink.vue'
 import { money } from '../../composables/usePortfolioPlanFormat'
 import { copyTextToClipboard } from '../../utils/clipboard'
-import { executionVenueLabel } from '../../utils/portfolioOverviewFormat'
+import { cardDisplayName, executionVenueLabel } from '../../utils/portfolioOverviewFormat'
 import { num, pct } from '../../utils/portfolioResearchView'
 
 const props = defineProps({
@@ -79,6 +82,13 @@ let copyTimer = null
 
 const venueLabel = computed(() => executionVenueLabel(props.portfolio.execution_venue))
 
+// 与组合总览卡片共用同一个显示名：narrative.title → model_id 派生名 → strategy_name。
+const displayName = computed(() => (
+  cardDisplayName(props.portfolio)
+  || props.portfolio.strategy_template_id
+  || ''
+))
+
 const hashShort = computed(() => {
   if (props.portfolio.params_hash_short) return props.portfolio.params_hash_short
   const hash = String(props.portfolio.params_hash || '')
@@ -92,12 +102,17 @@ const copyButtonLabel = computed(() => {
 })
 
 const paramLine = computed(() => {
-  if (props.portfolio.param_summary) return props.portfolio.param_summary
   const parts = []
-  if (props.portfolio.universe_index) parts.push(props.portfolio.universe_index)
-  if (props.portfolio.top_n != null) parts.push(`Top${props.portfolio.top_n}`)
-  if (props.portfolio.rebalance_days != null) parts.push(`${props.portfolio.rebalance_days}日调仓`)
-  if (props.portfolio.construction_mode) parts.push(props.portfolio.construction_mode)
+  if (props.portfolio.param_summary) {
+    parts.push(props.portfolio.param_summary)
+  } else {
+    if (props.portfolio.universe_index) parts.push(props.portfolio.universe_index)
+    if (props.portfolio.top_n != null) parts.push(`Top${props.portfolio.top_n}`)
+    if (props.portfolio.rebalance_days != null) parts.push(`${props.portfolio.rebalance_days}日调仓`)
+    if (props.portfolio.construction_mode) parts.push(props.portfolio.construction_mode)
+  }
+  // param_summary 里没有 buffer（它只写了 construction_mode），补上持有缓冲。
+  if (props.portfolio.holding_buffer_n != null) parts.push(`缓冲${props.portfolio.holding_buffer_n}`)
   return parts.join(' · ')
 })
 

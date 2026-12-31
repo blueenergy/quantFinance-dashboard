@@ -311,6 +311,56 @@ describe('PortfolioIdentityCard', () => {
     expect(wrapper.get('.copy-hash').attributes('title')).toBe(FULL_HASH)
   })
 
+  it('uses the narrative title as the header and shows model_id and buffer', () => {
+    const wrapper = mount(PortfolioIdentityCard, {
+      props: {
+        portfolio: {
+          strategy_name: 'CSI1000 模型评分 Top50 20日',
+          strategy_template_id: 'growth_cycle_index_enhanced',
+          model_id: 'sleeve-alpha101-v1',
+          execution_venue: 'paper',
+          param_summary: 'csi1000 · Top50 · 20d · top_n_buffer',
+          top_n: 50,
+          rebalance_days: 20,
+          holding_buffer_n: 60,
+          params_hash: FULL_HASH,
+          params_hash_short: 'abcdef01',
+          narrative: {
+            title: 'alpha101 rank v1｜2/6/12/19/23 rank 合成 · csi1000 Top50·20日·buffer60 · 纸面',
+          },
+        },
+      },
+    })
+
+    const text = wrapper.text()
+    expect(text).toContain('alpha101 rank v1')
+    expect(text).toContain('模型 sleeve-alpha101-v1')
+    expect(text).toContain('缓冲60')
+    expect(text).not.toContain('CSI1000 模型评分 Top50 20日')
+  })
+
+  it('falls back to the model-derived display name when there is no narrative', () => {
+    const wrapper = mount(PortfolioIdentityCard, {
+      props: {
+        portfolio: {
+          strategy_name: 'CSI1000 模型评分 Top50 20日',
+          strategy_template_id: 'growth_cycle_index_enhanced',
+          model_id: 'sleeve-alpha101-v1',
+          execution_venue: 'paper',
+          top_n: 50,
+          rebalance_days: 20,
+          holding_buffer_n: 60,
+          params_hash: FULL_HASH,
+          params_hash_short: 'abcdef01',
+        },
+      },
+    })
+
+    const text = wrapper.text()
+    expect(text).toContain('alpha101-v1 · Top50 · 20日 · 缓冲60')
+    expect(text).not.toContain('CSI1000 模型评分 Top50 20日')
+  })
+
   it('keeps paper snapshot on a secondary line and copies the full hash', async () => {
     const wrapper = mount(PortfolioIdentityCard, {
       props: {

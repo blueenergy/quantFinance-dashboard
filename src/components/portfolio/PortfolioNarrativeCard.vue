@@ -1,7 +1,8 @@
 <template>
   <section v-if="narrative" class="portfolio-narrative-card">
     <div class="narr-head">
-      <h3>{{ narrative.title || '组合说明' }}</h3>
+      <!-- 标题已在 PortfolioIdentityCard 显示（与总览卡片同名），这里只补状态。 -->
+      <h3>策略说明</h3>
       <span v-if="narrative.status" class="narr-status">{{ narrative.status }}</span>
     </div>
 
