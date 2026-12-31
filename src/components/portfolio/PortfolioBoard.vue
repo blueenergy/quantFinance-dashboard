@@ -59,15 +59,18 @@ const props = defineProps({
 defineEmits(['refresh', 'select'])
 
 const filters = [
+  { id: 'active', label: '活跃' },
   { id: 'all', label: '全部' },
   { id: 'live', label: '实盘' },
   { id: 'paper', label: '纸面' },
   { id: 'paused', label: '已暂停' },
 ]
-const activeFilter = ref('all')
+// 默认只看活跃（未暂停）的血缘；已暂停默认隐藏，点「全部」或「已暂停」可见。
+const activeFilter = ref('active')
 const displayNames = computed(() => resolveCardDisplayNames(props.cards))
 
 const counts = computed(() => ({
+  active: props.cards.filter((card) => !card.paused).length,
   all: props.cards.length,
   live: props.cards.filter((card) => card.execution_venue === 'live').length,
   paper: props.cards.filter((card) => card.execution_venue === 'paper').length,
@@ -76,7 +79,9 @@ const counts = computed(() => ({
 
 const visibleCards = computed(() => {
   let rows = props.cards.slice()
-  if (activeFilter.value === 'live') {
+  if (activeFilter.value === 'active') {
+    rows = rows.filter((card) => !card.paused)
+  } else if (activeFilter.value === 'live') {
     rows = rows.filter((card) => card.execution_venue === 'live')
   } else if (activeFilter.value === 'paper') {
     rows = rows.filter((card) => card.execution_venue === 'paper')

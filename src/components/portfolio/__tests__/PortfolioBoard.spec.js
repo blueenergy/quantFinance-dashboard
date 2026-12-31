@@ -174,6 +174,10 @@ describe('PortfolioBoard', () => {
     const wrapper = mount(PortfolioBoard, { props: { cards: [paper, live] } })
     const names = () => wrapper.findAllComponents(PortfolioCard)
       .map((card) => card.props('card').strategy_name)
+    // 默认只看活跃（未暂停）：live 是 paused，默认不显示
+    expect(names()).toEqual(['演示组合'])
+
+    await wrapper.findAll('button').find((button) => button.text().includes('全部')).trigger('click')
     expect(names()).toEqual(['实盘组合', '演示组合'])
 
     await wrapper.findAll('button').find((button) => button.text().includes('纸面')).trigger('click')
