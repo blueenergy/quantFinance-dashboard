@@ -80,7 +80,7 @@
 
 <script setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { fetchAssistantStatus, streamAssistantChat } from '../api.js'
+import { streamAssistantChat } from '../api.js'
 import AssistantHistoryView from '../features/assistant/AssistantHistoryView.vue'
 import {
   fetchAssistantActiveConversation,
@@ -89,6 +89,7 @@ import {
 } from '../features/assistant/api.js'
 import { mapConversationDetail } from '../features/assistant/history.js'
 import { loadAssistantSuggestionsWithFallback } from '../features/assistant/suggestions.js'
+import { loadAssistantStatus } from '../features/assistant/status.js'
 import {
   assistantContextKey,
   assistantContextState,
@@ -140,14 +141,15 @@ const unavailableMessage = computed(
 )
 
 async function loadStatus() {
-  try {
-    const res = await fetchAssistantStatus()
-    assistantStatus.value = res && typeof res === 'object' ? res : null
-  } catch {
-    // Keep the page usable on transient status failures; the stream itself
-    // still enforces DSH entitlement and returns a readable error event.
-    assistantStatus.value = null
-  }
+  // Entitled-but-asleep workspaces are provisioned here, matching the desktop
+  // drawer. A failed provision keeps the page usable and shows the reason.
+  const res = await loadAssistantStatus({
+    autoProvision: true,
+    onProvisioning: (next) => {
+      assistantStatus.value = next
+    },
+  })
+  assistantStatus.value = res
 }
 
 async function loadSuggestions() {

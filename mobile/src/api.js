@@ -453,6 +453,11 @@ export function fetchAssistantStatus() {
   return apiRequest('/assistant/status')
 }
 
+/** Create / re-create the caller's DSH workspace (idempotent, can take ~30s). */
+export function provisionAssistant() {
+  return apiRequest('/assistant/provision', { method: 'POST' })
+}
+
 /**
  * Suggested questions for the current page. The backend keeps the page
  * profiles (`services/assistant_pages.py`), so mobile only supplies the

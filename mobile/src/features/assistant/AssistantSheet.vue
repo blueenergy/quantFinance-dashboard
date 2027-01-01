@@ -81,7 +81,7 @@
                 type="button"
                 class="suggest-chip"
                 data-test="assistant-sheet-suggestion"
-                :disabled="unavailable"
+                :disabled="streaming"
                 @click="askSuggestion(item)"
               >
                 {{ item.text }}
@@ -129,7 +129,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { fetchAssistantStatus, streamAssistantChat } from '../../api.js'
+import { streamAssistantChat } from '../../api.js'
 import {
   assistantContextKey,
   assistantContextState,
@@ -137,6 +137,7 @@ import {
   normalizeAssistantContext,
 } from '../../utils/assistantContext.js'
 import { loadAssistantSuggestionsWithFallback } from './suggestions.js'
+import { assistantNotEntitled, loadAssistantStatus } from './status.js'
 
 const props = defineProps({
   hidden: { type: Boolean, default: false },
@@ -160,6 +161,7 @@ const statusLoaded = ref(false)
 let abortController = null
 let suggestionSeq = 0
 let suggestionTimer = null
+let readinessPromise = null
 
 const context = computed(() => normalizeAssistantContext(assistantContextState))
 const contextKeyValue = computed(() => assistantContextKey(context.value))
@@ -177,20 +179,42 @@ const unavailable = computed(
 const unavailableMessage = computed(
   () => assistantStatus.value?.message || '「问小悟」当前不可用',
 )
-const launcherVisible = computed(() => !props.hidden && !unavailable.value)
+const launcherVisible = computed(
+  () => !props.hidden && !assistantNotEntitled(assistantStatus.value),
+)
 
 async function loadStatus() {
-  if (statusLoaded.value) return
+  if (statusLoaded.value) return assistantStatus.value
   statusLoaded.value = true
-  try {
-    const res = await fetchAssistantStatus()
-    assistantStatus.value = res && typeof res === 'object' ? res : null
-  } catch {
-    // Keep the entry usable on transient status failures; the stream itself
-    // still enforces entitlement and returns a readable error event.
-    assistantStatus.value = null
-    statusLoaded.value = false
-  }
+  const status = await loadAssistantStatus()
+  assistantStatus.value = status
+  if (!status) statusLoaded.value = false
+  return status
+}
+
+/**
+ * Get the workspace ready before the first question. Entitled-but-asleep
+ * workspaces are provisioned here (desktop drawer does the same); a failed
+ * provision leaves the status message visible instead of hiding the entry.
+ */
+async function ensureAssistantReady() {
+  if (assistantStatus.value?.available === true) return true
+  if (readinessPromise) return readinessPromise
+  readinessPromise = (async () => {
+    const status = await loadAssistantStatus({
+      autoProvision: true,
+      onProvisioning: (next) => {
+        assistantStatus.value = next
+        statusLoaded.value = true
+      },
+    })
+    assistantStatus.value = status
+    if (!status) statusLoaded.value = false
+    return status?.available === true
+  })().finally(() => {
+    readinessPromise = null
+  })
+  return readinessPromise
 }
 
 async function loadSuggestions() {
@@ -227,6 +251,7 @@ function openSheet() {
   if (props.hidden) return
   open.value = true
   void loadStatus()
+  void ensureAssistantReady()
   if (!currentSuggestions.value.length && !suggestionsLoading.value) {
     void loadSuggestions()
   }
@@ -248,6 +273,8 @@ async function askSuggestion(item) {
   const text = typeof item === 'string' ? item : item?.text
   if (!text) return
   open.value = true
+  const ready = await ensureAssistantReady()
+  if (!ready) return
   await sendText(text)
 }
 
