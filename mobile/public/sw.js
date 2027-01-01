@@ -4,7 +4,7 @@
 //   - /m/assets/*: cache-first (content-hashed by Vite, safe to keep forever)
 //   - /api/* and everything else: untouched (always straight to the network)
 // Bump CACHE_VERSION when the shell strategy changes.
-const CACHE_VERSION = 'm-v5'
+const CACHE_VERSION = 'm-v6'
 const SHELL_CACHE = `shell-${CACHE_VERSION}`
 const ASSET_CACHE = `assets-${CACHE_VERSION}`
 const SHELL_URLS = ['/m/', '/m/index.html', '/m/manifest.webmanifest']
@@ -107,6 +107,22 @@ self.addEventListener('fetch', (event) => {
 })
 
 // ── Web Push ─────────────────────────────────────────────────────────────
+// Badging API: iOS/Android show the unread count on the home-screen icon, so a
+// notification the OS decided not to banner still leaves a visible mark.
+async function applyAppBadge(count) {
+  try {
+    const parsed = Number(count)
+    const value = Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 1
+    if (self.registration && typeof self.registration.setAppBadge === 'function') {
+      await self.registration.setAppBadge(value)
+    } else if (self.navigator && typeof self.navigator.setAppBadge === 'function') {
+      await self.navigator.setAppBadge(value)
+    }
+  } catch {
+    // Badging is unsupported on this platform; the notification still shows.
+  }
+}
+
 self.addEventListener('push', (event) => {
   let payload = {}
   try {
@@ -130,7 +146,12 @@ self.addEventListener('push', (event) => {
     },
   }
   if (payload.notification_id) options.tag = `notif-${payload.notification_id}`
-  event.waitUntil(self.registration.showNotification(title, options))
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      applyAppBadge(payload.unread),
+    ]),
+  )
 })
 
 self.addEventListener('notificationclick', (event) => {

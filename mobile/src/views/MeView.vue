@@ -37,7 +37,7 @@
     <section class="card">
       <div class="card-title">
         <span>通知设置</span>
-        <span class="chip" :class="pushEnabled ? 'chip-primary' : ''">{{ pushStatusLabel }}</span>
+        <span class="chip" :class="pushActive ? 'chip-primary' : ''">{{ pushStatusLabel }}</span>
       </div>
 
       <div v-if="environmentIssue" class="notice">{{ environmentIssue.message }}</div>
@@ -51,10 +51,10 @@
         <button
           type="button"
           class="switch"
-          :class="{ on: pushEnabled }"
+          :class="{ on: pushActive }"
           role="switch"
-          :aria-checked="pushEnabled"
-          :disabled="pushBusy || (!pushEnabled && !canEnablePush)"
+          :aria-checked="pushActive"
+          :disabled="pushBusy || (!pushActive && !canEnablePush)"
           @click="togglePush"
         >
           <span class="switch-knob" />
@@ -64,6 +64,10 @@
       <div v-if="permission === 'denied'" class="setting-tip">
         浏览器通知权限已被拒绝，请到系统/浏览器设置中允许「悟空量化」的通知后重试。
       </div>
+      <div v-else-if="pushState.status === 'unauthorized'" class="setting-tip">
+        系统层面尚未授权：点右侧开关重新开启，并在 iOS 弹出的权限框中点「允许」。
+        （设置 → 通知 里出现「悟空量化」才算生效）
+      </div>
 
       <div class="setting-group">
         <div class="setting-group-title">推送类别</div>
@@ -71,7 +75,7 @@
           <input
             type="checkbox"
             :checked="settings.push_signal_enabled"
-            :disabled="!pushEnabled"
+            :disabled="!pushActive"
             @change="updateField('push_signal_enabled', $event.target.checked)"
           />
           <span>交易信号与执行</span>
@@ -80,7 +84,7 @@
           <input
             type="checkbox"
             :checked="settings.push_system_enabled"
-            :disabled="!pushEnabled"
+            :disabled="!pushActive"
             @change="updateField('push_system_enabled', $event.target.checked)"
           />
           <span>系统告警</span>
@@ -89,7 +93,7 @@
           <input
             type="checkbox"
             :checked="settings.push_report_enabled"
-            :disabled="!pushEnabled"
+            :disabled="!pushActive"
             @change="updateField('push_report_enabled', $event.target.checked)"
           />
           <span>日报与研究</span>
@@ -98,7 +102,7 @@
           <input
             type="checkbox"
             :checked="settings.push_other_enabled"
-            :disabled="!pushEnabled"
+            :disabled="!pushActive"
             @change="updateField('push_other_enabled', $event.target.checked)"
           />
           <span>其他通知</span>
@@ -110,7 +114,7 @@
           <input
             type="checkbox"
             :checked="settings.push_quiet_enabled"
-            :disabled="!pushEnabled"
+            :disabled="!pushActive"
             @change="updateField('push_quiet_enabled', $event.target.checked)"
           />
           <span>免打扰时段（高优先级告警不受限）</span>
@@ -120,7 +124,7 @@
             type="time"
             class="time-input"
             :value="settings.push_quiet_start"
-            :disabled="!pushEnabled"
+            :disabled="!pushActive"
             @change="updateField('push_quiet_start', $event.target.value)"
           />
           <span class="muted">至</span>
@@ -128,7 +132,7 @@
             type="time"
             class="time-input"
             :value="settings.push_quiet_end"
-            :disabled="!pushEnabled"
+            :disabled="!pushActive"
             @change="updateField('push_quiet_end', $event.target.value)"
           />
         </div>
@@ -187,6 +191,7 @@ import {
 } from '../api.js'
 import {
   PUSH_SETTING_DEFAULTS,
+  describePushState,
   pickPushSettings,
   pushErrorMessage,
   withPushDefaults,
@@ -232,19 +237,23 @@ const serviceLevelLabel = computed(() => {
 })
 
 const environmentIssue = computed(() => pushEnvironmentIssue())
-const pushEnabled = computed(() => Boolean(settings.value.web_push_enabled))
+const pushState = computed(() =>
+  describePushState({
+    available: pushConfig.value.available,
+    environmentIssue: environmentIssue.value,
+    serverEnabled: Boolean(settings.value.web_push_enabled),
+    permission: permission.value,
+    hasSubscription: hasBrowserSubscription.value,
+  }),
+)
+const pushActive = computed(() => pushState.value.active)
 const canEnablePush = computed(() => pushConfig.value.available && !environmentIssue.value)
-const pushStatusLabel = computed(() => {
-  if (environmentIssue.value) return '环境不支持'
-  if (!pushConfig.value.available) return '未配置'
-  if (pushEnabled.value) return permission.value === 'denied' ? '权限已拒绝' : '已开启'
-  return '未开启'
-})
+const pushStatusLabel = computed(() => pushState.value.label)
 const pushReadyForTest = computed(
   () =>
     pushConfig.value.available &&
     !environmentIssue.value &&
-    (hasBrowserSubscription.value || pushEnabled.value),
+    (hasBrowserSubscription.value || settings.value.web_push_enabled),
 )
 
 function updateStandalone() {
@@ -282,9 +291,9 @@ async function togglePush() {
   pushBusy.value = true
   pushMessage.value = ''
   pushError.value = ''
-  const turningOn = !pushEnabled.value
+  const turningOff = pushActive.value
   try {
-    if (turningOn) {
+    if (!turningOff) {
       if (environmentIssue.value) {
         throw new PushError(environmentIssue.value.message, environmentIssue.value.code)
       }
@@ -355,11 +364,28 @@ function handleOpenNotifications() {
   showNotifications.value = true
 }
 
+/** Re-read permission and the browser subscription, e.g. after the user came
+ * back from iOS Settings or re-granted permission in a system dialog. */
+async function refreshSystemState() {
+  permission.value = notificationPermission()
+  try {
+    hasBrowserSubscription.value = Boolean(await getPushSubscription())
+  } catch {
+    hasBrowserSubscription.value = false
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') refreshSystemState()
+}
+
 onMounted(() => {
   window.addEventListener('mobile:open-notifications', handleOpenNotifications)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('mobile:open-notifications', handleOpenNotifications)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 
 onActivated(() => {

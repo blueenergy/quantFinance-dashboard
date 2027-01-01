@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   PUSH_SETTING_DEFAULTS,
+  describePushState,
   notificationMeta,
   pickPushSettings,
   pushErrorMessage,
@@ -86,5 +87,38 @@ describe('push helpers', () => {
     })
     expect(subscriptionPayload(null)).toBeNull()
     expect(subscriptionPayload({ endpoint: '', toJSON: () => ({}) })).toBeNull()
+  })
+})
+
+describe('describePushState', () => {
+  const base = {
+    available: true,
+    environmentIssue: null,
+    serverEnabled: true,
+    permission: 'granted',
+    hasSubscription: true,
+  }
+
+  it('reports active only when the server flag, permission and subscription all agree', () => {
+    expect(describePushState(base)).toEqual({ status: 'active', label: '已开启', active: true })
+  })
+
+  it('flags a server-enabled push that iOS never authorized', () => {
+    expect(describePushState({ ...base, permission: 'default' })).toEqual({
+      status: 'unauthorized',
+      label: '系统未授权',
+      active: false,
+    })
+    expect(describePushState({ ...base, hasSubscription: false }).status).toBe('unauthorized')
+  })
+
+  it('surfaces denied permission, unsupported environments and missing server config', () => {
+    expect(describePushState({ ...base, permission: 'denied' }).status).toBe('denied')
+    expect(describePushState({ ...base, environmentIssue: { code: 'unsupported' } }).status).toBe(
+      'unsupported',
+    )
+    expect(describePushState({ ...base, available: false }).status).toBe('unconfigured')
+    expect(describePushState({ ...base, serverEnabled: false }).status).toBe('off')
+    expect(describePushState().status).toBe('unconfigured')
   })
 })

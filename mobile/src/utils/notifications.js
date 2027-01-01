@@ -82,12 +82,33 @@ export function pickPushSettings(settings) {
 }
 
 /** Map push/subscribe failures to concise user-facing copy. */
-export function pushErrorMessage(err) {
-  const code = err?.code || ''
+export function pushErrorMessage(err) {  const code = err?.code || ''
   if (code === 'unsupported') return '当前浏览器不支持推送通知'
   if (code === 'ios_install_required') return '请先「添加到主屏幕」，再从主屏图标打开后开启推送'
   if (code === 'permission_denied') return '未获得通知权限，可在系统设置中重新允许通知'
   if (code === 'server_unavailable') return '服务端尚未配置推送服务，请联系管理员'
   if (code === 'not_subscribed') return '尚未订阅推送，请先开启推送通知'
   return err?.message || '推送操作失败，请稍后重试'
+}
+
+/**
+ * Real push state: the server flag alone is not proof that iOS will banner
+ * anything — the installed web app also needs notification permission and a
+ * live browser subscription. A mismatch means the switch must be re-armed.
+ */
+export function describePushState({
+  available,
+  environmentIssue,
+  serverEnabled,
+  permission,
+  hasSubscription,
+} = {}) {
+  if (environmentIssue) return { status: 'unsupported', label: '环境不支持', active: false }
+  if (!available) return { status: 'unconfigured', label: '未配置', active: false }
+  if (!serverEnabled) return { status: 'off', label: '未开启', active: false }
+  if (permission === 'denied') return { status: 'denied', label: '权限已拒绝', active: false }
+  if (permission !== 'granted' || !hasSubscription) {
+    return { status: 'unauthorized', label: '系统未授权', active: false }
+  }
+  return { status: 'active', label: '已开启', active: true }
 }
