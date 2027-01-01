@@ -3,8 +3,13 @@
 //   - navigations: network-first, fall back to the cached app shell offline
 //   - /m/assets/*: cache-first (content-hashed by Vite, safe to keep forever)
 //   - /api/* and everything else: untouched (always straight to the network)
-// Bump CACHE_VERSION when the shell strategy changes.
-const CACHE_VERSION = 'm-v6'
+// Bump CACHE_VERSION when the shell strategy changes, or when shipping a
+// mobile JS update that already-open PWAs must pick up. An unchanged sw.js is
+// byte-identical, so the periodic registration.update() in main.js finds no
+// new worker and a long-running standalone PWA keeps the old bundle until it is
+// force-closed. A new value changes sw.js, activates the new worker, and the
+// `sw-updated` message reloads open clients.
+const CACHE_VERSION = 'm-v7'
 const SHELL_CACHE = `shell-${CACHE_VERSION}`
 const ASSET_CACHE = `assets-${CACHE_VERSION}`
 const SHELL_URLS = ['/m/', '/m/index.html', '/m/manifest.webmanifest']
