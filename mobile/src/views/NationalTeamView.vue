@@ -234,6 +234,7 @@
 
 <script setup>
 import { computed, onActivated, ref } from 'vue'
+import { setAssistantPage } from '../utils/assistantContext.js'
 import {
   fetchNationalTeamCurve,
   fetchNationalTeamEntryLadder,
@@ -415,7 +416,10 @@ function selectLadderIndex(code) {
   loadLadder()
 }
 
-onActivated(load)
+onActivated(() => {
+  setAssistantPage('national-team')
+  load()
+})
 </script>
 
 <style scoped>

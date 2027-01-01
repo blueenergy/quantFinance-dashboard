@@ -121,6 +121,7 @@ import {
   searchStocks,
 } from '../features/stock/api.js'
 import { normalizeSymbol, sameSymbol } from '../features/stock/symbols.js'
+import { setAssistantPage } from '../utils/assistantContext.js'
 import { fmtNumber, fmtPct, pnlClass } from '../utils/format.js'
 import {
   dismissSecondaryHistory,
@@ -299,6 +300,13 @@ watch(pendingSecondary, (route) => {
   if (route?.view === 'stock') handlePendingRoute()
 })
 
+function syncAssistantContext() {
+  if (selectedSymbol.value) setAssistantPage('stock', { symbol: selectedSymbol.value })
+  else setAssistantPage('watchlist')
+}
+
+watch(selectedSymbol, syncAssistantContext)
+
 onMounted(() => {
   window.addEventListener('popstate', handlePopState)
 })
@@ -313,6 +321,7 @@ onDeactivated(() => {
 })
 
 onActivated(() => {
+  syncAssistantContext()
   handlePendingRoute()
   if (!rows.value.length) void load()
 })

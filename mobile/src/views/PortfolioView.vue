@@ -271,7 +271,8 @@
 </template>
 
 <script setup>
-import { computed, onActivated, ref } from 'vue'
+import { computed, onActivated, ref, watch } from 'vue'
+import { setAssistantPage } from '../utils/assistantContext.js'
 import {
   fetchAccountLineageHoldings,
   fetchSecuritiesAccounts,
@@ -475,7 +476,17 @@ function handleTradeSubmitted(result) {
   reload()
 }
 
-onActivated(reload)
+function syncAssistantContext() {
+  if (selectedSymbol.value) setAssistantPage('stock', { symbol: selectedSymbol.value })
+  else setAssistantPage('portfolio')
+}
+
+watch(selectedSymbol, syncAssistantContext)
+
+onActivated(() => {
+  syncAssistantContext()
+  reload()
+})
 </script>
 
 <style scoped>

@@ -26,6 +26,7 @@
         </span>
       </button>
     </nav>
+    <AssistantSheet :hidden="tab === 'assistant' || sessionExpired" />
   </div>
   <LoginView
     v-if="!authed || sessionExpired"
@@ -52,6 +53,7 @@ import WatchlistView from './views/WatchlistView.vue'
 import PortfolioView from './views/PortfolioView.vue'
 import AssistantView from './views/AssistantView.vue'
 import MeView from './views/MeView.vue'
+import AssistantSheet from './features/assistant/AssistantSheet.vue'
 import {
   fetchNavigationTabs,
   getStoredUser,

@@ -11,7 +11,7 @@
     <div class="chat-head">
       <div class="chat-title-wrap">
         <h1>问答</h1>
-        <p class="page-sub">{{ convTitle || '问你的量化系统' }}</p>
+        <p class="page-sub">{{ convTitle || defaultSubtitle }}</p>
       </div>
       <div class="chat-actions">
         <button type="button" class="btn-ghost" :disabled="loadingConversation" @click="openHistory">
@@ -29,17 +29,20 @@
 
     <div ref="scrollRef" class="chat-list">
       <div v-if="!messages.length && !loadingConversation" class="chat-empty">
-        <p>可以直接问你的量化系统，例如：</p>
-        <div class="suggest-list">
+        <p>已结合当前页面「{{ contextLabel }}」为你推荐：</p>
+        <div v-if="suggestionsLoading && !currentSuggestions.length" class="suggest-list">
+          <div v-for="n in 3" :key="n" class="skeleton suggest-skeleton" />
+        </div>
+        <div v-else class="suggest-list">
           <button
-            v-for="item in suggestions"
-            :key="item"
+            v-for="item in currentSuggestions"
+            :key="item.id"
             type="button"
             class="suggest-chip"
             :disabled="unavailable"
             @click="askSuggestion(item)"
           >
-            {{ item }}
+            {{ item.text }}
           </button>
         </div>
       </div>
@@ -85,6 +88,13 @@ import {
   setAssistantActiveConversation,
 } from '../features/assistant/api.js'
 import { mapConversationDetail } from '../features/assistant/history.js'
+import { loadAssistantSuggestionsWithFallback } from '../features/assistant/suggestions.js'
+import {
+  assistantContextKey,
+  assistantContextState,
+  describeAssistantContext,
+  normalizeAssistantContext,
+} from '../utils/assistantContext.js'
 import {
   dismissSecondaryHistory,
   parseRouteQuery,
@@ -92,12 +102,6 @@ import {
   pushSecondaryHistory,
   takePendingSecondary,
 } from '../utils/route.js'
-
-const SUGGESTIONS = [
-  '今天大盘怎么看？',
-  '我持仓的主要风险点是什么？',
-  '最近哪些板块有资金流入？',
-]
 
 const messages = ref([])
 const input = ref('')
@@ -113,7 +117,20 @@ const convError = ref('')
 const loadingConversation = ref(false)
 let restoreAttempted = false
 
-const suggestions = SUGGESTIONS
+const suggestions = ref([])
+const suggestionsKey = ref('')
+const suggestionsLoading = ref(false)
+let suggestionSeq = 0
+
+const context = computed(() => normalizeAssistantContext(assistantContextState))
+const contextKeyValue = computed(() => assistantContextKey(context.value))
+const contextLabel = computed(() => describeAssistantContext(context.value))
+const currentSuggestions = computed(() =>
+  suggestionsKey.value === contextKeyValue.value ? suggestions.value : [],
+)
+const defaultSubtitle = computed(() =>
+  contextLabel.value ? `问小悟 · ${contextLabel.value}` : '问你的量化系统',
+)
 
 const unavailable = computed(
   () => Boolean(assistantStatus.value) && assistantStatus.value.available !== true,
@@ -130,6 +147,21 @@ async function loadStatus() {
     // Keep the page usable on transient status failures; the stream itself
     // still enforces DSH entitlement and returns a readable error event.
     assistantStatus.value = null
+  }
+}
+
+async function loadSuggestions() {
+  const seq = ++suggestionSeq
+  const ctx = context.value
+  const key = contextKeyValue.value
+  suggestionsLoading.value = true
+  try {
+    const result = await loadAssistantSuggestionsWithFallback(ctx)
+    if (seq !== suggestionSeq) return
+    suggestions.value = result.items
+    suggestionsKey.value = key
+  } finally {
+    if (seq === suggestionSeq) suggestionsLoading.value = false
   }
 }
 
@@ -255,6 +287,7 @@ async function send() {
     await streamAssistantChat({
       message: text,
       conversationId: conversationId.value,
+      context: context.value,
       signal: abortController.signal,
       onEvent: (event) => {
         if (!event || typeof event !== 'object') return
@@ -302,7 +335,9 @@ function newConversation() {
   restoreAttempted = true
 }
 
-function askSuggestion(text) {
+function askSuggestion(item) {
+  const text = typeof item === 'string' ? item : item?.text
+  if (!text) return
   input.value = text
   send()
 }
@@ -311,6 +346,10 @@ watch(pendingSecondary, (route) => {
   if (route?.view !== 'history') return
   handlePendingRoute()
   if (!showHistory.value) void maybeRestoreActive()
+})
+
+watch(contextKeyValue, () => {
+  void loadSuggestions()
 })
 
 onMounted(() => {
@@ -324,6 +363,7 @@ onBeforeUnmount(() => {
 onActivated(() => {
   scrollToBottom()
   loadStatus()
+  void loadSuggestions()
   handlePendingRoute()
   if (!showHistory.value) void maybeRestoreActive()
 })
@@ -417,6 +457,11 @@ onActivated(() => {
 
 .suggest-chip:disabled {
   opacity: 0.5;
+}
+
+.suggest-skeleton {
+  height: 42px;
+  margin-bottom: 0;
 }
 
 .msg {

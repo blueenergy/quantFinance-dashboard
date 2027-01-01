@@ -246,7 +246,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   fetchSecuritiesAccounts,
   fetchTraderPositions,
@@ -264,6 +264,7 @@ import StockActionSheet from '../portfolio/StockActionSheet.vue'
 import StockHistorySection from '../portfolio/StockHistorySection.vue'
 import TradeSheet from '../portfolio/TradeSheet.vue'
 import { findStoredSymbol, normalizeSymbol, sameSymbol } from './symbols.js'
+import { setAssistantStockName } from '../../utils/assistantContext.js'
 import {
   DAILY_CHART_H,
   DAILY_CHART_W,
@@ -316,6 +317,12 @@ const displayName = computed(
 )
 const displaySymbol = computed(() => canonicalSymbol.value || String(props.symbol || ''))
 const industry = computed(() => String(info.value?.industry || info.value?.sw_l1 || '').trim())
+
+watch(
+  [canonicalSymbol, displayName],
+  ([sym, name]) => setAssistantStockName(sym, name),
+  { immediate: true },
+)
 
 const priceDigits = computed(() => {
   const type = String(info.value?.asset_type || info.value?.type || '').toLowerCase()

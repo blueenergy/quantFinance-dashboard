@@ -5,6 +5,7 @@
  * localStorage('refresh_token') and is rotated by POST /api/auth/refresh.
  */
 import { parseSseLine, splitSseBuffer } from '../../src/utils/assistantSse.js'
+import { toAssistantRequestContext } from './utils/assistantContext.js'
 
 const API_BASE = String(import.meta.env.VITE_API_BASE || '/api').replace(/\/+$/, '')
 const REFRESH_TOKEN_KEY = 'refresh_token'
@@ -453,12 +454,28 @@ export function fetchAssistantStatus() {
 }
 
 /**
+ * Suggested questions for the current page. The backend keeps the page
+ * profiles (`services/assistant_pages.py`), so mobile only supplies the
+ * allow-listed context fields.
+ */
+export function fetchAssistantSuggestions(context = {}) {
+  const params = {}
+  for (const key of ['tab', 'symbol', 'name', 'details']) {
+    const value = context[key]
+    if (value === undefined || value === null || value === '') continue
+    params[key] = typeof value === 'object' ? JSON.stringify(value) : value
+  }
+  return apiRequest('/assistant/suggestions', { params })
+}
+
+/**
  * Stream an assistant reply from POST /api/assistant/chat/stream.
  * Events: conv_id, msg_id, conv_title, token (content), error, done, [DONE].
  */
 export async function streamAssistantChat({
   message,
   conversationId = null,
+  context = null,
   signal,
   onEvent,
   _retried = false,
@@ -481,7 +498,7 @@ export async function streamAssistantChat({
         message,
         conversation_id: conversationId || null,
         client_time_zone: clientTimeZone || null,
-        context: null,
+        context: toAssistantRequestContext(context),
       }),
       signal,
     })
@@ -508,7 +525,14 @@ export async function streamAssistantChat({
     }
     if (response.status === 401) {
       if (!_retried && (await refreshSession(token))) {
-        return streamAssistantChat({ message, conversationId, signal, onEvent, _retried: true })
+        return streamAssistantChat({
+          message,
+          conversationId,
+          context,
+          signal,
+          onEvent,
+          _retried: true,
+        })
       }
       if (!getRefreshToken()) clearTokens()
       notifyUnauthorized()

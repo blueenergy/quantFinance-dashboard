@@ -177,6 +177,7 @@
 
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
+import { setAssistantPage } from '../utils/assistantContext.js'
 import NotificationCenterView from './NotificationCenterView.vue'
 import {
   clearSession,
@@ -389,6 +390,7 @@ onBeforeUnmount(() => {
 })
 
 onActivated(() => {
+  setAssistantPage('me')
   user.value = getStoredUser()
   updateStandalone()
   loadSettings()

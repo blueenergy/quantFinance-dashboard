@@ -159,6 +159,7 @@ import {
   pushSecondaryHistory,
   takePendingSecondary,
 } from '../utils/route.js'
+import { setAssistantPage } from '../utils/assistantContext.js'
 
 const ALERT_LABELS = { low: '低', medium: '中', high: '高', extreme: '极高' }
 const HINDENBURG_LABELS = { none: '未触发', single: '单次', cluster: '集群' }
@@ -237,6 +238,10 @@ async function load() {
   loading.value = false
 }
 
+function syncAssistantContext() {
+  setAssistantPage(secondaryView.value === 'briefing' ? 'market-briefing' : 'market')
+}
+
 function openBriefing({ pushHistory = true } = {}) {
   if (secondaryView.value) return
   if (pushHistory) {
@@ -244,6 +249,7 @@ function openBriefing({ pushHistory = true } = {}) {
     pushSecondaryHistory({ tab: 'market', view: 'briefing' })
   }
   secondaryView.value = 'briefing'
+  syncAssistantContext()
   nextTick(() => {
     try {
       window.scrollTo(0, 0)
@@ -255,6 +261,7 @@ function openBriefing({ pushHistory = true } = {}) {
 
 function closeBriefing() {
   secondaryView.value = ''
+  syncAssistantContext()
   // The briefing is the default market tab screen, so the overview is only
   // fetched the first time the user asks for it (back from briefing).
   if (!regime.value && !summary.value && !loading.value) load()
@@ -299,6 +306,7 @@ onBeforeUnmount(() => {
 })
 
 onActivated(() => {
+  syncAssistantContext()
   handlePendingRoute()
   if (!secondaryView.value) load()
 })
