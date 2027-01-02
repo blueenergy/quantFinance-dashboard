@@ -70,6 +70,8 @@
         💬 投资者问答：近 7 日暂无语料
       </div>
 
+      <SwingDecisionCard :symbol="stockSymbol" />
+
       <v-tabs v-model="activePanel" class="workbench-tabs" color="primary">
         <v-tab value="overview">总览</v-tab>
         <v-tab value="quote">行情资金</v-tab>
@@ -294,6 +296,7 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import WorkbenchHero from '../components/stock/WorkbenchHero.vue'
 import WorkbenchSearchBar from '../components/stock/WorkbenchSearchBar.vue'
+import SwingDecisionCard from '../components/stock/SwingDecisionCard.vue'
 import { fetchIrmQaSummary } from '../api/sentiment.js'
 import { setAssistantTabSymbol } from '../utils/assistantContext.js'
 import { useStockWorkbench } from '../composables/useStockWorkbench'

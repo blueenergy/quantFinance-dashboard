@@ -152,6 +152,17 @@ export async function getStockWorkbenchTrading(symbol) {
 }
 
 /**
+ * 获取股票工作台 1-5 日波段决策卡
+ * @param {string} symbol - 股票代码
+ */
+export async function getStockWorkbenchSwingDecision(symbol) {
+    return unwrapData({
+        url: `/stock/${encodeURIComponent(symbol)}/workbench/swing-decision`,
+        method: 'get',
+    })
+}
+
+/**
  * 获取股票工作台股东筹码分区
  * @param {string} symbol - 股票代码
  */
