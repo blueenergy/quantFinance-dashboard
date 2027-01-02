@@ -24,6 +24,17 @@
 
     <p class="swing-summary">{{ data.summary }}</p>
 
+    <div v-if="data.edge" class="swing-edge">
+      <span class="swing-edge-kicker">历史同类</span>
+      <span>次日净 {{ fmtPct(edgeMetric('1')) }}</span>
+      <span>3 日净 {{ fmtPct(edgeMetric('3')) }}</span>
+      <span>5 日净 {{ fmtPct(edgeMetric('5')) }}</span>
+      <span>n={{ data.edge.n }}</span>
+    </div>
+    <div v-else class="swing-edge swing-edge--empty">
+      历史同类样本不足，当前结论主要来自规则评分
+    </div>
+
     <div class="swing-grid">
       <div class="swing-block">
         <h4>为什么</h4>
@@ -116,6 +127,16 @@ const hasPlan = computed(() => {
 function fmtPrice(value) {
   const number = Number(value)
   return Number.isFinite(number) ? number.toFixed(2) : '—'
+}
+
+function fmtPct(value) {
+  const number = Number(value)
+  return Number.isFinite(number) ? `${number >= 0 ? '+' : ''}${(number * 100).toFixed(2)}%` : '—'
+}
+
+function edgeMetric(horizon) {
+  const metrics = data.value?.edge?.metrics?.[horizon] || {}
+  return metrics.net_median_abs ?? metrics.net_median ?? metrics.net_rel
 }
 
 async function load() {
@@ -240,6 +261,27 @@ watch(() => props.symbol, load, { immediate: true })
   font-size: 12px;
   line-height: 1.6;
   color: #4a5568;
+}
+
+.swing-edge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: -2px 0 10px;
+  font-size: 11px;
+  color: #4a5568;
+  background: #f7fafc;
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+
+.swing-edge-kicker {
+  font-weight: 600;
+  color: #2d3748;
+}
+
+.swing-edge--empty {
+  color: #a0aec0;
 }
 
 .swing-grid {
