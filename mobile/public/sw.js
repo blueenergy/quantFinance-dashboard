@@ -9,7 +9,7 @@
 // new worker and a long-running standalone PWA keeps the old bundle until it is
 // force-closed. A new value changes sw.js, activates the new worker, and the
 // `sw-updated` message reloads open clients.
-const CACHE_VERSION = 'm-v8'
+const CACHE_VERSION = 'm-v9'
 const SHELL_CACHE = `shell-${CACHE_VERSION}`
 const ASSET_CACHE = `assets-${CACHE_VERSION}`
 const SHELL_URLS = ['/m/', '/m/index.html', '/m/manifest.webmanifest']

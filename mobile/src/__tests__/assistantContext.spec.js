@@ -94,6 +94,22 @@ describe('mobile assistant page context', () => {
     })
   })
 
+  it('keeps the selected securities account in the portfolio context', () => {
+    const first = resolveMobileContext('portfolio', {
+      details: { securities_account_id: 'acc1' },
+    })
+    const second = resolveMobileContext('portfolio', {
+      details: { securities_account_id: 'acc2' },
+    })
+    expect(toAssistantRequestContext(first)).toEqual({
+      tab: 'securities',
+      symbol: '',
+      name: '',
+      details: { securities_account_id: 'acc1' },
+    })
+    expect(assistantContextKey(first)).not.toBe(assistantContextKey(second))
+  })
+
   it('describes the current page with the stock name when available', () => {
     expect(describeAssistantContext(resolveMobileContext('portfolio'))).toBe('持仓')
     expect(

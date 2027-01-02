@@ -477,11 +477,18 @@ function handleTradeSubmitted(result) {
 }
 
 function syncAssistantContext() {
-  if (selectedSymbol.value) setAssistantPage('stock', { symbol: selectedSymbol.value })
-  else setAssistantPage('portfolio')
+  if (selectedSymbol.value) {
+    setAssistantPage('stock', { symbol: selectedSymbol.value })
+    return
+  }
+  setAssistantPage('portfolio', {
+    details: selectedId.value
+      ? { securities_account_id: selectedId.value }
+      : {},
+  })
 }
 
-watch(selectedSymbol, syncAssistantContext)
+watch([selectedSymbol, selectedId], syncAssistantContext)
 
 onActivated(() => {
   syncAssistantContext()
